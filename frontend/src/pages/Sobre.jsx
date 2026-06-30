@@ -63,7 +63,7 @@ export default function Sobre() {
       {/* NUMBERS REPEAT */}
       <section className="theme-light py-20 md:py-28 border-y border-black/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {STATS.map((s, i) => (<Reveal key={i} delay={i * 0.07}><div className="font-display text-5xl md:text-7xl"><CountUp value={s.value} prefix={s.prefix || ""} suffix={s.suffix || ""} /></div><div className="text-xs uppercase tracking-widest text-neutral-500 mt-2">{s.label}</div></Reveal>))}
+          {STATS.map((s, i) => (<Reveal key={s.label} delay={i * 0.07}><div className="font-display text-5xl md:text-7xl"><CountUp value={s.value} prefix={s.prefix || ""} suffix={s.suffix || ""} /></div><div className="text-xs uppercase tracking-widest text-neutral-500 mt-2">{s.label}</div></Reveal>))}
         </div>
       </section>
 
@@ -94,7 +94,7 @@ export default function Sobre() {
           <Reveal><h2 className="font-display text-4xl md:text-6xl mb-12">Por que escolher a Places?</h2></Reveal>
           <div className="grid md:grid-cols-3 gap-x-8 gap-y-6">
             {REASONS.map((r, i) => (
-              <Reveal key={i} delay={i * 0.03}><div className="flex gap-4 border-b border-white/10 pb-5"><span className="font-display text-3xl text-accent-yellow">{String(i+1).padStart(2,"0")}</span><div className="text-base">{r}</div></div></Reveal>
+              <Reveal key={r} delay={i * 0.03}><div className="flex gap-4 border-b border-white/10 pb-5"><span className="font-display text-3xl text-accent-yellow">{String(i+1).padStart(2,"0")}</span><div className="text-base">{r}</div></div></Reveal>
             ))}
           </div>
         </div>

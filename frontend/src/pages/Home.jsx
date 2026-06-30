@@ -68,7 +68,7 @@ export default function Home() {
           </Reveal>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mt-16">
             {STATS.map((s, i) => (
-              <Reveal key={i} delay={i * 0.08}>
+              <Reveal key={s.label} delay={i * 0.08}>
                 <div className="font-display text-5xl md:text-6xl lg:text-7xl text-accent-yellow"><CountUp value={s.value} prefix={s.prefix || ""} suffix={s.suffix || ""} /></div>
                 <div className="text-xs uppercase tracking-widest mt-2 text-neutral-400">{s.label}</div>
               </Reveal>

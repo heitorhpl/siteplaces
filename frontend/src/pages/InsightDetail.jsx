@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
+import DOMPurify from "dompurify";
 import { INSIGHTS } from "@/data/insights";
 import Reveal from "@/components/places/Reveal";
 import { ChevronRight } from "lucide-react";
@@ -8,6 +9,14 @@ export default function InsightDetail() {
   const { slug } = useParams();
   const insight = INSIGHTS.find((i) => i.slug === slug);
   const [progress, setProgress] = useState(0);
+
+  const safeBody = useMemo(
+    () => insight ? DOMPurify.sanitize(insight.body, {
+      ALLOWED_TAGS: ["p", "h2", "h3", "blockquote", "ul", "ol", "li", "strong", "em", "a", "br"],
+      ALLOWED_ATTR: ["href", "target", "rel"],
+    }) : "",
+    [insight]
+  );
 
   useEffect(() => {
     const onScroll = () => {
@@ -40,10 +49,10 @@ export default function InsightDetail() {
       <section className="theme-light">
         <div className="max-w-3xl mx-auto px-6 md:px-12">
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
-          <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: insight.body }} /></Reveal>
+          <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
             <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">Principais aprendizados</div>
-            <ul className="space-y-2">{insight.keyLearnings.map((k, i) => (<li key={i} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
+            <ul className="space-y-2">{insight.keyLearnings.map((k, i) => (<li key={`${insight.slug}-kl-${i}`} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
           </div></Reveal>
         </div>
       </section>

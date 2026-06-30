@@ -1,0 +1,28 @@
+{
+  "summary": "XSS fix verification on InsightDetail.jsx (DOMPurify.sanitize with strict allowlist) plus smoke check across Home, Cases, Sobre. All tests passed. No console errors, no React key warnings, no DOMPurify/CSP errors. Sanitized article body renders safe formatting (p/h2/blockquote) without stripping it; no <script> or onerror found in rendered HTML.",
+  "tested_scope": ["frontend"],
+  "passed": [
+    "/insights/proposta-de-valor loads, h1 renders, article body sanitized: 5 <p>, 3 <h2>, 1 <blockquote>; no <script> tag, no onerror attr in rendered HTML",
+    "/insights/data-driven-imobiliario loads with breadcrumb 'Insights' visible, hero h1, data-testid=reading-progress present, data-testid=key-learnings present",
+    "Home (/) renders with hero h1 ('Seu empreendimento com narrativa potente...')",
+    "/cases shows data-testid=cases-filters and '8' counter text present",
+    "/sobre renders data-testid=history-table with 21 row elements",
+    "Zero React 'unique key' warnings in console across all pages",
+    "Zero DOMPurify/CSP errors and zero page errors during the run"
+  ],
+  "failed": [
+    {
+      "area": "InsightDetail related articles",
+      "issue": "/insights/data-driven-imobiliario shows 0 related article cards (related_count=0). Data driven topic likely has no siblings sharing the same topic in INSIGHTS, so the filter returns empty.",
+      "evidence": "page.locator('[data-testid^=\"related-\"]').count() === 0 on data-driven-imobiliario; proposta-de-valor is unaffected",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "Optional: ensure INSIGHTS data has >=1 sibling sharing the topic for 'data-driven-imobiliario', or relax the related filter to fall back to other recent insights so the related section is never empty. Not a regression from the XSS fix."
+  ],
+  "success_rate": {"backend": "not-tested", "frontend": "100% (5/5 critical checks passed; 1 LOW data observation)"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "XSS sanitization fix verified working. Safe HTML (p, h2, blockquote) renders correctly; dangerous tags would be stripped by DOMPurify allowlist. Stable keys fix verified via absence of any React key warnings on Home/Sobre/Cases/InsightDetail."
+}
