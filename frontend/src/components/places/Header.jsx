@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { Menu, X, MessageCircle, Search } from "lucide-react";
+import { SITE, NAV } from "@/data/site";
+import { useLang } from "@/lib/lang";
+
+export default function Header({ onOpenCommand }) {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { lang, setLang, t } = useLang();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 30);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  const whatsHref = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent("Olá Places, gostaria de saber mais.")}`;
+
+  return (
+    <motion.header
+      data-testid="site-header"
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "backdrop-blur-xl bg-white/75 border-b border-black/5" : "bg-transparent"}`}
+      initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6 }}
+    >
+      <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex items-center justify-between" style={{ height: scrolled ? 64 : 88 }}>
+        <Link to="/" data-testid="nav-logo" className="font-display text-2xl tracking-tighter">
+          places<span className="text-accent-orange">.</span>
+        </Link>
+
+        <nav className="hidden lg:flex items-center gap-9">
+          {NAV.map((n) => (
+            <NavLink key={n.key} to={n.path} data-testid={`nav-${n.key}-link`} className={({ isActive }) => `text-sm font-medium link-underline ${isActive ? "text-black" : "text-neutral-700"}`}>
+              {t.nav[n.key]}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="hidden lg:flex items-center gap-3">
+          <button onClick={onOpenCommand} data-testid="search-trigger" aria-label="Buscar" className="flex items-center gap-2 px-3 py-2 border border-black/10 rounded-full text-xs text-neutral-600 hover:bg-black hover:text-white transition-colors">
+            <Search className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Buscar</span> <kbd className="text-[10px] bg-black/10 px-1.5 py-0.5 rounded">⌘K</kbd>
+          </button>
+          <select value={lang} onChange={(e) => setLang(e.target.value)} data-testid="lang-selector" className="text-xs font-medium bg-transparent border border-black/10 rounded-full px-3 py-2 cursor-pointer">
+            <option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option>
+          </select>
+          <a href={whatsHref} target="_blank" rel="noopener noreferrer" data-testid="header-whatsapp" className="flex items-center gap-1.5 text-sm font-medium px-4 py-2.5 border border-black/10 rounded-full hover:bg-accent-green hover:border-transparent transition">
+            <MessageCircle className="w-4 h-4" /> WhatsApp
+          </a>
+          <Link to="/contato?intent=client" data-testid="header-cta-client" className="bg-[#D4FF00] text-black text-sm font-semibold px-5 py-2.5 hover:bg-black hover:text-white transition rounded-full">
+            {t.cta.client}
+          </Link>
+          <Link to="/contato?intent=partner" data-testid="header-cta-partner" className="bg-black text-white text-sm font-semibold px-5 py-2.5 hover:bg-accent-orange transition rounded-full">
+            {t.cta.partner}
+          </Link>
+        </div>
+
+        <button className="lg:hidden p-2" onClick={() => setMobileOpen(true)} data-testid="mobile-menu-trigger" aria-label="Menu">
+          <Menu className="w-6 h-6" />
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] theme-dark p-6 flex flex-col"
+            data-testid="mobile-menu"
+          >
+            <div className="flex justify-between items-center mb-12">
+              <span className="font-display text-2xl">places<span className="text-accent-orange">.</span></span>
+              <button onClick={() => setMobileOpen(false)} data-testid="mobile-menu-close"><X className="w-7 h-7" /></button>
+            </div>
+            <nav className="flex flex-col gap-6 text-4xl font-display">
+              {NAV.map((n, i) => (
+                <motion.div key={n.key} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
+                  <Link to={n.path} data-testid={`mobile-nav-${n.key}`}>{t.nav[n.key]}</Link>
+                </motion.div>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-3">
+              <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full">WhatsApp</a>
+              <Link to="/contato?intent=client" className="bg-accent-yellow text-black px-5 py-3 text-center font-semibold rounded-full">{t.cta.client}</Link>
+              <Link to="/contato?intent=partner" className="bg-white text-black px-5 py-3 text-center font-semibold rounded-full">{t.cta.partner}</Link>
+              <div className="flex gap-2 mt-2 justify-center">
+                {["pt","en","es"].map((l) => (
+                  <button key={l} onClick={() => setLang(l)} className={`px-3 py-1 text-xs rounded-full border ${lang===l?"bg-white text-black":"border-white/30"}`}>{l.toUpperCase()}</button>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.header>
+  );
+}

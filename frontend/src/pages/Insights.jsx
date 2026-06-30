@@ -1,0 +1,61 @@
+import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { INSIGHTS, INSIGHT_TOPICS } from "@/data/insights";
+import Reveal from "@/components/places/Reveal";
+import { Search, X } from "lucide-react";
+
+export default function Insights() {
+  const [topic, setTopic] = useState("");
+  const [author, setAuthor] = useState("");
+  const [year, setYear] = useState("");
+  const [kw, setKw] = useState("");
+
+  const authors = [...new Set(INSIGHTS.map((i) => i.author))];
+  const years = [...new Set(INSIGHTS.map((i) => i.year))].sort((a, b) => b - a);
+
+  const filtered = useMemo(() => INSIGHTS.filter((i) => {
+    if (topic && i.topic !== topic) return false;
+    if (author && i.author !== author) return false;
+    if (year && String(i.year) !== year) return false;
+    if (kw && !`${i.title} ${i.excerpt} ${i.topic}`.toLowerCase().includes(kw.toLowerCase())) return false;
+    return true;
+  }), [topic, author, year, kw]);
+
+  const clear = () => { setTopic(""); setAuthor(""); setYear(""); setKw(""); };
+
+  return (
+    <>
+      <section className="theme-light pt-36 pb-12 md:pt-44 grain relative overflow-hidden">
+        <div className="shape-blob bg-accent-yellow top-0 right-0 w-[400px] h-[400px] opacity-30" />
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Insights</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Se inspire com nossos <span className="text-accent-orange">insights</span>.</h1></Reveal>
+        </div>
+      </section>
+
+      <section className="theme-light pb-24">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <div className="border border-black/10 p-4 md:p-5 mb-10 flex flex-wrap items-center gap-3">
+            <select value={topic} onChange={(e) => setTopic(e.target.value)} data-testid="insight-topic" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Assunto</option>{INSIGHT_TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
+            <select value={author} onChange={(e) => setAuthor(e.target.value)} data-testid="insight-author" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Autor</option>{authors.map((a) => <option key={a}>{a}</option>)}</select>
+            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="insight-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
+            <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 flex-1 min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="insight-kw" /></div>
+            <button onClick={clear} className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md" data-testid="insight-clear"><X className="w-3 h-3" /> Limpar</button>
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filtered.map((i, idx) => (
+              <Reveal key={i.slug} delay={idx * 0.04}>
+                <Link to={`/insights/${i.slug}`} className="group block" data-testid={`insight-${i.slug}`}>
+                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={i.cover} alt={i.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" /></div>
+                  <div className="pt-4 flex items-center gap-2"><span className="text-xs px-2 py-0.5 bg-black text-white">{i.topic}</span><span className="text-xs text-neutral-500">{i.readMin} min · {i.year}</span></div>
+                  <div className="font-display text-xl mt-3 leading-snug">{i.title}</div>
+                  <div className="text-xs text-neutral-500 mt-2">{i.author} · {i.role}</div>
+                </Link>
+              </Reveal>
+            ))}
+            {filtered.length === 0 && <div className="text-neutral-500 py-12 col-span-full text-center">Nenhum insight encontrado.</div>}
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

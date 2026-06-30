@@ -1,0 +1,69 @@
+import React, { useEffect, useState } from "react";
+import { useParams, Link, Navigate } from "react-router-dom";
+import { INSIGHTS } from "@/data/insights";
+import Reveal from "@/components/places/Reveal";
+import { ChevronRight } from "lucide-react";
+
+export default function InsightDetail() {
+  const { slug } = useParams();
+  const insight = INSIGHTS.find((i) => i.slug === slug);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const h = document.documentElement;
+      const total = h.scrollHeight - h.clientHeight;
+      setProgress(total > 0 ? (window.scrollY / total) * 100 : 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  if (!insight) return <Navigate to="/insights" replace />;
+  const related = INSIGHTS.filter((i) => i.topic === insight.topic && i.slug !== insight.slug).slice(0, 3);
+
+  return (
+    <>
+      <div className="fixed top-[64px] left-0 right-0 h-0.5 bg-black/10 z-40"><div className="h-full bg-accent-yellow" style={{ width: `${progress}%` }} data-testid="reading-progress" /></div>
+
+      <section className="theme-light pt-32 pb-8">
+        <div className="max-w-3xl mx-auto px-6 md:px-12">
+          <div className="flex items-center gap-2 text-xs text-neutral-500 mb-6"><Link to="/" className="hover:text-black">Home</Link><ChevronRight className="w-3 h-3" /><Link to="/insights" className="hover:text-black">Insights</Link><ChevronRight className="w-3 h-3" /><span className="text-black">{insight.author}</span></div>
+          <Reveal>
+            <div className="flex flex-wrap items-center gap-2 mb-6"><span className="text-xs px-2 py-1 bg-black text-white">{insight.topic}</span><span className="text-xs text-neutral-500">{insight.readMin} min · {insight.year}</span></div>
+            <h1 className="font-display text-4xl md:text-6xl leading-[1] mb-8">{insight.title}</h1>
+            <div className="flex items-center gap-3 text-sm text-neutral-600"><div className="w-10 h-10 rounded-full bg-neutral-300" /><div><div className="font-semibold text-black">{insight.author}</div><div className="text-xs">{insight.role}</div></div></div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="theme-light">
+        <div className="max-w-3xl mx-auto px-6 md:px-12">
+          <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
+          <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: insight.body }} /></Reveal>
+          <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
+            <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">Principais aprendizados</div>
+            <ul className="space-y-2">{insight.keyLearnings.map((k, i) => (<li key={i} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
+          </div></Reveal>
+        </div>
+      </section>
+
+      <section className="theme-light py-16 border-t border-black/10">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <Reveal><h3 className="font-display text-3xl mb-8">Artigos relacionados.</h3></Reveal>
+          <div className="grid md:grid-cols-3 gap-6">{related.map((r) => (
+            <Link key={r.slug} to={`/insights/${r.slug}`} className="group block" data-testid={`related-${r.slug}`}>
+              <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={r.cover} alt={r.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition" /></div>
+              <div className="pt-3 font-display text-lg">{r.title}</div>
+            </Link>
+          ))}</div>
+        </div>
+      </section>
+
+      <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12"><Reveal>
+        <div className="font-display text-4xl md:text-6xl mb-8">Vamos conversar?</div>
+        <div className="flex flex-wrap justify-center gap-3"><Link to="/contato" className="bg-accent-yellow text-black btn-sharp rounded-full">Fale com a agência</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full">Veja cases relacionados</Link></div>
+      </Reveal></div></section>
+    </>
+  );
+}

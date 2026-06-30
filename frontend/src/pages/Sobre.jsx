@@ -1,0 +1,125 @@
+import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import Reveal from "@/components/places/Reveal";
+import CountUp from "@/components/places/CountUp";
+import { PILLARS } from "@/data/services";
+import { TEAM, FOUNDERS, REASONS } from "@/data/team";
+import { STATS } from "@/data/stats";
+import { HISTORY } from "@/data/history";
+import { Play, ExternalLink, Search } from "lucide-react";
+
+export default function Sobre() {
+  const [year, setYear] = useState("todos");
+  const [kw, setKw] = useState("");
+
+  const filtered = useMemo(() => HISTORY.filter((h) => {
+    if (year !== "todos" && year !== "anterior" && String(h.year) !== year) return false;
+    if (year === "anterior" && h.year >= 2020) return false;
+    if (kw && !`${h.developer} ${h.project} ${h.city} ${h.type}`.toLowerCase().includes(kw.toLowerCase())) return false;
+    return true;
+  }), [year, kw]);
+
+  return (
+    <>
+      <section className="theme-light pt-36 pb-20 md:pt-44 md:pb-28 relative overflow-hidden grain">
+        <div className="shape-blob bg-accent-green top-0 right-10 w-[400px] h-[400px] opacity-30" />
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
+          <Reveal>
+            <div className="text-xs uppercase tracking-widest mb-6 text-neutral-500">Sobre · The Real Estate Legacy</div>
+            <h1 className="font-display text-6xl md:text-8xl lg:text-9xl leading-[0.9]">Um legado <em className="not-italic text-accent-orange">imobiliário</em>.</h1>
+            <p className="mt-8 max-w-2xl text-lg text-neutral-700">Construído por mais de três décadas ao lado das maiores incorporadoras do Brasil — com método próprio, time multidisciplinar e parceria oficial Google.</p>
+          </Reveal>
+          <Reveal delay={0.15}><div className="mt-12 aspect-[16/9] bg-black relative overflow-hidden group cursor-pointer"><img src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&q=85&w=1600" alt="Places agency" className="w-full h-full object-cover opacity-70 group-hover:opacity-90 group-hover:scale-105 transition duration-700" /><div className="absolute inset-0 flex items-center justify-center"><div className="w-20 h-20 rounded-full bg-accent-yellow text-black flex items-center justify-center group-hover:scale-110 transition" data-testid="about-play"><Play className="w-7 h-7 ml-1" fill="currentColor" /></div></div></div></Reveal>
+        </div>
+      </section>
+
+      {/* MANIFESTO */}
+      <section className="theme-light py-24 md:py-32">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-12">
+          <Reveal className="md:col-span-7"><h2 className="font-display text-4xl md:text-6xl leading-tight">O imóvel na planta é, antes de tudo, <span className="text-accent-orange">sonho</span>, projeção e percepção de valor.</h2></Reveal>
+          <Reveal delay={0.1} className="md:col-span-5 text-lg text-neutral-700 leading-relaxed space-y-4"><p>Por isso, nosso método combina ciência e arte: dados de mercado para reduzir o risco, e narrativa de marca para gerar o desejo.</p><div className="text-accent-orange font-semibold">#ApaixonadosPorImobiliario</div></Reveal>
+        </div>
+      </section>
+
+      {/* PILARES */}
+      <section className="theme-dark py-24 md:py-32 grain relative overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Nosso Método</div><h2 className="font-display text-4xl md:text-6xl mb-16 max-w-3xl">Quatro pilares da Construção de Valor do Lugar.</h2></Reveal>
+          <div className="grid md:grid-cols-2 gap-6">
+            {PILLARS.map((p, i) => (
+              <Reveal key={p.n} delay={i * 0.08}>
+                <div className="border border-white/10 p-8 hover:border-accent-yellow transition group h-full" data-testid={`pillar-${i}`}>
+                  <div className="flex items-start gap-5">
+                    <span className="font-display text-5xl" style={{ color: p.color }}>{p.n}</span>
+                    <div><div className="font-display text-2xl">{p.title}</div><div className="text-sm text-neutral-400 mt-1">{p.subtitle}</div><p className="mt-4 text-sm text-neutral-300 leading-relaxed">{p.text}</p></div>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* NUMBERS REPEAT */}
+      <section className="theme-light py-20 md:py-28 border-y border-black/10">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-2 md:grid-cols-4 gap-8">
+          {STATS.map((s, i) => (<Reveal key={i} delay={i * 0.07}><div className="font-display text-5xl md:text-7xl"><CountUp value={s.value} prefix={s.prefix || ""} suffix={s.suffix || ""} /></div><div className="text-xs uppercase tracking-widest text-neutral-500 mt-2">{s.label}</div></Reveal>))}
+        </div>
+      </section>
+
+      {/* TEAM */}
+      <section className="theme-light py-24 md:py-32">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <Reveal><h2 className="font-display text-4xl md:text-6xl mb-12">O time.</h2></Reveal>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {TEAM.map((m, i) => (
+              <Reveal key={m.name} delay={i * 0.05}>
+                <a href={m.linkedin} target="_blank" rel="noopener noreferrer" className="group block" data-testid={`team-${i}`}>
+                  <div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={m.photo} alt={m.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" /></div>
+                  <div className="pt-4"><div className="font-semibold flex items-center gap-1">{m.name} <ExternalLink className="w-3 h-3 opacity-50" /></div><div className="text-xs text-neutral-500">{m.role}</div><div className="text-xs text-neutral-600 mt-2">{m.bio}</div></div>
+                </a>
+              </Reveal>
+            ))}
+          </div>
+          <div className="mt-10 text-sm text-neutral-500">+22 colaboradores em Goiânia, Cuiabá e Brasília.</div>
+          <Reveal delay={0.1}><div className="mt-16 border-t border-black/10 pt-10"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-6">Fundadores</div><div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {FOUNDERS.map((f) => (<div key={f.name}><div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={f.photo} alt={f.name} className="w-full h-full object-cover" /></div><div className="pt-3 font-semibold">{f.name}</div><div className="text-xs text-neutral-500">{f.role}</div></div>))}
+          </div></div></Reveal>
+        </div>
+      </section>
+
+      {/* REASONS */}
+      <section className="theme-dark py-24 md:py-32 grain">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <Reveal><h2 className="font-display text-4xl md:text-6xl mb-12">Por que escolher a Places?</h2></Reveal>
+          <div className="grid md:grid-cols-3 gap-x-8 gap-y-6">
+            {REASONS.map((r, i) => (
+              <Reveal key={i} delay={i * 0.03}><div className="flex gap-4 border-b border-white/10 pb-5"><span className="font-display text-3xl text-accent-yellow">{String(i+1).padStart(2,"0")}</span><div className="text-base">{r}</div></div></Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* HISTORY TABLE */}
+      <section id="historico" className="theme-light py-24 md:py-32">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <Reveal><h2 className="font-display text-4xl md:text-6xl mb-3">Histórico de projetos.</h2><p className="text-neutral-600 mb-10 max-w-2xl">Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave.</p></Reveal>
+          <div className="flex flex-wrap gap-3 mb-6">
+            {["todos","2026","2025","2024","2023","2022","2021","2020","anterior"].map((y) => (
+              <button key={y} onClick={() => setYear(y)} data-testid={`year-${y}`} className={`text-xs px-4 py-2 rounded-full border transition ${year===y?"bg-black text-white border-black":"border-black/15 hover:bg-black/5"}`}>{y === "todos" ? "Todos" : y === "anterior" ? "Anterior" : y}</button>
+            ))}
+            <div className="flex items-center gap-2 ml-auto border border-black/15 rounded-full px-3 py-1.5"><Search className="w-4 h-4 text-neutral-500" /><input data-testid="history-search" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Buscar..." className="bg-transparent outline-none text-sm" /></div>
+          </div>
+          <div className="border border-black/10 overflow-x-auto">
+            <table className="w-full text-sm" data-testid="history-table">
+              <thead className="bg-black text-white text-xs uppercase tracking-wider"><tr><th className="text-left p-4">Ano</th><th className="text-left p-4">Incorporadora</th><th className="text-left p-4">Empreendimento</th><th className="text-left p-4">Cidade</th><th className="text-left p-4">Tipo</th></tr></thead>
+              <tbody>{filtered.map((h, i) => (<tr key={i} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
+              {filtered.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-neutral-500">Nenhum projeto encontrado.</td></tr>}</tbody>
+            </table>
+          </div>
+          <div className="mt-8"><Link to="/cases" className="btn-sharp bg-black text-white rounded-full hover:bg-accent-yellow hover:text-black" data-testid="history-see-cases">Ver cases →</Link></div>
+        </div>
+      </section>
+    </>
+  );
+}

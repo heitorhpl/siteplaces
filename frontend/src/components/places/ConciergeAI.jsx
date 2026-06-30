@@ -1,0 +1,115 @@
+import React, { useState } from "react";
+import axios from "axios";
+import { motion, AnimatePresence } from "framer-motion";
+import { Sparkles, X, Send, Loader2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const STEPS = [
+  { key: "profile", q: "Você é incorporadora, loteadora, construtora, imobiliária ou parceiro?", options: ["Incorporadora", "Loteadora", "Construtora", "Imobiliária", "Parceiro"] },
+  { key: "development_type", q: "Qual tipo de empreendimento?", options: ["Vertical Alto Padrão", "Vertical Médio", "Horizontal", "Loteamento", "Multipropriedade", "Corporate"] },
+  { key: "phase", q: "Em qual fase está hoje?", options: ["Produto", "Branding", "Lançamento", "Sustentação", "Estoque", "Crise", "Performance"] },
+  { key: "challenge", q: "Qual o maior desafio agora?", input: true, placeholder: "Conte em poucas palavras..." },
+  { key: "location", q: "Em qual cidade/estado?", input: true, placeholder: "Ex.: Goiânia/GO" },
+];
+
+export default function ConciergeAI() {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [textInput, setTextInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const navigate = useNavigate();
+
+  const reset = () => { setStep(0); setAnswers({}); setResult(null); setTextInput(""); };
+
+  const submitAnswer = async (value) => {
+    const current = STEPS[step];
+    const updated = { ...answers, [current.key]: value };
+    setAnswers(updated);
+    setTextInput("");
+    if (step < STEPS.length - 1) {
+      setStep(step + 1);
+    } else {
+      setLoading(true);
+      try {
+        const { data } = await axios.post(`${API}/ai/concierge`, updated);
+        setResult(data);
+      } catch (e) {
+        setResult({ services: [], cta: "Vamos conversar.", reasoning: "Não conseguimos processar agora — entre em contato direto.", caseTags: [], insightTopics: [] });
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
+  const current = STEPS[step];
+
+  return (
+    <>
+      <button
+        onClick={() => { setOpen(true); reset(); }}
+        data-testid="concierge-trigger"
+        className="fixed bottom-6 right-6 z-40 bg-black text-white rounded-full pl-3 pr-5 py-3 flex items-center gap-2 shadow-2xl border border-white/10 hover:scale-105 transition-transform"
+      >
+        <span className="relative flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D4FF00] opacity-75"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4FF00]"></span></span>
+        <Sparkles className="w-4 h-4" />
+        <span className="text-sm font-medium hidden sm:inline">Concierge IA</span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] flex items-end md:items-center justify-end md:pr-8 md:pb-8" data-testid="concierge-panel">
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
+            <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ duration: 0.3 }} className="relative w-full md:max-w-md theme-dark m-0 md:m-0 p-6 md:p-8 md:rounded-2xl border border-white/10 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent-yellow" /><span className="font-display text-lg">Concierge Places</span></div>
+                <button onClick={() => setOpen(false)} data-testid="concierge-close"><X className="w-5 h-5" /></button>
+              </div>
+
+              {!result && !loading && (
+                <div>
+                  <div className="text-xs text-neutral-500 mb-2">Pergunta {step + 1}/{STEPS.length}</div>
+                  <div className="font-display text-2xl leading-tight mb-6">{current.q}</div>
+                  {current.options ? (
+                    <div className="flex flex-wrap gap-2">
+                      {current.options.map((opt) => (
+                        <button key={opt} onClick={() => submitAnswer(opt)} data-testid={`concierge-opt-${opt}`} className="px-4 py-2 text-sm border border-white/20 rounded-full hover:bg-accent-yellow hover:text-black hover:border-transparent transition">{opt}</button>
+                      ))}
+                    </div>
+                  ) : (
+                    <form onSubmit={(e) => { e.preventDefault(); if (textInput.trim()) submitAnswer(textInput.trim()); }}>
+                      <input value={textInput} onChange={(e) => setTextInput(e.target.value)} placeholder={current.placeholder} data-testid="concierge-input" className="w-full bg-transparent border border-white/20 rounded-full px-4 py-3 text-sm outline-none focus:border-accent-yellow" />
+                      <button type="submit" data-testid="concierge-submit" className="mt-3 bg-accent-yellow text-black px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2"><Send className="w-4 h-4" /> Continuar</button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {loading && (<div className="py-12 flex flex-col items-center gap-4 text-neutral-400"><Loader2 className="w-8 h-8 animate-spin text-accent-yellow" /><span className="text-sm">Analisando o seu cenário...</span></div>)}
+
+              {result && (
+                <div data-testid="concierge-result">
+                  <div className="text-xs text-accent-yellow uppercase tracking-widest mb-2">Recomendação Places</div>
+                  <div className="font-display text-2xl leading-tight mb-4">{result.cta}</div>
+                  <p className="text-sm text-neutral-400 mb-6">{result.reasoning}</p>
+                  <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Serviços sugeridos</div>
+                  <ul className="space-y-2 mb-6">
+                    {result.services?.map((s) => (<li key={s} className="text-sm border-l-2 border-accent-green pl-3 py-1">{s}</li>))}
+                  </ul>
+                  <div className="flex flex-col gap-2">
+                    <button onClick={() => { setOpen(false); navigate("/contato?intent=client"); }} data-testid="concierge-cta-contact" className="bg-accent-yellow text-black px-5 py-3 rounded-full text-sm font-semibold">Falar com a Places</button>
+                    <button onClick={() => { setOpen(false); navigate("/cases"); }} className="border border-white/20 px-5 py-3 rounded-full text-sm">Ver cases relacionados</button>
+                    <button onClick={reset} className="text-xs text-neutral-500 mt-2">Refazer perguntas</button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
