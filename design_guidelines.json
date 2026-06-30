@@ -1,0 +1,137 @@
+{
+  "project_info": {
+    "name": "Places",
+    "domain": "Premium Real Estate Marketing/Branding Agency",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) + Archetype 5 (Luxury)",
+    "description": "Institutional premium website transmitting robust history (R$15bi+ VGL, 300+ launches), proprietary 4-pillar method, full-service capacity. Sophisticated, autoral, editorial, technological."
+  },
+  "theme": {
+    "strategy": "Alternating light and dark sections (NOT a toggle). High-contrast blocks with deep graphite/black for impact areas. Vibrant strategic accents.",
+    "colors": {
+      "light_section": {
+        "background": "#F4F4F0",
+        "surface": "#FFFFFF",
+        "text_primary": "#0F1115",
+        "text_secondary": "#52525B",
+        "border": "#E4E4E0"
+      },
+      "dark_section": {
+        "background": "#0A0A0A",
+        "surface": "#1A1A1A",
+        "text_primary": "#FFFFFF",
+        "text_secondary": "#A1A1AA",
+        "border": "#27272A"
+      },
+      "accents": {
+        "yellow": "#D4FF00",
+        "orange": "#FF5E00",
+        "green": "#00E59B"
+      }
+    }
+  },
+  "typography": {
+    "strategy": "Contemporary, clean, strong editorial presence. Massive titles, tight tracking on headings, generous line height on body.",
+    "fonts": {
+      "heading": {
+        "family": "'Cabinet Grotesk', sans-serif",
+        "css_import": "@import url('https://fonts.cdnfonts.com/css/cabinet-grotesk');",
+        "usage": "H1, H2, large impact numbers, section titles. Use tracking-tighter."
+      },
+      "body": {
+        "family": "'Poppins', sans-serif",
+        "css_import": "@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');",
+        "usage": "Paragraphs, UI elements, labels, buttons."
+      }
+    },
+    "scales": {
+      "hero_title": "text-6xl sm:text-7xl lg:text-8xl tracking-tighter font-black leading-none",
+      "section_title": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-bold",
+      "manifesto_text": "text-2xl sm:text-3xl leading-snug font-medium",
+      "body_text": "text-base lg:text-lg leading-relaxed text-secondary"
+    }
+  },
+  "spacing_and_layout": {
+    "strategy": "Precision grid, massive breathing room (respiro), editorial asymmetry.",
+    "container": "max-w-[1440px] mx-auto px-6 md:px-12",
+    "section_padding": "py-24 md:py-32 lg:py-40",
+    "grid_system": {
+      "bento_cases": "grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8. Highlight case spans 8 cols, secondary cases span 4 cols.",
+      "manifesto": "grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-start"
+    }
+  },
+  "components": {
+    "header": {
+      "style": "Sticky, transparent to compact with crystal glassmorphism.",
+      "classes": "fixed top-0 w-full z-50 transition-all duration-300 backdrop-blur-xl bg-white/70 dark:bg-black/60 border-b border-black/5 dark:border-white/10"
+    },
+    "marquee": {
+      "style": "Editorial ribbon, kinetic texture. Slow, smooth drift.",
+      "classes": "flex whitespace-nowrap overflow-hidden py-12 bg-black text-white text-7xl font-heading font-bold uppercase tracking-tight gap-12"
+    },
+    "bento_card": {
+      "style": "Sharp edges or extremely subtle radius (rounded-md), no heavy shadows. 1px border. Image hover zoom.",
+      "classes": "group relative overflow-hidden bg-surface border border-border"
+    },
+    "floating_concierge": {
+      "style": "Tech-forward, floating at bottom-right, pulsing accent dot.",
+      "classes": "fixed bottom-8 right-8 z-50 bg-black text-white rounded-full p-4 shadow-2xl border border-white/10 flex items-center gap-3 hover:scale-105 transition-transform"
+    },
+    "command_palette": {
+      "style": "High-end macOS spotlight feel, glassmorphic overlay, precise typography.",
+      "trigger": "Hidden on mobile, visible in header on desktop (Ctrl+K)"
+    },
+    "buttons": {
+      "primary": "bg-[#D4FF00] text-black px-8 py-4 font-semibold hover:bg-white transition-colors duration-300 flex items-center gap-2",
+      "secondary": "bg-transparent border border-black dark:border-white px-8 py-4 font-medium hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors"
+    }
+  },
+  "animations": {
+    "engine": "Framer Motion for micro-interactions, Lenis for smooth scroll, GSAP ScrollTrigger for complex scroll reveals.",
+    "rules": {
+      "smooth_scroll": "MANDATORY. Use @studio-freight/lenis.",
+      "hover_magnetic": "Apply magnetic hover effect on primary CTAs and header links.",
+      "scroll_reveal": "Elements should fade up and in slightly (y: 30, opacity: 0 -> 1) as they enter the viewport.",
+      "parallax": "Hero images and internal case gallery images must have subtle y-axis parallax."
+    }
+  },
+  "images": {
+    "strategy": "Premium editorial photography. Avoid generic stock. Use Unsplash URLs provided.",
+    "hero_and_architecture": [
+      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBsdXh1cnklMjBhcmNoaXRlY3R1cmUlMjBleHRlcmlvcnxlbnwwfHx8fDE3ODI4NTAwMzJ8MA&ixlib=rb-4.1.0&q=85",
+      "https://images.pexels.com/photos/13203184/pexels-photo-13203184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    ],
+    "interiors_cases": [
+      "https://images.unsplash.com/photo-1602872029708-84d970d3382b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwzfHxwcmVtaXVtJTIwcmVhbCUyMGVzdGF0ZSUyMGludGVyaW9yJTIwZGVzaWdufGVufDB8fHx8MTc4Mjg1MDAzMnww&ixlib=rb-4.1.0&q=85",
+      "https://images.pexels.com/photos/8134821/pexels-photo-8134821.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    ],
+    "agency_team": [
+      "https://images.unsplash.com/photo-1522071820081-009f0129c71c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxjcmVhdGl2ZSUyMGFnZW5jeSUyMHRlYW0lMjB3b3JraW5nfGVufDB8fHx8MTc4Mjg1MDAzMnww&ixlib=rb-4.1.0&q=85",
+      "https://images.pexels.com/photos/3194519/pexels-photo-3194519.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    ],
+    "client_logos": [
+      "https://images.pexels.com/photos/9973170/pexels-photo-9973170.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "https://images.pexels.com/photos/26576975/pexels-photo-26576975.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    ]
+  },
+  "testing_attributes": {
+    "rule": "All interactive elements MUST have a data-testid attribute.",
+    "examples": [
+      "data-testid='nav-services-link'",
+      "data-testid='hero-cta-button'",
+      "data-testid='floating-concierge-trigger'",
+      "data-testid='case-filter-btn'"
+    ]
+  },
+  "main_agent_instructions": {
+    "stack": "React.js, Tailwind CSS, Framer Motion, Lenis, Lucide Icons.",
+    "rules": [
+      "DO NOT USE TYPESCRIPT (.tsx). Use standard Javascript (.jsx or .js).",
+      "Implement alternating light and dark background sections logically, passing down inverted text classes.",
+      "Ensure Poppins and Cabinet Grotesk are loaded via Google Fonts/CDN in index.html or index.css.",
+      "Build Shadcn-like components manually with Tailwind if Shadcn is not natively installed or too rigid for creative elements.",
+      "Strictly avoid Inter and Roboto.",
+      "Do NOT use generic purple/blue gradients. Rely on graphite, white, and sharp yellow/green accents.",
+      "Add data-testids to EVERYTHING clickable."
+    ]
+  }
+}
