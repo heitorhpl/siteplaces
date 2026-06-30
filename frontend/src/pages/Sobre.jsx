@@ -113,7 +113,7 @@ export default function Sobre() {
           <div className="border border-black/10 overflow-x-auto">
             <table className="w-full text-sm" data-testid="history-table">
               <thead className="bg-black text-white text-xs uppercase tracking-wider"><tr><th className="text-left p-4">Ano</th><th className="text-left p-4">Incorporadora</th><th className="text-left p-4">Empreendimento</th><th className="text-left p-4">Cidade</th><th className="text-left p-4">Tipo</th></tr></thead>
-              <tbody>{filtered.map((h, i) => (<tr key={i} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
+              <tbody>{filtered.map((h) => (<tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
               {filtered.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-neutral-500">Nenhum projeto encontrado.</td></tr>}</tbody>
             </table>
           </div>

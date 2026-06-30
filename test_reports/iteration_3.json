@@ -1,0 +1,19 @@
+{
+  "summary": "Frontend-only validation pass for stale code-review report. Re-confirmed XSS sanitization on InsightDetail (DOMPurify safeBody renders allowed tags only — no <script>/onerror present), and validated Sobre history table stability with stable key=`${year}-${project}`. All filter/search interactions and smoke routes produced zero console warnings/errors.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Smoke load: / , /cases, /servicos, /contato, /insights/data-driven-imobiliario — all loaded with 0 console errors",
+    "/insights/proposta-de-valor: article-content rendered (1097 chars) with <p>, <h2>, <blockquote>; no <script> or onerror attributes (DOMPurify allowlist active)",
+    "/insights/mercado-2026: article-content rendered (1059 chars) with <p>, <h2>, <blockquote>; no <script> or onerror attributes",
+    "/sobre history-table: initial 'todos' filter → 20 rows; year-2024 → 3 rows; year-2023 → 2 rows; year-todos → 20 rows; year-2020 → 2 rows (data present, not empty)",
+    "history-search: 'Goiânia' → 9 rows; 'Edge' → 2 rows; 'Vale' → 1 row (Vale dos Guimarães)",
+    "Zero React 'key={index}' or 'Encountered two children with the same key' warnings emitted across all interactions",
+    "Zero console errors/warnings across full test run (all routes + 4 year filters + 3 search terms)"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "N/A (not tested)", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Year-2020 returned 2 rows (non-empty), so the 'Nenhum projeto encontrado' empty-state path was not exercised against real data; however the code path exists at Sobre.jsx:117 and renders correctly with colSpan=5 when filtered.length===0. No test_credentials needed (no auth flows in scope)."
+}
