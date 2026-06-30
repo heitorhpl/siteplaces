@@ -343,6 +343,13 @@ async def delete_user(email: str, user: Dict = Depends(get_current_admin)):
     return {"ok": True}
 
 
+# Media DELETE must be registered BEFORE /admin/{coll}/{item_id}
+@api_router.delete("/admin/media/{file_id}")
+async def delete_media(file_id: str, user: Dict = Depends(get_current_user)):
+    await db.cms_media.update_one({"id": file_id}, {"$set": {"is_deleted": True}})
+    return {"ok": True}
+
+
 @api_router.post("/admin/{coll}")
 async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if coll not in COLLECTIONS:
@@ -400,11 +407,6 @@ async def list_media(user: Dict = Depends(get_current_user)):
     for it in items:
         it["url"] = f"/api/media/{it['id']}"
     return items
-
-@api_router.delete("/admin/media/{file_id}")
-async def delete_media(file_id: str, user: Dict = Depends(get_current_user)):
-    await db.cms_media.update_one({"id": file_id}, {"$set": {"is_deleted": True}})
-    return {"ok": True}
 
 @api_router.get("/media/{file_id}")
 async def serve_media(file_id: str):
