@@ -59,7 +59,8 @@ def get_object(path: str):
     return r.content, r.headers.get("Content-Type", "application/octet-stream")
 
 # ============ AUTH ============
-async def get_current_admin(request: Request, authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Dict:
+async def get_current_user(request: Request, authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Dict:
+    """Returns the authenticated user (admin OR editor). Used for content edits."""
     token = session_token
     if not token and authorization and authorization.startswith("Bearer "):
         token = authorization[7:]
@@ -75,10 +76,26 @@ async def get_current_admin(request: Request, authorization: Optional[str] = Hea
         exp = exp.replace(tzinfo=timezone.utc)
     if exp < datetime.now(timezone.utc):
         raise HTTPException(401, "Session expired")
-    if sess.get("email", "").lower() != ADMIN_EMAIL:
-        raise HTTPException(403, "Not authorized")
     user = await db.cms_users.find_one({"email": sess["email"]}, {"_id": 0})
-    return user or {"email": sess["email"]}
+    if not user:
+        # Bootstrap: whitelist email is auto-admin
+        if sess.get("email", "").lower() == ADMIN_EMAIL:
+            return {"email": sess["email"], "role": "admin"}
+        raise HTTPException(403, "Not authorized")
+    if user.get("role") not in ("admin", "editor"):
+        raise HTTPException(403, "Insufficient role")
+    return user
+
+
+async def get_current_admin(user: Dict = Depends(get_current_user)) -> Dict:
+    """Requires admin role specifically. Used for user management, import, dangerous ops."""
+    email = user.get("email", "").lower()
+    # Whitelist email is always admin even before any user row exists
+    if email == ADMIN_EMAIL:
+        return user
+    if user.get("role") != "admin":
+        raise HTTPException(403, "Admin role required")
+    return user
 
 
 @api_router.post("/auth/session")
@@ -93,13 +110,33 @@ async def auth_session(request: Request, response: Response):
     data = r.json()
     email = (data.get("email") or "").lower()
     if email != ADMIN_EMAIL:
-        raise HTTPException(403, f"Email {email} not authorized. Only {ADMIN_EMAIL} can access.")
-    # Upsert user
+        # Non-whitelist: must exist as user with a role
+        existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
+        if not existing or existing.get("role") not in ("admin", "editor"):
+            raise HTTPException(403, f"Email {email} não autorizado.")
+    # Upsert user (bootstrap whitelist as admin role)
+    role = "admin" if email == ADMIN_EMAIL else None
+    existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
     user_doc = {
         "user_id": data.get("id"), "email": email, "name": data.get("name"),
-        "picture": data.get("picture"), "is_admin": True, "updated_at": datetime.now(timezone.utc).isoformat(),
+        "picture": data.get("picture"), "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    await db.cms_users.update_one({"email": email}, {"$set": user_doc, "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    if existing:
+        # Keep existing role; only update profile fields
+        await db.cms_users.update_one({"email": email}, {"$set": user_doc})
+        # Existing user must already have a role granted by an admin
+        if existing.get("role") not in ("admin", "editor"):
+            # whitelist bootstrap
+            if role == "admin":
+                await db.cms_users.update_one({"email": email}, {"$set": {"role": "admin"}})
+            else:
+                raise HTTPException(403, "Aguardando autorização do administrador.")
+    else:
+        if role != "admin":
+            raise HTTPException(403, f"Email {email} não autorizado. Peça ao administrador para criar seu acesso primeiro.")
+        user_doc["role"] = "admin"
+        user_doc["created_at"] = datetime.now(timezone.utc).isoformat()
+        await db.cms_users.insert_one(user_doc)
     # Create session
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
     await db.cms_sessions.insert_one({
@@ -114,7 +151,7 @@ async def auth_session(request: Request, response: Response):
 
 
 @api_router.get("/auth/me")
-async def auth_me(user: Dict = Depends(get_current_admin)):
+async def auth_me(user: Dict = Depends(get_current_user)):
     return user
 
 
@@ -137,7 +174,7 @@ async def get_kv(key: str):
     return doc.get("value") if doc else None
 
 @api_router.put("/content/kv/{key}")
-async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if key not in KV_KEYS:
         raise HTTPException(404, "Unknown key")
     value = payload.get("value")
@@ -181,7 +218,7 @@ async def get_item(coll: str, item_id: str):
 
 # ============ MEDIA UPLOAD (static routes registered BEFORE /admin/{coll}) ============
 @api_router.post("/admin/upload")
-async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_current_admin)):
+async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_current_user)):
     ext = (file.filename.rsplit(".", 1)[-1] if "." in (file.filename or "") else "bin").lower()
     file_id = str(uuid.uuid4())
     path = f"{APP_NAME}/media/{file_id}.{ext}"
@@ -221,8 +258,93 @@ async def seed_content(payload: Dict[str, Any], user: Dict = Depends(get_current
     return out
 
 
+# --- New admin endpoints declared BEFORE dynamic /admin/{coll} routes to avoid shadowing ---
+@api_router.get("/admin/export")
+async def export_content(user: Dict = Depends(get_current_admin)):
+    """Full snapshot of all CMS content (excluding sessions, versions, media binaries)."""
+    out = {"exported_at": datetime.now(timezone.utc).isoformat(), "by": user.get("email"), "kv": {}, "collections": {}}
+    for key in KV_KEYS:
+        doc = await db.cms_kv.find_one({"key": key}, {"_id": 0})
+        if doc:
+            out["kv"][key] = doc.get("value")
+    for coll in COLLECTIONS:
+        items = await db[f"cms_{coll}"].find({"is_deleted": {"$ne": True}}, {"_id": 0}).sort("order", 1).to_list(2000)
+        out["collections"][coll] = items
+    return out
+
+
+@api_router.post("/admin/import")
+async def import_content(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    """Replace KV + collections with payload. Snapshots current state first."""
+    snapshot = await export_content(user)
+    await db.cms_versions.insert_one({
+        "id": str(uuid.uuid4()), "kind": "import-backup", "ref_key": "full",
+        "value": snapshot, "editor": user.get("email"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    counts = {"kv": 0, "collections": {}}
+    for key, value in (payload.get("kv") or {}).items():
+        if key in KV_KEYS:
+            await db.cms_kv.update_one({"key": key}, {"$set": {"value": value, "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
+            counts["kv"] += 1
+    for coll, items in (payload.get("collections") or {}).items():
+        if coll not in COLLECTIONS:
+            continue
+        await db[f"cms_{coll}"].delete_many({})
+        for idx, item in enumerate(items or []):
+            item.pop("_id", None)
+            item["id"] = item.get("id") or str(uuid.uuid4())
+            item["order"] = item.get("order", idx)
+            item["is_deleted"] = item.get("is_deleted", False)
+            await db[f"cms_{coll}"].insert_one(item)
+        counts["collections"][coll] = len(items or [])
+    return {"ok": True, "counts": counts}
+
+
+class UserCreate(BaseModel):
+    email: str
+    name: Optional[str] = ""
+    role: str = "editor"
+
+
+@api_router.get("/admin/users")
+async def list_users(user: Dict = Depends(get_current_admin)):
+    items = await db.cms_users.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return items
+
+
+@api_router.post("/admin/users")
+async def create_user(payload: UserCreate, user: Dict = Depends(get_current_admin)):
+    email = payload.email.lower().strip()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Email inválido")
+    if payload.role not in ("admin", "editor"):
+        raise HTTPException(400, "Role inválido")
+    existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        await db.cms_users.update_one({"email": email}, {"$set": {"role": payload.role, "name": payload.name or existing.get("name"), "updated_at": datetime.now(timezone.utc).isoformat()}})
+    else:
+        await db.cms_users.insert_one({
+            "user_id": f"user_{uuid.uuid4().hex[:12]}", "email": email,
+            "name": payload.name, "role": payload.role, "picture": None,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "invited_by": user.get("email"),
+        })
+    out = await db.cms_users.find_one({"email": email}, {"_id": 0})
+    return out
+
+
+@api_router.delete("/admin/users/{email}")
+async def delete_user(email: str, user: Dict = Depends(get_current_admin)):
+    email = email.lower().strip()
+    if email == ADMIN_EMAIL:
+        raise HTTPException(400, "O admin raiz não pode ser removido.")
+    await db.cms_users.delete_one({"email": email})
+    return {"ok": True}
+
+
 @api_router.post("/admin/{coll}")
-async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if coll not in COLLECTIONS:
         raise HTTPException(404, "Unknown collection")
     payload["id"] = payload.get("id") or str(uuid.uuid4())
@@ -236,7 +358,7 @@ async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(g
     return _strip_id(payload)
 
 @api_router.put("/admin/{coll}/{item_id}")
-async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if coll not in COLLECTIONS:
         raise HTTPException(404, "Unknown collection")
     prev = await db[f"cms_{coll}"].find_one({"id": item_id}, {"_id": 0})
@@ -255,14 +377,14 @@ async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Di
     return out
 
 @api_router.delete("/admin/{coll}/{item_id}")
-async def delete_item(coll: str, item_id: str, user: Dict = Depends(get_current_admin)):
+async def delete_item(coll: str, item_id: str, user: Dict = Depends(get_current_user)):
     if coll not in COLLECTIONS:
         raise HTTPException(404, "Unknown collection")
     await db[f"cms_{coll}"].update_one({"id": item_id}, {"$set": {"is_deleted": True, "deleted_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}})
     return {"ok": True}
 
 @api_router.post("/admin/{coll}/reorder")
-async def reorder(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+async def reorder(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if coll not in COLLECTIONS:
         raise HTTPException(404, "Unknown collection")
     ids = payload.get("ids", [])
@@ -273,14 +395,14 @@ async def reorder(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_c
 
 # ============ MEDIA LIST/SERVE ============
 @api_router.get("/admin/media")
-async def list_media(user: Dict = Depends(get_current_admin)):
+async def list_media(user: Dict = Depends(get_current_user)):
     items = await db.cms_media.find({"is_deleted": False}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for it in items:
         it["url"] = f"/api/media/{it['id']}"
     return items
 
 @api_router.delete("/admin/media/{file_id}")
-async def delete_media(file_id: str, user: Dict = Depends(get_current_admin)):
+async def delete_media(file_id: str, user: Dict = Depends(get_current_user)):
     await db.cms_media.update_one({"id": file_id}, {"$set": {"is_deleted": True}})
     return {"ok": True}
 
@@ -295,7 +417,7 @@ async def serve_media(file_id: str):
 
 # ============ VERSIONS ============
 @api_router.get("/admin/versions")
-async def list_versions(kind: Optional[str] = None, ref_key: Optional[str] = None, limit: int = 50, user: Dict = Depends(get_current_admin)):
+async def list_versions(kind: Optional[str] = None, ref_key: Optional[str] = None, limit: int = 50, user: Dict = Depends(get_current_user)):
     q = {}
     if kind: q["kind"] = kind
     if ref_key: q["ref_key"] = ref_key
@@ -303,7 +425,7 @@ async def list_versions(kind: Optional[str] = None, ref_key: Optional[str] = Non
     return items
 
 @api_router.post("/admin/versions/{version_id}/restore")
-async def restore_version(version_id: str, user: Dict = Depends(get_current_admin)):
+async def restore_version(version_id: str, user: Dict = Depends(get_current_user)):
     v = await db.cms_versions.find_one({"id": version_id}, {"_id": 0})
     if not v:
         raise HTTPException(404, "Version not found")

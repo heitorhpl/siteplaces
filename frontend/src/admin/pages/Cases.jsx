@@ -52,7 +52,7 @@ export function CasesList() {
               <button onClick={() => remove(c.id)} className="text-xs text-red-500 px-3 py-1.5 hover:bg-red-50 rounded"><Trash2 className="w-3 h-3 inline" /></button>
             </div>
           ))}
-          {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use "Importar conteúdo inicial" no dashboard.</div>}
+          {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use &quot;Importar conteúdo inicial&quot; no dashboard.</div>}
         </div>
       )}
     </div>
@@ -104,7 +104,10 @@ export function CaseEditor() {
           <Link to="/admin/cases" className="text-xs text-neutral-500 hover:text-black flex items-center gap-1"><ArrowLeft className="w-3 h-3" /> Voltar</Link>
           <h1 className="font-display text-3xl mt-1">{isNew ? "Novo case" : item.title || "Editar"}</h1>
         </div>
-        <button onClick={save} disabled={saving} data-testid="case-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}</button>
+        <div className="flex gap-2">
+          {!isNew && item.slug && (<a href={`/cases/${item.slug}`} target="_blank" rel="noopener noreferrer" data-testid="case-preview" className="text-sm border border-black/15 px-4 py-2.5 rounded-full hover:bg-black/5">Pré-visualizar ↗</a>)}
+          <button onClick={save} disabled={saving} data-testid="case-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}</button>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">

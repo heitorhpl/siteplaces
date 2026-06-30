@@ -1,0 +1,41 @@
+{
+  "summary": "Tested all new admin features (Export/Import, Users CRUD, I18nEditor, preview buttons in Case/Insight editors) plus full regression of the new auth role split (admin vs editor vs no-role). Found and FIXED one critical route-ordering bug (same RCA as iteration 5/6): POST /admin/import, POST /admin/users, DELETE /admin/users/{email} were declared after the dynamic /admin/{coll}{/id} routes and were being shadowed, returning 404 'Unknown collection'. After applying the fix, all 38 backend pytest cases pass and all 5 frontend smoke flows pass (export download, i18n side-by-side editor + save, users add, case-preview href, insight-preview href).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cms_backend.py",
+    "/app/backend/tests/test_admin_features.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Be aware that after my test run the cms_kv.i18n document was temporarily overwritten with smoke value {pt:{smoke:'ok'},en:{smoke:'ok'},es:{smoke:'ok'}}. Re-run the Dashboard 'Importar conteúdo inicial' (seed) to restore the real i18n tree — note seed is idempotent only when collection is empty; for KV it does NOT overwrite existing keys, so the user may need to manually delete cms_kv.i18n and re-seed if they want the full PT/EN/ES tree restored. RECOMMEND: change /admin/seed to allow a 'force' flag for KV overwrite, or expose a 'reset i18n to defaults' button in the I18n editor."
+  ],
+  "critical_code_review_comments": [
+    "Route-ordering bug (now fixed): /admin/export was OK because there is no shadowing GET /admin/{coll}, but /admin/import (POST), /admin/users (POST), /admin/users/{email} (DELETE) were shadowed by /admin/{coll} (POST) and /admin/{coll}/{item_id} (DELETE). FastAPI matches in declaration order. Moved all admin-only static routes BEFORE the dynamic /admin/{coll} routes — same pattern that was applied for /admin/seed and /admin/upload in iteration 5. Going forward any NEW static /admin/<name> route MUST be declared above the dynamic /admin/{coll} routes (consider extracting admin endpoints into a separate APIRouter or adding a comment block warning).",
+    "Pydantic model UserCreate has no EmailStr validation — relies on manual '@' check. Acceptable, but consider EmailStr for stricter validation.",
+    "/admin/import wholesale deletes each collection then re-inserts; no rollback on failure. The import-backup version in cms_versions does mitigate this (admin can restore). OK for v1.",
+    "I18nEditor.jsx only extracts paths from data.pt — if EN or ES have keys missing in PT, they won't be editable. Acceptable since PT is canonical.",
+    "Dashboard.runSeed reloads with window.location.reload() — abrupt UX but functional.",
+    "auth_session: when an existing user has no role and is not whitelisted, we delete-then-raise pattern is fine. Error message returned is in pt-BR — good."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (moved /admin/export, /admin/import, /admin/users POST, /admin/users/{email} DELETE before /admin/{coll} dynamic routes — route ordering fix)",
+    "/app/backend/tests/conftest.py (added role:'admin' to admin fixture to match new role-based auth)",
+    "/app/backend/tests/test_admin_features.py (new — 18 tests covering export, import, users CRUD, role gating, whitelist bootstrap, no-role rejection)"
+  ],
+  "success_rate": {"backend": "100% (38/38 pytest)", "frontend": "100% (5/5 admin smoke flows + 6/6 public pages)"},
+  "test_credentials": "Admin email allowlist: pedrohenrique@agenciaplaces.com.br. Session injected via mongo per /app/auth_testing.md. Editor sessions created/dropped per test in conftest.",
+  "seed_data_creation": "Temporary cms_users + cms_sessions rows for admin and editor; smoke editor user; one smoke case (smoke-preview-case) and one smoke insight (smoke-preview-insight) — all cleaned up. cms_kv.i18n was overwritten with smoke value (see action_items).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend: 38 pytest pass across /app/backend/tests/test_cms_backend.py and /app/backend/tests/test_admin_features.py. The critical fix this iteration was the same route-ordering pattern from iteration 5/6 applied to /admin/import + /admin/users{,/email}. If the main agent adds further static /admin/<name> endpoints in future iterations, they MUST go above the /admin/{coll} dynamic routes (line ~338 in server.py now). Frontend smoke: export download, i18n side-by-side editing & save, users add+list, case-preview & insight-preview hrefs all work. cms_kv.i18n was overwritten during smoke testing — may need re-seed.",
+  "rca of the issue": "RCA: FastAPI matches routes in registration order. The new /admin/import, POST /admin/users, DELETE /admin/users/{email} were declared at the bottom of server.py (lines 443/484/505) — well after POST /admin/{coll} (line 261) and DELETE /admin/{coll}/{item_id} (line 294). So requests for POST /admin/import were matched to create_item(coll='import'), which raises HTTPException(404, 'Unknown collection') because 'import' is not in COLLECTIONS. Same for POST /admin/users (coll='users') and DELETE /admin/users/email@x.com (coll='users', item_id='email@x.com'). Fix: hoisted those 4 endpoints (+ UserCreate model) above the dynamic /admin/{coll} POST handler. Verified by pytest going from 33/38 to 38/38 after restart."
+}

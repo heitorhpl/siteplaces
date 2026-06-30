@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { api } from "../lib/api";
 import { Link } from "react-router-dom";
-import { Briefcase, Lightbulb, Users, Building2, History, Image, FileText, BarChart3, Settings } from "lucide-react";
+import { Briefcase, Lightbulb, Users, Building2, History, Image, FileText, BarChart3, Settings, Download, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 const CARDS = [
@@ -16,6 +16,7 @@ const CARDS = [
 export default function Dashboard() {
   const [counts, setCounts] = useState({});
   const [seeding, setSeeding] = useState(false);
+  const importInputRef = useRef(null);
 
   useEffect(() => {
     (async () => {
@@ -53,14 +54,48 @@ export default function Dashboard() {
     } finally { setSeeding(false); }
   };
 
+  const doExport = async () => {
+    try {
+      const { data } = await api.get("/admin/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `places-cms-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Backup baixado.");
+    } catch { toast.error("Erro no export."); }
+  };
+
+  const doImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!window.confirm("Atenção: o import substitui o conteúdo atual (uma versão de backup é gerada antes). Continuar?")) {
+      e.target.value = ""; return;
+    }
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      const { data } = await api.post("/admin/import", payload);
+      toast.success(`Import concluído: ${data.counts.kv} chaves, ${Object.keys(data.counts.collections).length} coleções.`);
+      setTimeout(() => window.location.reload(), 800);
+    } catch (err) {
+      toast.error("Falha no import: arquivo inválido?");
+    } finally { e.target.value = ""; }
+  };
+
   return (
     <div>
-      <div className="flex justify-between items-end mb-8">
+      <div className="flex justify-between items-end mb-8 flex-wrap gap-3">
         <div>
           <h1 className="font-display text-4xl">Painel.</h1>
           <p className="text-sm text-neutral-500 mt-2">Gerencie todo o conteúdo do site Places em tempo real.</p>
         </div>
-        <button onClick={runSeed} disabled={seeding} data-testid="seed-btn" className="bg-black text-white text-sm px-4 py-2 rounded-full hover:bg-accent-orange transition disabled:opacity-50">{seeding ? "Populando…" : "Importar conteúdo inicial"}</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={doExport} data-testid="export-btn" className="text-xs px-3 py-2 border border-black/15 rounded-full hover:bg-black/5"><Download className="w-3 h-3 inline mr-1" /> Exportar JSON</button>
+          <button onClick={() => importInputRef.current?.click()} data-testid="import-btn" className="text-xs px-3 py-2 border border-black/15 rounded-full hover:bg-black/5"><Upload className="w-3 h-3 inline mr-1" /> Importar JSON</button>
+          <input ref={importInputRef} type="file" accept="application/json" onChange={doImport} className="hidden" data-testid="import-input" />
+          <button onClick={runSeed} disabled={seeding} data-testid="seed-btn" className="bg-black text-white text-sm px-4 py-2 rounded-full hover:bg-accent-orange transition disabled:opacity-50">{seeding ? "Populando…" : "Importar conteúdo inicial"}</button>
+        </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {CARDS.map((c) => (

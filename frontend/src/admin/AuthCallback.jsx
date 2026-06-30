@@ -26,7 +26,7 @@ export default function AuthCallback() {
         try {
           const me = await api.get("/auth/me");
           if (me?.data?.email) localStorage.setItem("places_admin_token", "cookie");
-        } catch {}
+        } catch { /* ignore */ }
         window.history.replaceState({}, "", "/admin");
         navigate("/admin", { replace: true, state: { user: data } });
       } catch (e) {

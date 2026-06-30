@@ -6,6 +6,8 @@ import Login from "./Login";
 import AuthCallback from "./AuthCallback";
 import Dashboard from "./pages/Dashboard";
 import KVEditor from "./pages/KVEditor";
+import I18nEditor from "./pages/I18nEditor";
+import UsersAdmin from "./pages/Users";
 import { CasesList, CaseEditor } from "./pages/Cases";
 import { InsightsList, InsightEditor } from "./pages/Insights";
 import CollectionAdmin from "./pages/Collection";
@@ -25,10 +27,11 @@ export default function AdminApp() {
         <Route element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="site" element={<Navigate to="/admin/kv/site" replace />} />
-          <Route path="i18n" element={<Navigate to="/admin/kv/i18n" replace />} />
+          <Route path="i18n" element={<I18nEditor />} />
           <Route path="stats" element={<Navigate to="/admin/kv/stats" replace />} />
           <Route path="pillars" element={<Navigate to="/admin/kv/pillars" replace />} />
           <Route path="home_sections" element={<Navigate to="/admin/kv/home_sections" replace />} />
+          <Route path="users" element={<UsersAdmin />} />
           <Route path="kv/:key" element={<KVEditor />} />
           <Route path="cases" element={<CasesList />} />
           <Route path="cases/:id" element={<CaseEditor />} />

@@ -1,12 +1,12 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
   { to: "/admin/kv/site", label: "Configurações", icon: Settings, group: "Configurações" },
-  { to: "/admin/kv/i18n", label: "Traduções", icon: Globe },
+  { to: "/admin/i18n", label: "Traduções", icon: Globe },
   { to: "/admin/kv/stats", label: "Números / Stats", icon: BarChart3 },
   { to: "/admin/kv/home_sections", label: "Textos da Home", icon: Layers },
   { to: "/admin/kv/pillars", label: "4 Pilares", icon: Layers },
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { to: "/admin/history", label: "Histórico", icon: History },
   { to: "/admin/media", label: "Mídia", icon: Image, group: "Sistema" },
   { to: "/admin/versions", label: "Versões", icon: GitBranch },
+  { to: "/admin/users", label: "Usuários", icon: UserCog },
 ];
 
 export default function AdminLayout() {

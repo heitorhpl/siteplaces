@@ -35,6 +35,7 @@ def admin_token(mongo_db):
             "name": "Pedro Henrique",
             "picture": "https://via.placeholder.com/150",
             "is_admin": True,
+            "role": "admin",
         },
          "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
         upsert=True,
