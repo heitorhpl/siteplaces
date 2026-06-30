@@ -179,6 +179,48 @@ async def get_item(coll: str, item_id: str):
         raise HTTPException(404, "Not found")
     return item
 
+# ============ MEDIA UPLOAD (static routes registered BEFORE /admin/{coll}) ============
+@api_router.post("/admin/upload")
+async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_current_admin)):
+    ext = (file.filename.rsplit(".", 1)[-1] if "." in (file.filename or "") else "bin").lower()
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/media/{file_id}.{ext}"
+    data = await file.read()
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Max 25MB per file")
+    ct = file.content_type or "application/octet-stream"
+    put_object(path, data, ct)
+    rec = {
+        "id": file_id, "storage_path": path, "filename": file.filename,
+        "content_type": ct, "size": len(data), "is_deleted": False,
+        "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.cms_media.insert_one(rec)
+    rec.pop("_id", None)
+    rec["url"] = f"/api/media/{file_id}"
+    return rec
+
+
+@api_router.post("/admin/seed")
+async def seed_content(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    """Bulk import from frontend static data. Idempotent — only seeds if collection empty."""
+    out = {}
+    for key in KV_KEYS:
+        if key in payload and not await db.cms_kv.find_one({"key": key}):
+            await db.cms_kv.update_one({"key": key}, {"$set": {"value": payload[key], "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
+            out[key] = "seeded"
+    for coll in COLLECTIONS:
+        if coll in payload and await db[f"cms_{coll}"].count_documents({}) == 0:
+            for idx, item in enumerate(payload[coll]):
+                item["id"] = item.get("id") or str(uuid.uuid4())
+                item["order"] = idx
+                item["is_deleted"] = False
+                item["created_at"] = datetime.now(timezone.utc).isoformat()
+                await db[f"cms_{coll}"].insert_one(item)
+            out[coll] = f"seeded {len(payload[coll])} items"
+    return out
+
+
 @api_router.post("/admin/{coll}")
 async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
     if coll not in COLLECTIONS:
@@ -229,27 +271,7 @@ async def reorder(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_c
     return {"ok": True}
 
 
-# ============ MEDIA UPLOAD ============
-@api_router.post("/admin/upload")
-async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_current_admin)):
-    ext = (file.filename.rsplit(".", 1)[-1] if "." in (file.filename or "") else "bin").lower()
-    file_id = str(uuid.uuid4())
-    path = f"{APP_NAME}/media/{file_id}.{ext}"
-    data = await file.read()
-    if len(data) > 25 * 1024 * 1024:
-        raise HTTPException(413, "Max 25MB per file")
-    ct = file.content_type or "application/octet-stream"
-    put_object(path, data, ct)
-    rec = {
-        "id": file_id, "storage_path": path, "filename": file.filename,
-        "content_type": ct, "size": len(data), "is_deleted": False,
-        "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    await db.cms_media.insert_one(rec)
-    rec.pop("_id", None)
-    rec["url"] = f"/api/media/{file_id}"
-    return rec
-
+# ============ MEDIA LIST/SERVE ============
 @api_router.get("/admin/media")
 async def list_media(user: Dict = Depends(get_current_admin)):
     items = await db.cms_media.find({"is_deleted": False}, {"_id": 0}).sort("created_at", -1).to_list(500)
@@ -364,27 +386,6 @@ async def recommend_services(data: RecommendationRequest):
     if parsed and "services" in parsed:
         return parsed
     return {"services": ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"], "why": "Combinação que cobre conceito, identidade e aquisição de leads."}
-
-
-# ============ SEED ============
-@api_router.post("/admin/seed")
-async def seed_content(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
-    """Bulk import from frontend static data. Idempotent — only seeds if collection empty."""
-    out = {}
-    for key in KV_KEYS:
-        if key in payload and not await db.cms_kv.find_one({"key": key}):
-            await db.cms_kv.update_one({"key": key}, {"$set": {"value": payload[key], "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
-            out[key] = "seeded"
-    for coll in COLLECTIONS:
-        if coll in payload and await db[f"cms_{coll}"].count_documents({}) == 0:
-            for idx, item in enumerate(payload[coll]):
-                item["id"] = item.get("id") or str(uuid.uuid4())
-                item["order"] = idx
-                item["is_deleted"] = False
-                item["created_at"] = datetime.now(timezone.utc).isoformat()
-                await db[f"cms_{coll}"].insert_one(item)
-            out[coll] = f"seeded {len(payload[coll])} items"
-    return out
 
 
 # ============ STATUS ============

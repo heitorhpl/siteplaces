@@ -1,0 +1,38 @@
+{
+  "summary": "Re-verified the two previously-failing endpoints after the route-ordering fix. Both regression points now PASS. Full pytest suite: 20/20 pass (was 18/20). UI smoke: seed button works, media uploader works, case create flow works.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/seed", "issue": "Backend returns 200 correctly, but the frontend Dashboard does NOT display any success toast after click (sonner toaster empty). Backend integration is correct; this is a UI feedback miss only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dashboard seed button", "issue": "No success toast appears after clicking 'Importar conteúdo inicial' (data-testid=seed-btn). Backend POST /api/admin/seed returns 200 and the action is idempotent so counters do not change when data already exists, but the user gets no visible feedback that the action ran.", "selector": "[data-testid=seed-btn]", "priority": "MEDIUM"},
+      {"component": "Dashboard counter cards", "issue": "During the brief window between clicking seed and the data re-fetch settling, counter cards momentarily flash '0' instead of staying on the previous value or showing a skeleton loading state. Data is not actually lost — it stabilises back to real counts within ~2s. Suggest using a stale-while-revalidate pattern.", "selector": "div.font-display.text-3xl", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cms_backend.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Surface a success toast in the dashboard 'Importar conteúdo inicial' handler (currently silent; backend already returns the seeded keys payload).",
+    "Avoid flashing 0 on counter cards during seed mutation — keep last value while refetching or show skeleton."
+  ],
+  "critical_code_review_comments": [
+    "Route ordering fix in /app/backend/server.py is correct: /admin/upload (line 183) and /admin/seed (line 204) now declared BEFORE the dynamic /admin/{coll} (line 224). Verified working.",
+    "The dashboard seed click handler should call toast.success on resolved promise to give user feedback (currently appears silent in UI even though network returns 200)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (20/20 pytest)", "frontend": "95% (seed action works but no toast; upload works; case create works)"},
+  "test_credentials": "Admin email allowlist: pedrohenrique@agenciaplaces.com.br. Test session injected via mongo per /app/auth_testing.md.",
+  "seed_data_creation": "Temporary cms_users + cms_sessions rows; one UI-created case (slug=test-case-ui-smoke) and one uploaded media (tiny_upload.png) — all cleaned up after testing.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test suite at /app/backend/tests/test_cms_backend.py — all 20 pass. The previously-failing tests test_admin_seed_kv_site and test_admin_media_upload_and_serve now pass thanks to FastAPI route reordering (static /admin/upload and /admin/seed declared before dynamic /admin/{coll}). Remaining minor items are UI feedback polish only (success toast after seed, avoid 0-flash on counters during mutation). Drag-reorder via @dnd-kit was not deeply re-exercised because iteration 5 already validated it and the request marked it as smoke-only.",
+  "rca of the issue": "Original RCA from iteration 5 (FastAPI registers routes in order; dynamic /admin/{coll} was swallowing /admin/seed and /admin/upload) was correctly applied. Verified via curl: both endpoints now return 401 without auth and 200 with valid admin token, and both produce the expected side effects (KV seeded; media stored and served)."
+}
