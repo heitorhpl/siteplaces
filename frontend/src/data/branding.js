@@ -52,3 +52,23 @@ export const UTM_TEMPLATES = [
   { name: "Meta Ads — Performance", source: "meta", medium: "paid-social", campaign: "performance", content: "feed" },
   { name: "Google Ads — Search", source: "google", medium: "cpc", campaign: "search", content: "brand" },
 ];
+
+// Sobre page editable copy (overridden by CMS).
+export const SOBRE = {
+  hero_eyebrow: "Sobre · The Real Estate Legacy",
+  hero_title_html: "Um legado <em class=\"not-italic text-accent-orange\">imobiliário</em>.",
+  hero_subtitle: "Construído por mais de três décadas ao lado das maiores incorporadoras do Brasil — com método próprio, time multidisciplinar e parceria oficial Google.",
+  hero_video_poster: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&q=85&w=1600",
+  hero_video_url: "",
+  manifesto_title_html: "O imóvel na planta é, antes de tudo, <span class=\"text-accent-orange\">sonho</span>, projeção e percepção de valor.",
+  manifesto_paragraph: "Por isso, nosso método combina ciência e arte: dados de mercado para reduzir o risco, e narrativa de marca para gerar o desejo.",
+  manifesto_hashtag: "#ApaixonadosPorImobiliario",
+  pillars_eyebrow: "Nosso Método",
+  pillars_title: "Quatro pilares da Construção de Valor do Lugar.",
+  team_title: "O time.",
+  team_footnote: "+22 colaboradores em Goiânia, Cuiabá e Brasília.",
+  founders_title: "Fundadores",
+  reasons_title: "Por que escolher a Places?",
+  history_title: "Histórico de projetos.",
+  history_subtitle: "Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave.",
+};

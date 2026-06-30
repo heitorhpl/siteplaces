@@ -27,7 +27,7 @@ export default function UTMBuilder() {
   const updT = (i, k, v) => setTemplates(arr => { const a = [...arr]; a[i] = {...a[i], [k]: v}; return a; });
   const addT = () => setTemplates(arr => [...arr, { name: "Novo template", source: "", medium: "", campaign: "", content: "" }]);
   const removeT = (i) => setTemplates(arr => arr.filter((_, j) => j !== i));
-  const useT = (t) => setParams({ source: t.source || "", medium: t.medium || "", campaign: t.campaign || "", content: t.content || "", term: t.term || "" });
+  const applyTpl = (t) => setParams({ source: t.source || "", medium: t.medium || "", campaign: t.campaign || "", content: t.content || "", term: t.term || "" });
 
   return (
     <div>
@@ -67,7 +67,7 @@ export default function UTMBuilder() {
               <input value={t.medium} onChange={(e) => updT(i, "medium", e.target.value)} placeholder="medium" className="col-span-2 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={t.campaign} onChange={(e) => updT(i, "campaign", e.target.value)} placeholder="campaign" className="col-span-2 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={t.content} onChange={(e) => updT(i, "content", e.target.value)} placeholder="content" className="col-span-2 border border-black/15 px-2 py-1.5 rounded text-sm" />
-              <div className="col-span-1 flex gap-1"><button onClick={() => useT(t)} className="text-xs bg-black/5 px-1.5 py-1 rounded">Usar</button><button onClick={() => removeT(i)} className="text-red-500"><Trash2 className="w-3 h-3" /></button></div>
+              <div className="col-span-1 flex gap-1"><button onClick={() => applyTpl(t)} className="text-xs bg-black/5 px-1.5 py-1 rounded">Usar</button><button onClick={() => removeT(i)} className="text-red-500"><Trash2 className="w-3 h-3" /></button></div>
             </div>
           ))}
         </div>

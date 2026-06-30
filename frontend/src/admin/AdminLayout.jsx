@@ -1,21 +1,27 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
   { to: "/admin/kv/site", label: "Configurações", icon: Settings, group: "Configurações" },
+  { to: "/admin/branding", label: "Marca & Visual", icon: Palette },
+  { to: "/admin/analytics", label: "Analytics & Pixels", icon: LineChart },
+  { to: "/admin/contact", label: "Contato & Presença", icon: Phone },
+  { to: "/admin/footer", label: "Rodapé", icon: Anchor },
+  { to: "/admin/utm", label: "UTM Builder", icon: Link2 },
   { to: "/admin/i18n", label: "Traduções", icon: Globe },
   { to: "/admin/kv/stats", label: "Números / Stats", icon: BarChart3 },
   { to: "/admin/kv/home_sections", label: "Textos da Home", icon: Layers },
-  { to: "/admin/kv/pillars", label: "4 Pilares", icon: Layers },
+  { to: "/admin/sobre", label: "Página Sobre", icon: BookOpen },
   { to: "/admin/cases", label: "Cases", icon: Briefcase, group: "Conteúdo" },
   { to: "/admin/insights", label: "Insights", icon: Lightbulb },
   { to: "/admin/services", label: "Serviços", icon: FileText },
   { to: "/admin/team", label: "Equipe", icon: Users },
   { to: "/admin/clients", label: "Clientes", icon: Building2 },
   { to: "/admin/history", label: "Histórico", icon: History },
+  { to: "/admin/concierge", label: "Concierge — Leads", icon: Sparkles, group: "Engajamento" },
   { to: "/admin/media", label: "Mídia", icon: Image, group: "Sistema" },
   { to: "/admin/versions", label: "Versões", icon: GitBranch },
   { to: "/admin/users", label: "Usuários", icon: UserCog },

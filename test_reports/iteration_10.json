@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 10 full backend+frontend test for CMS expansion: Concierge IA persistence + admin lead inbox CRUD/CSV/stats, new 'sobre' KV key, public-config, and new admin pages wiring. Created /app/backend/tests/test_concierge_and_sobre.py (35 tests). RESULT: 34/35 passed. 1 BACKEND BUG found: DELETE /api/admin/concierge-logs/{id} returns 404 'Unknown collection' because it is shadowed by the generic DELETE /api/admin/{coll}/{item_id} route registered earlier at line 397 in server.py. The concierge-logs admin routes at line 614 are AFTER the generic catch-all, so DELETE collides. PATCH/GET/CSV/stats work fine (no GET collision, PATCH uses different verb from generic PUT). FRONTEND: /sobre page renders perfectly with new editable fields (hero_eyebrow 'SOBRE A PLACES', hero_title_html with em-italic on 'constrói cidade', manifesto title 'Nosso manifesto', hashtag '#ApaixonadosPorImobiliario') — DOMPurify sanitization confirmed working. Concierge IA widget full flow validated end-to-end: trigger → 5 step funnel → real Claude Sonnet LLM response in PT-BR ('Montar agora o plano de aceleração de VGV para os próximos 60 dias' with services Campanha Comercial/Performance Digital/SDR) → contact capture form (name/email/phone) → POST /api/ai/concierge again → 'Recebemos seu contato. Em breve falaremos com você ✓' confirmation. /admin/login renders cleanly with 'Entrar com Google' button, no compile errors, zero console errors. All 8 admin route shells (/admin/branding, /analytics, /contact, /footer, /utm, /sobre, /concierge, /login) return HTTP 200 with React shell.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "DELETE /api/admin/concierge-logs/{id}",
+        "issue": "Route shadowed by generic DELETE /api/admin/{coll}/{item_id} (declared at server.py:397, before concierge-logs at server.py:614). Returns 404 {'detail':'Unknown collection'} because 'concierge-logs' is not in COLLECTIONS allowlist. Soft-delete never executes. PATCH/GET/CSV work because GET has no generic conflict and PATCH != PUT.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Public site (preview env only)", "issues": ["Emergent platform's 'Made with Emergent' badge at bottom-right (id='emergent-badge') overlaps and intercepts pointer events on the concierge-trigger button — only an issue in the preview environment; real users will not see this badge. Concierge still works via JS click."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_concierge_and_sobre.py",
+    "/app/test_reports/pytest/concierge_results.xml"
+  ],
+  "action_items": [
+    "FIX route shadowing for concierge-logs DELETE: move the entire `# ============ CONCIERGE LEADS (CMS inbox) ============` block (lines ~563-640) to BEFORE the generic /admin/{coll} routes (i.e. before line 364), similar to the existing comment-driven ordering at lines 230/272/357. After the move, DELETE /api/admin/concierge-logs/{id} should soft-delete and the test test_delete_log_soft_deletes will pass."
+  ],
+  "critical_code_review_comments": [
+    "server.py route ordering: concierge-logs admin routes were appended at the bottom but generic /admin/{coll}/{item_id} routes at lines 378/397 catch them first. The same defensive ordering used for media (line 357 comment) and the 'declared BEFORE dynamic /admin/{coll} routes' block (line 272 comment) was not applied to concierge-logs.",
+    "server.py:520 stats endpoint correctly excludes is_deleted but DOES NOT default the 'status' field to 'new' for legacy rows missing status; the pipeline assigns _id=None to 'new' string only in the dict-comprehension output key, so the count for missing-status rows will be grouped under None then renamed 'new' — works but is fragile. Consider $ifNull in pipeline.",
+    "server.py:580 list_concierge_logs query uses $regex with re.escape(q) — good for safety, but no input length cap. Consider truncating q to 100 chars to prevent ReDoS-style abuse.",
+    "ConciergeAI.jsx contact-capture: button is enabled when EITHER contact_email OR contact_phone is present, but submits whatever the user typed regardless of validation. No email-format check on the client.",
+    "test_admin_features still references the OLD generic CRUD ordering — once concierge-logs routes are moved up, ensure no regression on the existing /admin/{coll} tests."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_concierge_and_sobre.py (new — 35 tests, 34 passing)"
+  ],
+  "success_rate": {
+    "backend": "97% (34/35 pytest — 1 route-shadowing bug on DELETE concierge-logs)",
+    "frontend": "100% (/sobre renders editable fields with DOMPurify HTML, full Concierge IA flow end-to-end including contact capture, all 8 admin route shells 200 OK, admin login compiles cleanly)"
+  },
+  "test_credentials": "Admin via mongo session injection per /app/auth_testing.md — conftest.py admin_token fixture inserts cms_sessions row for pedrohenrique@agenciaplaces.com.br, cleaned post-test.",
+  "seed_data_creation": "Created and cleaned: multiple TEST_-prefixed concierge log rows (test_concierge_persists_to_mongo, test_concierge_accepts_optional_contact_fields, seeded_lead fixture, test_delete_log_soft_deletes). All cleaned via mongo_db.cms_concierge_logs.delete_one in fixtures/finalizers. KV 'sobre' was PUT with test_marker but the doc is now overwritten with that marker — main agent may want to re-seed proper defaults if /sobre page shows test fields. Also note one real concierge lead from the browser e2e test ('TEST_QA Lead', qa_lead@example.com) is in cms_concierge_logs and NOT cleaned — main agent or next iteration can delete it.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "After main agent moves the concierge-logs admin routes BEFORE the generic /admin/{coll} routes in server.py, re-run pytest tests/test_concierge_and_sobre.py — specifically test_delete_log_soft_deletes which is the only failing test. KV 'sobre' was overwritten by tests with a test_marker; verify the /sobre page still renders fallback defaults via branding.js SOBRE constant when the KV is sparse. The browser e2e left a TEST_QA Lead in cms_concierge_logs which should be cleaned. The Emergent badge interception on the home page is preview-env-only and NOT an app bug.",
+  "rca of the issue": "DELETE /api/admin/concierge-logs/{id} bug RCA: FastAPI matches routes in declaration order. server.py declares `@api_router.delete('/admin/{coll}/{item_id}')` at line 397 with a runtime check `if coll not in COLLECTIONS: raise HTTPException(404, 'Unknown collection')`. The concierge-logs DELETE handler at line 614 is registered AFTER, so the path /admin/concierge-logs/<id> matches the generic route first with coll='concierge-logs', then fails the allowlist check and returns 404 'Unknown collection'. Reproduction: curl -X DELETE -H 'Authorization: Bearer <admin_token>' '$BASE/api/admin/concierge-logs/<any-id>' → 404. Fix: Move the entire concierge-logs route block (lines 562-640 — the comment-delimited section) to before line 364 (`@api_router.post('/admin/{coll}')`), mirroring the existing 'declared BEFORE dynamic /admin/{coll} routes' pattern at line 272. PATCH does not collide because no generic PATCH on /admin/{coll}/{item_id} exists (the generic uses PUT). GET /admin/concierge-logs and /admin/concierge-logs/stats and /admin/concierge-logs.csv do not collide because no generic GET on /admin/{coll}/{item_id} exists either."
+}

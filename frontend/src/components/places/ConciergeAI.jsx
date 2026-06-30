@@ -21,9 +21,11 @@ export default function ConciergeAI() {
   const [textInput, setTextInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [contact, setContact] = useState({ contact_name: "", contact_email: "", contact_phone: "" });
+  const [contactSent, setContactSent] = useState(false);
   const navigate = useNavigate();
 
-  const reset = () => { setStep(0); setAnswers({}); setResult(null); setTextInput(""); };
+  const reset = () => { setStep(0); setAnswers({}); setResult(null); setTextInput(""); setContact({ contact_name: "", contact_email: "", contact_phone: "" }); setContactSent(false); };
 
   const submitAnswer = async (value) => {
     const current = STEPS[step];
@@ -42,6 +44,17 @@ export default function ConciergeAI() {
       } finally {
         setLoading(false);
       }
+    }
+  };
+
+  const sendContact = async () => {
+    if (!contact.contact_email && !contact.contact_phone) return;
+    try {
+      // Re-post with contact info to register/update the lead with contact
+      await axios.post(`${API}/ai/concierge`, { ...answers, ...contact });
+      setContactSent(true);
+    } catch (e) {
+      setContactSent(true); // Don't block the user
     }
   };
 
@@ -99,6 +112,24 @@ export default function ConciergeAI() {
                   <ul className="space-y-2 mb-6">
                     {result.services?.map((s) => (<li key={s} className="text-sm border-l-2 border-accent-green pl-3 py-1">{s}</li>))}
                   </ul>
+
+                  {!contactSent ? (
+                    <div className="mb-6 border border-white/10 rounded-lg p-4 bg-white/[0.02]">
+                      <div className="text-xs uppercase tracking-widest text-accent-yellow mb-2">Quer que a gente entre em contato?</div>
+                      <p className="text-xs text-neutral-400 mb-3">Deixe seu contato e um especialista da Places retorna em até 24h.</p>
+                      <div className="space-y-2">
+                        <input value={contact.contact_name} onChange={(e) => setContact({ ...contact, contact_name: e.target.value })} placeholder="Seu nome" className="w-full bg-transparent border border-white/15 rounded-full px-3 py-2 text-xs outline-none focus:border-accent-yellow" data-testid="concierge-contact-name" />
+                        <input value={contact.contact_email} onChange={(e) => setContact({ ...contact, contact_email: e.target.value })} placeholder="E-mail" type="email" className="w-full bg-transparent border border-white/15 rounded-full px-3 py-2 text-xs outline-none focus:border-accent-yellow" data-testid="concierge-contact-email" />
+                        <input value={contact.contact_phone} onChange={(e) => setContact({ ...contact, contact_phone: e.target.value })} placeholder="WhatsApp" className="w-full bg-transparent border border-white/15 rounded-full px-3 py-2 text-xs outline-none focus:border-accent-yellow" data-testid="concierge-contact-phone" />
+                        <button onClick={sendContact} disabled={!contact.contact_email && !contact.contact_phone} data-testid="concierge-contact-submit" className="w-full bg-accent-yellow text-black px-4 py-2 rounded-full text-xs font-semibold disabled:opacity-40">Quero ser contatado</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mb-6 border border-accent-green/30 bg-accent-green/10 rounded-lg p-4 text-xs text-accent-green" data-testid="concierge-contact-sent">
+                      Recebemos seu contato. Em breve falaremos com você. ✓
+                    </div>
+                  )}
+
                   <div className="flex flex-col gap-2">
                     <button onClick={() => { setOpen(false); navigate("/contato?intent=client"); }} data-testid="concierge-cta-contact" className="bg-accent-yellow text-black px-5 py-3 rounded-full text-sm font-semibold">Falar com a Places</button>
                     <button onClick={() => { setOpen(false); navigate("/cases"); }} className="border border-white/20 px-5 py-3 rounded-full text-sm">Ver cases relacionados</button>

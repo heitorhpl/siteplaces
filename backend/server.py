@@ -164,7 +164,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre"]
 
 
 @api_router.get("/content/public-config")
@@ -455,6 +455,9 @@ async def restore_version(version_id: str, user: Dict = Depends(get_current_user
 # ============ AI Endpoints (unchanged) ============
 class ConciergeAnswer(BaseModel):
     profile: str; development_type: str; phase: str; challenge: str; location: Optional[str] = ""
+    contact_name: Optional[str] = ""
+    contact_email: Optional[str] = ""
+    contact_phone: Optional[str] = ""
 
 class CaseSummaryRequest(BaseModel):
     title: str; situation: str; solution: str; strategy: str; deliveries: str; results: Optional[str] = ""
@@ -486,13 +489,44 @@ def _extract_json(text: str):
 async def root():
     return {"message": "Places Agency API + CMS", "status": "ok"}
 
+async def _log_concierge(data: ConciergeAnswer, result: Dict, request: Request, source: str):
+    """Persist every concierge interaction for the CMS lead inbox."""
+    try:
+        client_host = request.client.host if request.client else None
+        await db.cms_concierge_logs.insert_one({
+            "id": str(uuid.uuid4()),
+            "profile": data.profile,
+            "development_type": data.development_type,
+            "phase": data.phase,
+            "challenge": data.challenge,
+            "location": data.location or "",
+            "services": result.get("services", []),
+            "case_tags": result.get("caseTags", []),
+            "insight_topics": result.get("insightTopics", []),
+            "cta": result.get("cta", ""),
+            "reasoning": result.get("reasoning", ""),
+            "source": source,
+            "ip": client_host,
+            "user_agent": request.headers.get("user-agent", "")[:300],
+            "contact_name": data.contact_name or "",
+            "contact_email": data.contact_email or "",
+            "contact_phone": data.contact_phone or "",
+            "status": "new",
+            "notes": "",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception as e:
+        logger.error(f"Concierge log save failed: {e}")
+
+
 @api_router.post("/ai/concierge")
-async def concierge(data: ConciergeAnswer):
+async def concierge(data: ConciergeAnswer, request: Request):
     system = "Você é o concierge digital da Places. Responda APENAS JSON com chaves: services (array 2-3), caseTags (array), insightTopics (array 2), cta (string), reasoning (string). Serviços possíveis: Projeto de Lançamento Full, Projeto de Sustentação Full, Projeto Smart, Branding Imobiliário, Performance Digital, Placemaking, Gestão de Crise, Consultoria Estratégica, SDR, Campanha Comercial."
     user = f"Perfil: {data.profile}\nTipo: {data.development_type}\nFase: {data.phase}\nDesafio: {data.challenge}\nLocalização: {data.location}"
     text = await _llm_call(system, user)
     parsed = _extract_json(text) if text else None
     if parsed and "services" in parsed:
+        await _log_concierge(data, parsed, request, "llm")
         return parsed
     phase = (data.phase or "").lower()
     services = ["Consultoria Estratégica", "Branding Imobiliário", "Performance Digital"]
@@ -500,7 +534,9 @@ async def concierge(data: ConciergeAnswer):
     elif "sust" in phase or "estoque" in phase: services = ["Projeto de Sustentação Full", "Campanha Comercial", "Performance Digital"]
     elif "crise" in phase: services = ["Gestão de Crise", "Consultoria Estratégica", "Campanha Comercial"]
     elif "produto" in phase: services = ["Consultoria Estratégica", "Placemaking", "Branding Imobiliário"]
-    return {"services": services, "caseTags": ["Branding", "Lançamento", "Performance"], "insightTopics": ["Branding", "Performance"], "cta": "Vamos conversar sobre o seu próximo empreendimento.", "reasoning": f"Para a fase '{data.phase}', estes serviços formam a base ideal."}
+    fallback = {"services": services, "caseTags": ["Branding", "Lançamento", "Performance"], "insightTopics": ["Branding", "Performance"], "cta": "Vamos conversar sobre o seu próximo empreendimento.", "reasoning": f"Para a fase '{data.phase}', estes serviços formam a base ideal."}
+    await _log_concierge(data, fallback, request, "fallback")
+    return fallback
 
 @api_router.post("/ai/summarize-case")
 async def summarize_case(data: CaseSummaryRequest):
@@ -521,6 +557,87 @@ async def recommend_services(data: RecommendationRequest):
     if parsed and "services" in parsed:
         return parsed
     return {"services": ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"], "why": "Combinação que cobre conceito, identidade e aquisição de leads."}
+
+
+# ============ CONCIERGE LEADS (CMS inbox) ============
+@api_router.get("/admin/concierge-logs")
+async def list_concierge_logs(
+    user: Dict = Depends(get_current_user),
+    status: Optional[str] = None,
+    q: Optional[str] = None,
+    limit: int = 200,
+):
+    query: Dict[str, Any] = {"is_deleted": {"$ne": True}}
+    if status and status != "all":
+        query["status"] = status
+    if q:
+        rx = {"$regex": re.escape(q), "$options": "i"}
+        query["$or"] = [
+            {"challenge": rx}, {"location": rx}, {"profile": rx},
+            {"development_type": rx}, {"phase": rx},
+            {"contact_name": rx}, {"contact_email": rx}, {"contact_phone": rx},
+        ]
+    items = await db.cms_concierge_logs.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return items
+
+
+@api_router.get("/admin/concierge-logs/stats")
+async def concierge_stats(user: Dict = Depends(get_current_user)):
+    pipeline = [
+        {"$match": {"is_deleted": {"$ne": True}}},
+        {"$group": {"_id": "$status", "n": {"$sum": 1}}},
+    ]
+    by_status = {row["_id"] or "new": row["n"] async for row in db.cms_concierge_logs.aggregate(pipeline)}
+    total = sum(by_status.values())
+    pipeline_phase = [
+        {"$match": {"is_deleted": {"$ne": True}}},
+        {"$group": {"_id": "$phase", "n": {"$sum": 1}}},
+        {"$sort": {"n": -1}}, {"$limit": 10},
+    ]
+    by_phase = [row async for row in db.cms_concierge_logs.aggregate(pipeline_phase)]
+    return {"total": total, "by_status": by_status, "by_phase": [{"phase": r["_id"] or "—", "count": r["n"]} for r in by_phase]}
+
+
+@api_router.patch("/admin/concierge-logs/{log_id}")
+async def update_concierge_log(log_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
+    allowed = {k: payload[k] for k in ("status", "notes", "contact_name", "contact_email", "contact_phone") if k in payload}
+    if not allowed:
+        raise HTTPException(400, "Nothing to update")
+    allowed["updated_at"] = datetime.now(timezone.utc).isoformat()
+    allowed["editor"] = user.get("email")
+    r = await db.cms_concierge_logs.update_one({"id": log_id}, {"$set": allowed})
+    if not r.matched_count:
+        raise HTTPException(404, "Lead not found")
+    return {"ok": True}
+
+
+@api_router.delete("/admin/concierge-logs/{log_id}")
+async def delete_concierge_log(log_id: str, user: Dict = Depends(get_current_admin)):
+    await db.cms_concierge_logs.update_one({"id": log_id}, {"$set": {"is_deleted": True, "deleted_at": datetime.now(timezone.utc).isoformat()}})
+    return {"ok": True}
+
+
+@api_router.get("/admin/concierge-logs.csv")
+async def export_concierge_csv(user: Dict = Depends(get_current_user)):
+    items = await db.cms_concierge_logs.find({"is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    import csv, io
+    buf = io.StringIO()
+    cols = ["created_at", "status", "profile", "development_type", "phase", "location", "challenge", "contact_name", "contact_email", "contact_phone", "services", "cta", "source", "notes"]
+    w = csv.writer(buf)
+    w.writerow(cols)
+    for it in items:
+        row = []
+        for c in cols:
+            v = it.get(c, "")
+            if isinstance(v, list):
+                v = "; ".join(map(str, v))
+            row.append(v)
+        w.writerow(row)
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=concierge-leads.csv"},
+    )
 
 
 # ============ STATUS ============

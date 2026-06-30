@@ -13,6 +13,13 @@ import { InsightsList, InsightEditor } from "./pages/Insights";
 import CollectionAdmin from "./pages/Collection";
 import MediaLibrary from "./pages/Media";
 import Versions from "./pages/Versions";
+import Branding from "./pages/Branding";
+import Analytics from "./pages/Analytics";
+import ContactEditor from "./pages/ContactEditor";
+import FooterEditor from "./pages/FooterEditor";
+import UTMBuilder from "./pages/UTMBuilder";
+import SobreEditor from "./pages/SobreEditor";
+import ConciergeLogs from "./pages/ConciergeLogs";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -37,6 +44,13 @@ export default function AdminApp() {
           <Route path="cases/:id" element={<CaseEditor />} />
           <Route path="insights" element={<InsightsList />} />
           <Route path="insights/:id" element={<InsightEditor />} />
+          <Route path="branding" element={<Branding />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="contact" element={<ContactEditor />} />
+          <Route path="footer" element={<FooterEditor />} />
+          <Route path="utm" element={<UTMBuilder />} />
+          <Route path="sobre" element={<SobreEditor />} />
+          <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />

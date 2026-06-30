@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { api } from "../lib/api";
 import { Link } from "react-router-dom";
-import { Briefcase, Lightbulb, Users, Building2, History, Image, FileText, BarChart3, Settings, Download, Upload } from "lucide-react";
+import { Briefcase, Lightbulb, Users, Building2, History, Image, FileText, BarChart3, Settings, Download, Upload, Sparkles, Palette, LineChart } from "lucide-react";
 import { toast } from "sonner";
 
 const CARDS = [
@@ -107,6 +107,9 @@ export default function Dashboard() {
         ))}
       </div>
       <div className="mt-12 grid md:grid-cols-3 gap-4">
+        <Link to="/admin/concierge" className="block p-5 border border-accent-orange/30 bg-accent-orange/5 rounded-lg hover:bg-accent-orange/10 transition" data-testid="dash-concierge"><Sparkles className="w-5 h-5 mb-2 text-accent-orange" /><div className="font-semibold">Concierge — Leads</div><div className="text-xs text-neutral-500 mt-1">Conversas e contatos capturados pelo Concierge IA.</div></Link>
+        <Link to="/admin/branding" className="block p-5 border border-black/10 rounded-lg hover:bg-black/5 transition" data-testid="dash-branding"><Palette className="w-5 h-5 mb-2" /><div className="font-semibold">Marca & Visual</div><div className="text-xs text-neutral-500 mt-1">Logo, cores, velocidade do marquee.</div></Link>
+        <Link to="/admin/analytics" className="block p-5 border border-black/10 rounded-lg hover:bg-black/5 transition" data-testid="dash-analytics"><LineChart className="w-5 h-5 mb-2" /><div className="font-semibold">Analytics & Pixels</div><div className="text-xs text-neutral-500 mt-1">GA4, GTM, Meta Pixel, Hotjar, custom.</div></Link>
         <Link to="/admin/site" className="block p-5 border border-black/10 rounded-lg hover:bg-black/5 transition"><Settings className="w-5 h-5 mb-2" /><div className="font-semibold">Configurações gerais</div><div className="text-xs text-neutral-500 mt-1">Marca, contatos, unidades, redes sociais.</div></Link>
         <Link to="/admin/i18n" className="block p-5 border border-black/10 rounded-lg hover:bg-black/5 transition"><BarChart3 className="w-5 h-5 mb-2" /><div className="font-semibold">Traduções PT / EN / ES</div><div className="text-xs text-neutral-500 mt-1">Edite todos os textos das 3 línguas.</div></Link>
         <Link to="/admin/media" className="block p-5 border border-black/10 rounded-lg hover:bg-black/5 transition"><Image className="w-5 h-5 mb-2" /><div className="font-semibold">Biblioteca de mídia</div><div className="text-xs text-neutral-500 mt-1">Upload e gestão de imagens.</div></Link>
