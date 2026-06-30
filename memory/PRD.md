@@ -33,3 +33,17 @@ site.js, services.js, cases.js (8), insights.js (8), team.js, clients.js (12), h
 - P1: Tradução real EN/ES dos conteúdos longos (cases, insights, manifesto)
 - P2: Painel admin para editar cases/insights via API
 - P2: Mapa estilizado SVG do Brasil na página Contato
+
+## CMS — entregue (2026-06-30)
+- Auth Emergent Google (whitelist: pedrohenrique@agenciaplaces.com.br) com cookie httpOnly + Bearer fallback
+- Object Storage Emergent: upload/download/list/soft-delete via /api/admin/upload, /api/media/{id}, /api/admin/media
+- Painel /admin (SPA) com sidebar e 14 rotas:
+  • Dashboard com contadores e botão "Importar conteúdo inicial" (seed)
+  • Editor JSON para: site, i18n (PT/EN/ES), stats, timeline, pilares, motivos, marquee, categorias
+  • Cases CRUD com galeria drag-drop (@dnd-kit), upload por dropzone, campo "destaque"
+  • Insights CRUD com TinyMCE (CDN gpl), DOMPurify sanitiza saída
+  • CRUD genérico para Serviços, Equipe, Clientes, Histórico
+  • Biblioteca de mídia com grid, copiar URL, excluir
+  • Versions: cada save grava versão anterior; restaurar com 1 clique
+- ContentProvider faz hidratação automática da API; arquivos data/*.js são fallback
+- 20/20 testes passam (iteration_6); bugs de ordenação de rota FastAPI corrigidos
