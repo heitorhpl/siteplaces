@@ -1,0 +1,56 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import axios from "axios";
+
+// Static fallbacks
+import { SITE as S_SITE, I18N as S_I18N } from "@/data/site";
+import { SERVICES as S_SERVICES, MARQUEE_SERVICES as S_MARQUEE, PILLARS as S_PILLARS, DEPARTMENTS as S_DEPTS, OPTIONS as S_OPTS } from "@/data/services";
+import { CASES as S_CASES, CASE_CATEGORIES as S_CC } from "@/data/cases";
+import { INSIGHTS as S_INSIGHTS, INSIGHT_TOPICS as S_IT } from "@/data/insights";
+import { TEAM as S_TEAM, REASONS as S_REASONS, FOUNDERS as S_FOUNDERS } from "@/data/team";
+import { CLIENTS as S_CLIENTS, CLIENT_CATEGORIES as S_CCAT } from "@/data/clients";
+import { HISTORY as S_HISTORY } from "@/data/history";
+import { STATS as S_STATS, TIMELINE as S_TIMELINE } from "@/data/stats";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const defaults = {
+  site: S_SITE, i18n: S_I18N, stats: S_STATS, timeline: S_TIMELINE, pillars: S_PILLARS, reasons: S_REASONS,
+  marquee: S_MARQUEE, case_categories: S_CC, insight_topics: S_IT, departments: S_DEPTS,
+  service_options: S_OPTS, client_categories: S_CCAT,
+  home_sections: { founders: S_FOUNDERS },
+  cases: S_CASES, insights: S_INSIGHTS, services: S_SERVICES, team: S_TEAM, clients: S_CLIENTS, history: S_HISTORY,
+};
+
+const ContentCtx = createContext(defaults);
+
+const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections"];
+const COLLS = ["cases", "insights", "services", "team", "clients", "history"];
+
+export function ContentProvider({ children }) {
+  const [content, setContent] = useState(defaults);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const out = {};
+        await Promise.all([
+          ...KV_KEYS.map(async (k) => {
+            try { const { data } = await axios.get(`${API}/content/kv/${k}`); if (data) out[k] = data; } catch {}
+          }),
+          ...COLLS.map(async (k) => {
+            try { const { data } = await axios.get(`${API}/content/${k}`); if (Array.isArray(data) && data.length) out[k] = data; } catch {}
+          }),
+        ]);
+        if (!cancelled && Object.keys(out).length) {
+          setContent((prev) => ({ ...prev, ...out }));
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  return <ContentCtx.Provider value={content}>{children}</ContentCtx.Provider>;
+}
+
+export const useContent = () => useContext(ContentCtx);

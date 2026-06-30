@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { api } from "../lib/api";
+import { toast } from "sonner";
+import { Plus, Trash2, Save, X } from "lucide-react";
+
+const SCHEMAS = {
+  services: { title: "Serviços", fields: [
+    { k: "title", label: "Título" }, { k: "slug", label: "Slug" }, { k: "benefit", label: "Benefício/slogan" },
+    { k: "pillar", label: "Pilar" }, { k: "desc", label: "Descrição", area: true },
+    { k: "departments", label: "Departamentos (vírgulas)", arr: true },
+    { k: "options", label: "Opções (vírgulas)", arr: true },
+  ]},
+  team: { title: "Equipe", fields: [
+    { k: "name", label: "Nome" }, { k: "role", label: "Cargo" },
+    { k: "bio", label: "Bio", area: true }, { k: "photo", label: "Foto (URL)" },
+    { k: "linkedin", label: "LinkedIn" },
+  ]},
+  clients: { title: "Clientes", fields: [
+    { k: "name", label: "Nome" }, { k: "category", label: "Categoria" },
+  ]},
+  history: { title: "Histórico de projetos", fields: [
+    { k: "year", label: "Ano", num: true }, { k: "developer", label: "Incorporadora" },
+    { k: "project", label: "Empreendimento" }, { k: "city", label: "Cidade/UF" }, { k: "type", label: "Tipo" },
+  ]},
+};
+
+export default function CollectionAdmin() {
+  const { coll } = useParams();
+  const schema = SCHEMAS[coll];
+  const [items, setItems] = useState([]);
+  const [editing, setEditing] = useState(null);
+
+  const load = async () => { const { data } = await api.get(`/content/${coll}`); setItems(data); };
+  useEffect(() => { load(); }, [coll]);
+
+  const startNew = () => setEditing(Object.fromEntries(schema.fields.map(f => [f.k, f.arr ? [] : (f.num ? 0 : "")])));
+  const save = async () => {
+    const data = { ...editing };
+    schema.fields.forEach(f => {
+      if (f.arr && typeof data[f.k] === "string") data[f.k] = data[f.k].split(",").map(s => s.trim()).filter(Boolean);
+      if (f.num) data[f.k] = Number(data[f.k]);
+    });
+    if (data.id) await api.put(`/admin/${coll}/${data.id}`, data);
+    else await api.post(`/admin/${coll}`, data);
+    toast.success("Salvo.");
+    setEditing(null);
+    load();
+  };
+  const remove = async (id) => {
+    if (!window.confirm("Excluir?")) return;
+    await api.delete(`/admin/${coll}/${id}`);
+    load();
+  };
+
+  if (!schema) return <div>Coleção desconhecida.</div>;
+
+  return (
+    <div>
+      <div className="flex justify-between items-end mb-6">
+        <h1 className="font-display text-4xl">{schema.title}</h1>
+        <button onClick={startNew} className="bg-accent-yellow text-black text-sm font-semibold px-4 py-2 rounded-full" data-testid="coll-new"><Plus className="w-4 h-4 inline mr-1" /> Novo</button>
+      </div>
+
+      <div className="space-y-2" data-testid="coll-list">
+        {items.map((it) => (
+          <div key={it.id} className="flex items-center gap-3 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold truncate">{it.title || it.name || it.project || `Item ${it.id.slice(0,6)}`}</div>
+              <div className="text-xs text-neutral-500 truncate">{Object.entries(it).filter(([k,v])=>!["id","_id","is_deleted","created_at","updated_at","order","editor"].includes(k) && v && typeof v !== "object").map(([k,v]) => `${k}: ${String(v).slice(0,40)}`).slice(0,3).join(" · ")}</div>
+            </div>
+            <button onClick={() => setEditing(it)} className="text-xs border border-black/15 px-3 py-1.5 rounded" data-testid={`coll-edit-${it.id?.slice(0,6)}`}>Editar</button>
+            <button onClick={() => remove(it.id)} className="text-xs text-red-500 px-3 py-1.5"><Trash2 className="w-3 h-3 inline" /></button>
+          </div>
+        ))}
+        {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Vazio.</div>}
+      </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-20">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setEditing(null)} />
+          <div className="relative bg-white max-w-2xl w-full rounded-lg p-6 space-y-3 max-h-[80vh] overflow-y-auto">
+            <div className="flex justify-between items-center"><div className="font-display text-xl">{editing.id ? "Editar" : "Novo"}</div><button onClick={() => setEditing(null)}><X className="w-4 h-4" /></button></div>
+            {schema.fields.map(f => (
+              <div key={f.k}>
+                <label className="text-xs text-neutral-500">{f.label}</label>
+                {f.area ? (
+                  <textarea value={editing[f.k] ?? ""} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} rows={3} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                ) : (
+                  <input type={f.num ? "number" : "text"} value={f.arr ? (Array.isArray(editing[f.k]) ? editing[f.k].join(", ") : editing[f.k]) : (editing[f.k] ?? "")} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} data-testid={`coll-field-${f.k}`} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                )}
+              </div>
+            ))}
+            <button onClick={save} data-testid="coll-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full"><Save className="w-3 h-3 inline mr-1" /> Salvar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

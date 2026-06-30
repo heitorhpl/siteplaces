@@ -1,0 +1,45 @@
+import React from "react";
+import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { AuthProvider } from "./lib/auth";
+import AdminLayout from "./AdminLayout";
+import Login from "./Login";
+import AuthCallback from "./AuthCallback";
+import Dashboard from "./pages/Dashboard";
+import KVEditor from "./pages/KVEditor";
+import { CasesList, CaseEditor } from "./pages/Cases";
+import { InsightsList, InsightEditor } from "./pages/Insights";
+import CollectionAdmin from "./pages/Collection";
+import MediaLibrary from "./pages/Media";
+import Versions from "./pages/Versions";
+import { Toaster } from "sonner";
+
+export default function AdminApp() {
+  const location = useLocation();
+  if (location.hash?.includes("session_id=")) return <AuthCallback />;
+  return (
+    <AuthProvider>
+      <Toaster position="top-right" richColors />
+      <Routes>
+        <Route path="login" element={<Login />} />
+        <Route path="callback" element={<AuthCallback />} />
+        <Route element={<AdminLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="site" element={<Navigate to="/admin/kv/site" replace />} />
+          <Route path="i18n" element={<Navigate to="/admin/kv/i18n" replace />} />
+          <Route path="stats" element={<Navigate to="/admin/kv/stats" replace />} />
+          <Route path="pillars" element={<Navigate to="/admin/kv/pillars" replace />} />
+          <Route path="home_sections" element={<Navigate to="/admin/kv/home_sections" replace />} />
+          <Route path="kv/:key" element={<KVEditor />} />
+          <Route path="cases" element={<CasesList />} />
+          <Route path="cases/:id" element={<CaseEditor />} />
+          <Route path="insights" element={<InsightsList />} />
+          <Route path="insights/:id" element={<InsightEditor />} />
+          <Route path=":coll" element={<CollectionAdmin />} />
+          <Route path="media" element={<MediaLibrary />} />
+          <Route path="versions" element={<Versions />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Routes>
+    </AuthProvider>
+  );
+}

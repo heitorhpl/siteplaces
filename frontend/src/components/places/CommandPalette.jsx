@@ -2,13 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { useNavigate } from "react-router-dom";
 import { Search, FileText, Briefcase, Lightbulb, Layers } from "lucide-react";
-import { SERVICES } from "@/data/services";
-import { CASES } from "@/data/cases";
-import { INSIGHTS } from "@/data/insights";
+import { useContent } from "@/lib/content";
 import { NAV } from "@/data/site";
 
 export default function CommandPalette({ open, onOpenChange }) {
   const navigate = useNavigate();
+  const { services: SERVICES, cases: CASES, insights: INSIGHTS } = useContent();
   const [q, setQ] = useState("");
 
   useEffect(() => {

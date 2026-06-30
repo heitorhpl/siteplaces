@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { CASES, CASE_CATEGORIES } from "@/data/cases";
+import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
 import { Search, X } from "lucide-react";
 
 export default function Cases() {
+  const { cases: CASES, case_categories: CASE_CATEGORIES } = useContent();
   const [type, setType] = useState("");
   const [developer, setDeveloper] = useState("");
   const [year, setYear] = useState("");

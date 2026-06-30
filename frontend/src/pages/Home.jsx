@@ -6,13 +6,11 @@ import Reveal from "@/components/places/Reveal";
 import ServicesMarquee from "@/components/places/ServicesMarquee";
 import CountUp from "@/components/places/CountUp";
 import { useLang } from "@/lib/lang";
-import { STATS, TIMELINE } from "@/data/stats";
-import { CASES } from "@/data/cases";
-import { CLIENTS } from "@/data/clients";
-import { INSIGHTS } from "@/data/insights";
+import { useContent } from "@/lib/content";
 
 export default function Home() {
   const { t } = useLang();
+  const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS } = useContent();
   const featured = CASES.find((c) => c.featured) || CASES[0];
   const rest = CASES.filter((c) => c.slug !== featured.slug).slice(0, 4);
   const topInsights = INSIGHTS.slice(0, 3);

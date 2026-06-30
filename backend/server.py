@@ -1,12 +1,12 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Request, Response, Header, Cookie, Depends, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-import os, logging, uuid, json, re
+import os, logging, uuid, json, re, requests
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -15,62 +15,394 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'pedrohenrique@agenciaplaces.com.br').lower()
+APP_NAME = "places-cms"
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
+EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
-app = FastAPI(title="Places Agency API")
+app = FastAPI(title="Places Agency API + CMS")
 api_router = APIRouter(prefix="/api")
-
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+# ============ STORAGE ============
+_storage_key: Optional[str] = None
+def init_storage() -> Optional[str]:
+    global _storage_key
+    if _storage_key:
+        return _storage_key
+    if not EMERGENT_LLM_KEY:
+        return None
+    try:
+        r = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_LLM_KEY}, timeout=30)
+        r.raise_for_status()
+        _storage_key = r.json()["storage_key"]
+        return _storage_key
+    except Exception as e:
+        logger.error(f"Storage init failed: {e}")
+        return None
 
+def put_object(path: str, data: bytes, content_type: str) -> Dict:
+    key = init_storage()
+    if not key:
+        raise HTTPException(503, "Storage unavailable")
+    r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": content_type}, data=data, timeout=120)
+    r.raise_for_status()
+    return r.json()
+
+def get_object(path: str):
+    key = init_storage()
+    if not key:
+        raise HTTPException(503, "Storage unavailable")
+    r = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    r.raise_for_status()
+    return r.content, r.headers.get("Content-Type", "application/octet-stream")
+
+# ============ AUTH ============
+async def get_current_admin(request: Request, authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Dict:
+    token = session_token
+    if not token and authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]
+    if not token:
+        raise HTTPException(401, "Not authenticated")
+    sess = await db.cms_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not sess:
+        raise HTTPException(401, "Invalid session")
+    exp = sess.get("expires_at")
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp)
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        raise HTTPException(401, "Session expired")
+    if sess.get("email", "").lower() != ADMIN_EMAIL:
+        raise HTTPException(403, "Not authorized")
+    user = await db.cms_users.find_one({"email": sess["email"]}, {"_id": 0})
+    return user or {"email": sess["email"]}
+
+
+@api_router.post("/auth/session")
+async def auth_session(request: Request, response: Response):
+    body = await request.json()
+    session_id = body.get("session_id")
+    if not session_id:
+        raise HTTPException(400, "session_id required")
+    r = requests.get(EMERGENT_AUTH_URL, headers={"X-Session-ID": session_id}, timeout=15)
+    if r.status_code != 200:
+        raise HTTPException(401, "Invalid session_id")
+    data = r.json()
+    email = (data.get("email") or "").lower()
+    if email != ADMIN_EMAIL:
+        raise HTTPException(403, f"Email {email} not authorized. Only {ADMIN_EMAIL} can access.")
+    # Upsert user
+    user_doc = {
+        "user_id": data.get("id"), "email": email, "name": data.get("name"),
+        "picture": data.get("picture"), "is_admin": True, "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.cms_users.update_one({"email": email}, {"$set": user_doc, "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    # Create session
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    await db.cms_sessions.insert_one({
+        "session_token": data["session_token"], "email": email,
+        "expires_at": expires_at.isoformat(), "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    response.set_cookie(
+        key="session_token", value=data["session_token"], httponly=True, secure=True,
+        samesite="none", max_age=7*24*3600, path="/",
+    )
+    return {"email": email, "name": data.get("name"), "picture": data.get("picture"), "is_admin": True}
+
+
+@api_router.get("/auth/me")
+async def auth_me(user: Dict = Depends(get_current_admin)):
+    return user
+
+
+@api_router.post("/auth/logout")
+async def auth_logout(response: Response, session_token: Optional[str] = Cookie(None)):
+    if session_token:
+        await db.cms_sessions.delete_one({"session_token": session_token})
+    response.delete_cookie("session_token", path="/")
+    return {"ok": True}
+
+
+# ============ KV CONTENT (single-doc) ============
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections"]
+
+@api_router.get("/content/kv/{key}")
+async def get_kv(key: str):
+    if key not in KV_KEYS:
+        raise HTTPException(404, "Unknown key")
+    doc = await db.cms_kv.find_one({"key": key}, {"_id": 0})
+    return doc.get("value") if doc else None
+
+@api_router.put("/content/kv/{key}")
+async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    if key not in KV_KEYS:
+        raise HTTPException(404, "Unknown key")
+    value = payload.get("value")
+    # Save version
+    prev = await db.cms_kv.find_one({"key": key}, {"_id": 0})
+    if prev:
+        await db.cms_versions.insert_one({
+            "id": str(uuid.uuid4()), "kind": "kv", "ref_key": key,
+            "value": prev.get("value"), "editor": user.get("email"),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    await db.cms_kv.update_one({"key": key}, {"$set": {"value": value, "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
+    return {"ok": True}
+
+
+# ============ COLLECTIONS (cases, insights, services, team, clients, history) ============
+COLLECTIONS = {"cases", "insights", "services", "team", "clients", "history"}
+
+def _strip_id(d):
+    d.pop("_id", None)
+    return d
+
+@api_router.get("/content/{coll}")
+async def list_coll(coll: str):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    items = await db[f"cms_{coll}"].find({"is_deleted": {"$ne": True}}, {"_id": 0}).sort("order", 1).to_list(1000)
+    return items
+
+@api_router.get("/content/{coll}/{item_id}")
+async def get_item(coll: str, item_id: str):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    item = await db[f"cms_{coll}"].find_one({"id": item_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    if not item:
+        # Try slug
+        item = await db[f"cms_{coll}"].find_one({"slug": item_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    if not item:
+        raise HTTPException(404, "Not found")
+    return item
+
+@api_router.post("/admin/{coll}")
+async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    payload["id"] = payload.get("id") or str(uuid.uuid4())
+    payload["created_at"] = datetime.now(timezone.utc).isoformat()
+    payload["updated_at"] = payload["created_at"]
+    payload["editor"] = user.get("email")
+    payload["is_deleted"] = False
+    if "order" not in payload:
+        payload["order"] = await db[f"cms_{coll}"].count_documents({})
+    await db[f"cms_{coll}"].insert_one(payload)
+    return _strip_id(payload)
+
+@api_router.put("/admin/{coll}/{item_id}")
+async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    prev = await db[f"cms_{coll}"].find_one({"id": item_id}, {"_id": 0})
+    if not prev:
+        raise HTTPException(404, "Not found")
+    await db.cms_versions.insert_one({
+        "id": str(uuid.uuid4()), "kind": coll, "ref_key": item_id,
+        "value": prev, "editor": user.get("email"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    payload["updated_at"] = datetime.now(timezone.utc).isoformat()
+    payload["editor"] = user.get("email")
+    payload.pop("_id", None)
+    await db[f"cms_{coll}"].update_one({"id": item_id}, {"$set": payload})
+    out = await db[f"cms_{coll}"].find_one({"id": item_id}, {"_id": 0})
+    return out
+
+@api_router.delete("/admin/{coll}/{item_id}")
+async def delete_item(coll: str, item_id: str, user: Dict = Depends(get_current_admin)):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    await db[f"cms_{coll}"].update_one({"id": item_id}, {"$set": {"is_deleted": True, "deleted_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}})
+    return {"ok": True}
+
+@api_router.post("/admin/{coll}/reorder")
+async def reorder(coll: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    ids = payload.get("ids", [])
+    for idx, _id in enumerate(ids):
+        await db[f"cms_{coll}"].update_one({"id": _id}, {"$set": {"order": idx}})
+    return {"ok": True}
+
+
+# ============ MEDIA UPLOAD ============
+@api_router.post("/admin/upload")
+async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_current_admin)):
+    ext = (file.filename.rsplit(".", 1)[-1] if "." in (file.filename or "") else "bin").lower()
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/media/{file_id}.{ext}"
+    data = await file.read()
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Max 25MB per file")
+    ct = file.content_type or "application/octet-stream"
+    put_object(path, data, ct)
+    rec = {
+        "id": file_id, "storage_path": path, "filename": file.filename,
+        "content_type": ct, "size": len(data), "is_deleted": False,
+        "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.cms_media.insert_one(rec)
+    rec.pop("_id", None)
+    rec["url"] = f"/api/media/{file_id}"
+    return rec
+
+@api_router.get("/admin/media")
+async def list_media(user: Dict = Depends(get_current_admin)):
+    items = await db.cms_media.find({"is_deleted": False}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    for it in items:
+        it["url"] = f"/api/media/{it['id']}"
+    return items
+
+@api_router.delete("/admin/media/{file_id}")
+async def delete_media(file_id: str, user: Dict = Depends(get_current_admin)):
+    await db.cms_media.update_one({"id": file_id}, {"$set": {"is_deleted": True}})
+    return {"ok": True}
+
+@api_router.get("/media/{file_id}")
+async def serve_media(file_id: str):
+    rec = await db.cms_media.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "Not found")
+    data, ct = get_object(rec["storage_path"])
+    return Response(content=data, media_type=rec.get("content_type") or ct, headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ============ VERSIONS ============
+@api_router.get("/admin/versions")
+async def list_versions(kind: Optional[str] = None, ref_key: Optional[str] = None, limit: int = 50, user: Dict = Depends(get_current_admin)):
+    q = {}
+    if kind: q["kind"] = kind
+    if ref_key: q["ref_key"] = ref_key
+    items = await db.cms_versions.find(q, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return items
+
+@api_router.post("/admin/versions/{version_id}/restore")
+async def restore_version(version_id: str, user: Dict = Depends(get_current_admin)):
+    v = await db.cms_versions.find_one({"id": version_id}, {"_id": 0})
+    if not v:
+        raise HTTPException(404, "Version not found")
+    kind = v["kind"]; ref_key = v["ref_key"]; value = v["value"]
+    if kind == "kv":
+        await db.cms_kv.update_one({"key": ref_key}, {"$set": {"value": value, "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
+    elif kind in COLLECTIONS:
+        value.pop("_id", None)
+        value["updated_at"] = datetime.now(timezone.utc).isoformat()
+        await db[f"cms_{kind}"].update_one({"id": ref_key}, {"$set": value}, upsert=True)
+    return {"ok": True}
+
+
+# ============ AI Endpoints (unchanged) ============
+class ConciergeAnswer(BaseModel):
+    profile: str; development_type: str; phase: str; challenge: str; location: Optional[str] = ""
+
+class CaseSummaryRequest(BaseModel):
+    title: str; situation: str; solution: str; strategy: str; deliveries: str; results: Optional[str] = ""
+
+class RecommendationRequest(BaseModel):
+    development_type: str; objective: str; location: Optional[str] = ""; moment: str
+
+
+async def _llm_call(system: str, user: str) -> str:
+    if not EMERGENT_LLM_KEY:
+        return ""
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"places-{uuid.uuid4()}", system_message=system).with_model("anthropic", "claude-sonnet-4-6")
+        result = await chat.send_message(UserMessage(text=user))
+        return result if isinstance(result, str) else str(result)
+    except Exception as e:
+        logger.error(f"LLM call failed: {e}")
+        return ""
+
+def _extract_json(text: str):
+    try:
+        m = re.search(r"\{[\s\S]*\}", text)
+        if m: return json.loads(m.group(0))
+    except Exception:
+        return None
+
+@api_router.get("/")
+async def root():
+    return {"message": "Places Agency API + CMS", "status": "ok"}
+
+@api_router.post("/ai/concierge")
+async def concierge(data: ConciergeAnswer):
+    system = "Você é o concierge digital da Places. Responda APENAS JSON com chaves: services (array 2-3), caseTags (array), insightTopics (array 2), cta (string), reasoning (string). Serviços possíveis: Projeto de Lançamento Full, Projeto de Sustentação Full, Projeto Smart, Branding Imobiliário, Performance Digital, Placemaking, Gestão de Crise, Consultoria Estratégica, SDR, Campanha Comercial."
+    user = f"Perfil: {data.profile}\nTipo: {data.development_type}\nFase: {data.phase}\nDesafio: {data.challenge}\nLocalização: {data.location}"
+    text = await _llm_call(system, user)
+    parsed = _extract_json(text) if text else None
+    if parsed and "services" in parsed:
+        return parsed
+    phase = (data.phase or "").lower()
+    services = ["Consultoria Estratégica", "Branding Imobiliário", "Performance Digital"]
+    if "lan" in phase: services = ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"]
+    elif "sust" in phase or "estoque" in phase: services = ["Projeto de Sustentação Full", "Campanha Comercial", "Performance Digital"]
+    elif "crise" in phase: services = ["Gestão de Crise", "Consultoria Estratégica", "Campanha Comercial"]
+    elif "produto" in phase: services = ["Consultoria Estratégica", "Placemaking", "Branding Imobiliário"]
+    return {"services": services, "caseTags": ["Branding", "Lançamento", "Performance"], "insightTopics": ["Branding", "Performance"], "cta": "Vamos conversar sobre o seu próximo empreendimento.", "reasoning": f"Para a fase '{data.phase}', estes serviços formam a base ideal."}
+
+@api_router.post("/ai/summarize-case")
+async def summarize_case(data: CaseSummaryRequest):
+    system = "Você é um analista. Resuma em EXATAMENTE 5 bullets curtos (máx 18 palavras), PT-BR. JSON apenas: {\"points\":[\"...\"]}."
+    user = f"Case: {data.title}\nSituação: {data.situation}\nSolução: {data.solution}\nEstratégia: {data.strategy}\nEntregas: {data.deliveries}\nResultados: {data.results}"
+    text = await _llm_call(system, user)
+    parsed = _extract_json(text) if text else None
+    if parsed and "points" in parsed:
+        return parsed
+    return {"points": [f"Desafio: {data.situation[:80]}", f"Solução: {data.solution[:80]}", f"Estratégia: {data.strategy[:80]}", f"Entregas: {data.deliveries[:80]}", f"Resultado: {(data.results or 'Performance acima da média do setor')[:80]}"]}
+
+@api_router.post("/ai/recommend-services")
+async def recommend_services(data: RecommendationRequest):
+    system = "Você é o recomendador de serviços da Places. JSON apenas: {\"services\":[\"...\"],\"why\":\"...\"}."
+    user = f"Tipo: {data.development_type}\nObjetivo: {data.objective}\nMomento: {data.moment}\nLocalização: {data.location}"
+    text = await _llm_call(system, user)
+    parsed = _extract_json(text) if text else None
+    if parsed and "services" in parsed:
+        return parsed
+    return {"services": ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"], "why": "Combinação que cobre conceito, identidade e aquisição de leads."}
+
+
+# ============ SEED ============
+@api_router.post("/admin/seed")
+async def seed_content(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+    """Bulk import from frontend static data. Idempotent — only seeds if collection empty."""
+    out = {}
+    for key in KV_KEYS:
+        if key in payload and not await db.cms_kv.find_one({"key": key}):
+            await db.cms_kv.update_one({"key": key}, {"$set": {"value": payload[key], "updated_at": datetime.now(timezone.utc).isoformat(), "editor": user.get("email")}}, upsert=True)
+            out[key] = "seeded"
+    for coll in COLLECTIONS:
+        if coll in payload and await db[f"cms_{coll}"].count_documents({}) == 0:
+            for idx, item in enumerate(payload[coll]):
+                item["id"] = item.get("id") or str(uuid.uuid4())
+                item["order"] = idx
+                item["is_deleted"] = False
+                item["created_at"] = datetime.now(timezone.utc).isoformat()
+                await db[f"cms_{coll}"].insert_one(item)
+            out[coll] = f"seeded {len(payload[coll])} items"
+    return out
+
+
+# ============ STATUS ============
 class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-
-class ConciergeAnswer(BaseModel):
-    profile: str
-    development_type: str
-    phase: str
-    challenge: str
-    location: Optional[str] = ""
-
-
-class CaseSummaryRequest(BaseModel):
-    title: str
-    situation: str
-    solution: str
-    strategy: str
-    deliveries: str
-    results: Optional[str] = ""
-
-
-class RecommendationRequest(BaseModel):
-    development_type: str
-    objective: str
-    location: Optional[str] = ""
-    moment: str
-
-
-@api_router.get("/")
-async def root():
-    return {"message": "Places Agency API", "status": "ok"}
-
-
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
-    status_obj = StatusCheck(**input.model_dump())
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    await db.status_checks.insert_one(doc)
-    return status_obj
-
+    obj = StatusCheck(**input.model_dump())
+    d = obj.model_dump()
+    d['timestamp'] = d['timestamp'].isoformat()
+    await db.status_checks.insert_one(d)
+    return obj
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
@@ -81,108 +413,7 @@ async def get_status_checks():
     return items
 
 
-async def _llm_call(system: str, user: str) -> str:
-    if not EMERGENT_LLM_KEY:
-        return ""
-    try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-        chat = LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=f"places-{uuid.uuid4()}",
-            system_message=system,
-        ).with_model("anthropic", "claude-sonnet-4-6")
-        msg = UserMessage(text=user)
-        result = await chat.send_message(msg)
-        return result if isinstance(result, str) else str(result)
-    except Exception as e:
-        logger.error(f"LLM call failed: {e}")
-        return ""
-
-
-def _extract_json(text: str) -> Optional[Dict[str, Any]]:
-    try:
-        m = re.search(r"\{[\s\S]*\}", text)
-        if m:
-            return json.loads(m.group(0))
-    except Exception:
-        pass
-    return None
-
-
-@api_router.post("/ai/concierge")
-async def concierge(data: ConciergeAnswer):
-    system = (
-        "Você é o concierge digital da Places, agência de branding e marketing imobiliário. "
-        "Recomende em PT-BR, curto e premium. Responda APENAS em JSON válido com chaves: "
-        "services (array de strings, 2-3 itens), caseTags (array), insightTopics (array, 2 itens), "
-        "cta (string), reasoning (string curta). Serviços possíveis: Projeto de Lançamento Full, "
-        "Projeto de Sustentação Full, Projeto Smart, Branding Imobiliário, Performance Digital, "
-        "Placemaking, Gestão de Crise, Consultoria Estratégica, SDR, Campanha Comercial."
-    )
-    user = (
-        f"Perfil: {data.profile}\nTipo: {data.development_type}\nFase: {data.phase}\n"
-        f"Desafio: {data.challenge}\nLocalização: {data.location}"
-    )
-    text = await _llm_call(system, user)
-    parsed = _extract_json(text) if text else None
-    if parsed and "services" in parsed:
-        return parsed
-    return _fallback_concierge(data)
-
-
-def _fallback_concierge(data: ConciergeAnswer) -> Dict[str, Any]:
-    phase = (data.phase or "").lower()
-    services = ["Consultoria Estratégica", "Branding Imobiliário", "Performance Digital"]
-    if "lan" in phase:
-        services = ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"]
-    elif "sust" in phase or "estoque" in phase:
-        services = ["Projeto de Sustentação Full", "Campanha Comercial", "Performance Digital"]
-    elif "crise" in phase:
-        services = ["Gestão de Crise", "Consultoria Estratégica", "Campanha Comercial"]
-    elif "produto" in phase:
-        services = ["Consultoria Estratégica", "Placemaking", "Branding Imobiliário"]
-    return {
-        "services": services,
-        "caseTags": ["Branding", "Lançamento", "Performance"],
-        "insightTopics": ["Branding", "Performance"],
-        "cta": "Vamos conversar sobre o seu próximo empreendimento.",
-        "reasoning": f"Para a fase '{data.phase}' e o desafio descrito, estes serviços formam a base ideal.",
-    }
-
-
-@api_router.post("/ai/summarize-case")
-async def summarize_case(data: CaseSummaryRequest):
-    system = "Você é um analista. Resuma o case em EXATAMENTE 5 bullets curtos (máx 18 palavras), PT-BR. JSON apenas: {\"points\":[\"...\"]}."
-    user = f"Case: {data.title}\nSituação: {data.situation}\nSolução: {data.solution}\nEstratégia: {data.strategy}\nEntregas: {data.deliveries}\nResultados: {data.results}"
-    text = await _llm_call(system, user)
-    parsed = _extract_json(text) if text else None
-    if parsed and "points" in parsed:
-        return parsed
-    return {"points": [
-        f"Desafio: {data.situation[:80]}",
-        f"Solução: {data.solution[:80]}",
-        f"Estratégia: {data.strategy[:80]}",
-        f"Entregas: {data.deliveries[:80]}",
-        f"Resultado: {(data.results or 'Performance acima da média do setor')[:80]}",
-    ]}
-
-
-@api_router.post("/ai/recommend-services")
-async def recommend_services(data: RecommendationRequest):
-    system = "Você é o recomendador de serviços da Places. Sugira 3 serviços ideais. JSON apenas: {\"services\":[\"...\"],\"why\":\"...\"}."
-    user = f"Tipo: {data.development_type}\nObjetivo: {data.objective}\nMomento: {data.moment}\nLocalização: {data.location}"
-    text = await _llm_call(system, user)
-    parsed = _extract_json(text) if text else None
-    if parsed and "services" in parsed:
-        return parsed
-    return {
-        "services": ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"],
-        "why": "Combinação que cobre conceito, identidade e aquisição de leads — base de um lançamento de sucesso.",
-    }
-
-
 app.include_router(api_router)
-
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -191,6 +422,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.on_event("startup")
+async def startup_event():
+    init_storage()
+    logger.info("App started")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

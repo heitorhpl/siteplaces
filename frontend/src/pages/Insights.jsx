@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { INSIGHTS, INSIGHT_TOPICS } from "@/data/insights";
+import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
 import { Search, X } from "lucide-react";
 
 export default function Insights() {
+  const { insights: INSIGHTS, insight_topics: INSIGHT_TOPICS } = useContent();
   const [topic, setTopic] = useState("");
   const [author, setAuthor] = useState("");
   const [year, setYear] = useState("");

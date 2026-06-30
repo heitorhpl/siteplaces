@@ -2,13 +2,12 @@ import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import CountUp from "@/components/places/CountUp";
-import { PILLARS } from "@/data/services";
-import { TEAM, FOUNDERS, REASONS } from "@/data/team";
-import { STATS } from "@/data/stats";
-import { HISTORY } from "@/data/history";
+import { useContent } from "@/lib/content";
 import { Play, ExternalLink, Search } from "lucide-react";
 
 export default function Sobre() {
+  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections } = useContent();
+  const FOUNDERS = home_sections?.founders || [];
   const [year, setYear] = useState("todos");
   const [kw, setKw] = useState("");
 

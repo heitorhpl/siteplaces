@@ -2,13 +2,15 @@ import React, { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, MessageCircle, Search } from "lucide-react";
-import { SITE, NAV } from "@/data/site";
+import { useContent } from "@/lib/content";
+import { SITE as SITE_DEFAULT, NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
 
 export default function Header({ onOpenCommand }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { lang, setLang, t } = useLang();
+  const { site: SITE = SITE_DEFAULT } = useContent();
   const { pathname } = useLocation();
 
   useEffect(() => {

@@ -1,7 +1,8 @@
 import React from "react";
-import { MARQUEE_SERVICES } from "@/data/services";
+import { useContent } from "@/lib/content";
 
 export default function ServicesMarquee({ inverted = false }) {
+  const { marquee: MARQUEE_SERVICES } = useContent();
   const items = [...MARQUEE_SERVICES, ...MARQUEE_SERVICES];
   return (
     <div className={`${inverted ? "theme-light" : "theme-dark"} py-10 border-y ${inverted ? "border-black/10" : "border-white/10"} overflow-hidden`} data-testid="services-marquee">

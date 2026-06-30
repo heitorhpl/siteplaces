@@ -1,0 +1,41 @@
+{
+  "summary": "Tested CMS backend + frontend end-to-end. 18/20 pytest pass. Two CRITICAL backend bugs found, both with same root cause: FastAPI route ordering — POST /api/admin/{coll} is registered BEFORE POST /api/admin/seed and POST /api/admin/upload, so the dynamic {coll} segment swallows the static paths. /admin/seed returns 404 'Unknown collection', /admin/upload returns 500 (validation error on multipart parsed as JSON). All public content endpoints, auth gates, admin CRUD on cases (create/get/update/delete + versions), and AI endpoints work correctly. Frontend admin login page, public pages, dashboard, sidebar, case editor (full create flow with redirect + toast), KV editor, media dropzone, versions list all render correctly with valid auth. Public pages render with 0 console errors and 0 React key warnings.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/admin/seed", "issue": "Returns 404 'Unknown collection' because route POST /admin/{coll} (line 182) is registered BEFORE /admin/seed (line 370) and matches it with coll='seed'. Endpoint is unreachable. Move /admin/seed and /admin/upload BEFORE /admin/{coll} or rename collection route to a non-overlapping prefix.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/admin/upload", "issue": "Returns 500 (validation error on multipart) because POST /admin/{coll} swallows it with coll='upload'. Same root cause as above. The error response also chokes serializing raw multipart bytes (UnicodeDecodeError in jsonable_encoder), masking the 422 as 500. Reorder routes so upload/seed are matched first.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cms_backend.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX route ordering in /app/backend/server.py: define @api_router.post('/admin/seed') and @api_router.post('/admin/upload') (and any other static /admin/* routes) BEFORE the dynamic @api_router.post('/admin/{coll}') route. Otherwise the seed import button on dashboard and the media uploader are completely non-functional.",
+    "Verify dashboard 'Importar conteúdo inicial' button works after route fix.",
+    "Verify drag-and-drop media uploads on /admin/media and case gallery work after fix."
+  ],
+  "critical_code_review_comments": [
+    "Route ordering: any static path that shares a prefix with a path containing {coll} must be declared before it. Affects /admin/seed and /admin/upload (and would affect /admin/media list too, except /admin/media is a GET so no collision with POST /admin/{coll}). Recommend reorganizing into clearly separated route groups.",
+    "FastAPI validation error handler tries to JSON-encode raw bytes from multipart body and crashes with UnicodeDecodeError when the {coll} route catches an upload. Cosmetic, but turns clear 422 into confusing 500. Will be moot once routes are reordered.",
+    "Storage backend (/api/admin/upload->emergent objstore) emits ERR_CONNECTION_CLOSED retries observed in browser console; not breaking but noisy. Likely unrelated to this iteration."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py (new)",
+    "/app/backend/tests/test_cms_backend.py (new)"
+  ],
+  "success_rate": {"backend": "90% (18/20)", "frontend": "100% (login, public 9 routes, dashboard, sidebar, kv editor, media dropzone, versions, case create)"},
+  "test_credentials": "Admin email allowlist: pedrohenrique@agenciaplaces.com.br. Test sessions injected via mongo per /app/auth_testing.md.",
+  "seed_data_creation": "Inserted a temporary cms_users + cms_sessions row for admin email; cleaned up afterwards. One test case (id=700a9ab8...) created via UI and hard-deleted from mongo after verification.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test suite at /app/backend/tests/test_cms_backend.py is parameterized + uses conftest.py admin_token fixture (inserts mongo session directly). To re-verify after fix: rerun pytest /app/backend/tests/ — the two failing tests (test_admin_seed_kv_site, test_admin_media_upload_and_serve) should pass once route ordering is corrected. UI sessions can be created with the snippet in /app/auth_testing.md. Frontend bearer token fallback works via localStorage 'places_admin_token' since 3rd-party cookies are blocked in some test browsers.",
+  "rca of the issue": "FastAPI/Starlette matches routes in registration order. server.py registers @api_router.post('/admin/{coll}') on line 182, then later registers @api_router.post('/admin/upload') on line 233 and @api_router.post('/admin/seed') on line 370. The dynamic /admin/{coll} route is checked first and matches any /admin/* POST, so the later, more specific routes are unreachable. Fix: move all static /admin/<name> routes (seed, upload, {coll}/reorder is fine since it has an extra segment, versions/{id}/restore similarly) ABOVE the generic /admin/{coll} route, or change the collection prefix (e.g., /admin/coll/{coll})."
+}

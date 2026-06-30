@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
-import { SITE } from "@/data/site";
-import { SERVICES } from "@/data/services";
+import { useContent } from "@/lib/content";
 import { MessageCircle, Send, MapPin } from "lucide-react";
 
 const maskPhone = (v) => {
@@ -12,6 +11,7 @@ const maskPhone = (v) => {
 };
 
 export default function Contato() {
+  const { site: SITE, services: SERVICES } = useContent();
   const [sp] = useSearchParams();
   const [form, setForm] = useState({ name: "", email: "", phone: "", company: "", intent: sp.get("intent") === "partner" ? "Quero ser parceiro" : "Quero ser cliente", service: sp.get("service") || "", message: "", lgpd: false });
   const [errors, setErrors] = useState({});

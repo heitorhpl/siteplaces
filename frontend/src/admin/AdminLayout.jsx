@@ -1,0 +1,61 @@
+import React from "react";
+import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
+import { useAuth } from "./lib/auth";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers } from "lucide-react";
+
+const NAV_ITEMS = [
+  { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
+  { to: "/admin/kv/site", label: "Configurações", icon: Settings, group: "Configurações" },
+  { to: "/admin/kv/i18n", label: "Traduções", icon: Globe },
+  { to: "/admin/kv/stats", label: "Números / Stats", icon: BarChart3 },
+  { to: "/admin/kv/home_sections", label: "Textos da Home", icon: Layers },
+  { to: "/admin/kv/pillars", label: "4 Pilares", icon: Layers },
+  { to: "/admin/cases", label: "Cases", icon: Briefcase, group: "Conteúdo" },
+  { to: "/admin/insights", label: "Insights", icon: Lightbulb },
+  { to: "/admin/services", label: "Serviços", icon: FileText },
+  { to: "/admin/team", label: "Equipe", icon: Users },
+  { to: "/admin/clients", label: "Clientes", icon: Building2 },
+  { to: "/admin/history", label: "Histórico", icon: History },
+  { to: "/admin/media", label: "Mídia", icon: Image, group: "Sistema" },
+  { to: "/admin/versions", label: "Versões", icon: GitBranch },
+];
+
+export default function AdminLayout() {
+  const { user, loading, logout } = useAuth();
+  const navigate = useNavigate();
+
+  if (loading) return <div className="min-h-screen theme-dark flex items-center justify-center text-neutral-400">Carregando…</div>;
+  if (!user) return <Navigate to="/admin/login" replace />;
+
+  return (
+    <div className="min-h-screen theme-light flex">
+      <aside className="w-64 bg-black text-white flex flex-col fixed inset-y-0 left-0 z-30">
+        <div className="p-6 border-b border-white/10">
+          <div className="font-display text-2xl tracking-tighter">places<span className="text-accent-orange">.</span></div>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-1">CMS Admin</div>
+        </div>
+        <nav className="flex-1 overflow-y-auto py-3 px-2 no-scrollbar">
+          {NAV_ITEMS.map((item, idx) => (
+            <React.Fragment key={item.to}>
+              {item.group && <div className="text-[10px] uppercase tracking-widest text-neutral-600 px-3 mt-4 mb-1">{item.group}</div>}
+              <NavLink to={item.to} end={item.end} data-testid={`nav-admin-${item.to.split("/").pop() || "dash"}`}
+                className={({ isActive }) => `flex items-center gap-2.5 px-3 py-2 text-sm rounded-md transition ${isActive ? "bg-accent-yellow text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}>
+                <item.icon className="w-4 h-4" /> {item.label}
+              </NavLink>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-white/10">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs">
+            {user.picture && <img src={user.picture} alt="" className="w-7 h-7 rounded-full" />}
+            <div className="flex-1 min-w-0"><div className="truncate font-semibold">{user.name || user.email}</div><div className="text-[10px] text-neutral-500 truncate">{user.email}</div></div>
+          </div>
+          <button onClick={logout} data-testid="admin-logout" className="w-full mt-2 flex items-center justify-center gap-2 text-xs text-neutral-400 hover:text-white border border-white/10 hover:border-white/30 py-2 rounded-md transition"><LogOut className="w-3 h-3" /> Sair</button>
+        </div>
+      </aside>
+      <main className="flex-1 ml-64 p-8 max-w-[1400px]">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

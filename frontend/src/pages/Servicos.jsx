@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
-import { SERVICES, DEPARTMENTS, OPTIONS } from "@/data/services";
+import { useContent } from "@/lib/content";
 import { ArrowRight, Sparkles } from "lucide-react";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function Servicos() {
-  const [active, setActive] = useState(SERVICES[0].slug);
+  const { services: SERVICES } = useContent();
+  const [active, setActive] = useState(SERVICES[0]?.slug || "");
   const [recOpen, setRecOpen] = useState(false);
   const [recData, setRecData] = useState({ development_type: "", objective: "", location: "", moment: "lancamento" });
   const [recResult, setRecResult] = useState(null);

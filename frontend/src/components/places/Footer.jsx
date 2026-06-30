@@ -1,11 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { SITE, NAV } from "@/data/site";
+import { useContent } from "@/lib/content";
+import { NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
 import { ArrowUpRight, MapPin } from "lucide-react";
 
 export default function Footer() {
   const { t } = useLang();
+  const { site: SITE } = useContent();
   return (
     <footer className="theme-dark relative overflow-hidden grain" data-testid="site-footer">
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-20 md:py-28">

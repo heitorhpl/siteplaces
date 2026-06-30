@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import DOMPurify from "dompurify";
-import { INSIGHTS } from "@/data/insights";
+import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
 import { ChevronRight } from "lucide-react";
 
 export default function InsightDetail() {
   const { slug } = useParams();
+  const { insights: INSIGHTS } = useContent();
   const insight = INSIGHTS.find((i) => i.slug === slug);
   const [progress, setProgress] = useState(0);
 

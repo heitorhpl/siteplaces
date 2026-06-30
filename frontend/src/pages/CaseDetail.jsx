@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
-import { CASES } from "@/data/cases";
+import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
 import { Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import axios from "axios";
@@ -9,6 +9,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function CaseDetail() {
   const { slug } = useParams();
+  const { cases: CASES } = useContent();
   const c = CASES.find((x) => x.slug === slug);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
