@@ -47,3 +47,44 @@ site.js, services.js, cases.js (8), insights.js (8), team.js, clients.js (12), h
   • Versions: cada save grava versão anterior; restaurar com 1 clique
 - ContentProvider faz hidratação automática da API; arquivos data/*.js são fallback
 - 20/20 testes passam (iteration_6); bugs de ordenação de rota FastAPI corrigidos
+
+
+## CMS — Expansão (2026-02-?? — sessão atual)
+Atende ao pedido: gerenciar Analytics, Marca/Visual, UTM, Contato/Presença, Rodapé, Sobre completo e registro de leads do Concierge.
+
+### Novas páginas administrativas (/admin)
+- `/admin/branding` — logo (claro/dark), cores, velocidade do marquee, favicon, altura do logo, palavra-marca e caractere de acento
+- `/admin/analytics` — GA4, GTM, Meta Pixel, TikTok, LinkedIn, Hotjar, Clarity + HTML customizado <head>/<body>
+- `/admin/contact` — unidades, redes, WhatsApp, presença (active/past/international)
+- `/admin/footer` — labels de seções, ecossistema, copyright extra, tagline override
+- `/admin/utm` — gerador de URLs + templates salvos por campanha
+- `/admin/sobre` — TODOS os textos da página Sobre: hero (eyebrow/título/subtítulo/poster), manifesto (título/parágrafo/hashtag), títulos de seções (pilares/equipe/fundadores/motivos/histórico), 4 pilares editáveis (número/cor/título/subtítulo/texto), motivos ilimitados
+- `/admin/concierge` — **CMS de leads do Concierge IA**: tabela com filtros por status (novo/contatado/qualificado/convertido/perdido), busca, detalhe com edição de status/notas/contato, exportar CSV, soft-delete
+
+### Concierge IA — coleta de leads (NEW)
+- Toda chamada a `POST /api/ai/concierge` é persistida em MongoDB (`cms_concierge_logs`) com perfil, tipo, fase, desafio, localização, recomendação da IA (serviços/CTA/raciocínio), IP, user-agent, source (`llm` ou `fallback`), e status `new`.
+- O widget Concierge no site (botão flutuante) agora exibe, após a recomendação, um bloco opcional para o lead informar nome/e-mail/WhatsApp. Quando enviado, gera novo registro com os dados de contato.
+- LLM real: Claude Sonnet via emergent LLM Key (`emergentintegrations`) — confirmado funcionando.
+
+### Endpoints novos (backend)
+- `GET /api/admin/concierge-logs?status=&q=&limit=` — listar leads (auth)
+- `GET /api/admin/concierge-logs/stats` — agregados por status e por fase
+- `GET /api/admin/concierge-logs.csv` — exportar CSV
+- `PATCH /api/admin/concierge-logs/{id}` — atualizar status/notas/contato
+- `DELETE /api/admin/concierge-logs/{id}` — soft-delete (admin)
+- `GET/PUT /api/content/kv/sobre` — KV editável para a página Sobre
+- `GET /api/content/public-config` — config pública (branding+analytics+footer+ecosystem) para boot do frontend
+
+### Frontend público — sobre fica totalmente editável
+- `pages/Sobre.jsx` consome `useContent().sobre` para todos os textos
+- DOMPurify sanitiza HTML em `hero_title_html` e `manifesto_title_html` (apenas em/span/strong/i/b/br)
+- Pilares e motivos consumem `cms_kv.pillars` e `cms_kv.reasons`
+
+### Testes
+- iteration_10: 34/35 OK. Único bug encontrado (route shadowing no DELETE concierge-logs) **corrigido** movendo o bloco de rotas para antes da rota genérica `/admin/{coll}`. Re-verificado via curl: DELETE 200 / 404 quando id inexistente.
+
+### Backlog/Futuro
+- Validação de e-mail no form de contato do widget Concierge
+- Editor visual com TinyMCE para os campos rich do Sobre (manifesto)
+- Webhook/e-mail automático quando novo lead chega no CMS Concierge
+- Notificações in-app no /admin quando há lead com status="new"
