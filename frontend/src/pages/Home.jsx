@@ -89,7 +89,7 @@ export default function Home() {
               <img src={featured.cover} alt={featured.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl">
-                <div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{featured.categories.join(" · ")}</div>
+                <div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{(featured.categories || []).join(" · ")}</div>
                 <div className="font-display text-3xl md:text-5xl mb-2">{featured.title}</div>
                 <div className="text-sm opacity-80">{featured.developer} · {featured.city}/{featured.state} · {featured.year}</div>
               </div>
@@ -100,7 +100,7 @@ export default function Home() {
               <Reveal key={c.slug} delay={i * 0.07}>
                 <Link to={`/cases/${c.slug}`} className="group block" data-testid={`home-case-${c.slug}`}>
                   <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" /></div>
-                  <div className="pt-4"><div className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</div><div className="font-display text-2xl mt-1">{c.title}</div><div className="text-xs text-neutral-500 mt-1">{c.categories.join(" · ")} · {c.year}</div></div>
+                  <div className="pt-4"><div className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</div><div className="font-display text-2xl mt-1">{c.title}</div><div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")} · {c.year}</div></div>
                 </Link>
               </Reveal>
             ))}

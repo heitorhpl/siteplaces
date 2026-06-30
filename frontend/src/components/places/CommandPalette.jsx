@@ -59,7 +59,7 @@ export default function CommandPalette({ open, onOpenChange }) {
             </Command.Group>
             <Command.Group heading="Cases" className="text-xs text-neutral-500 px-3 pt-3">
               {CASES.map((c) => (
-                <Command.Item key={c.slug} value={`case ${c.title} ${c.developer} ${c.categories.join(" ")}`} onSelect={() => go(`/cases/${c.slug}`)} className="flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer aria-selected:bg-black aria-selected:text-white">
+                <Command.Item key={c.slug} value={`case ${c.title} ${c.developer} ${(c.categories || []).join(" ")}`} onSelect={() => go(`/cases/${c.slug}`)} className="flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer aria-selected:bg-black aria-selected:text-white">
                   <FileText className="w-4 h-4" /> <span>{c.title}</span> <span className="ml-auto text-xs text-neutral-400">{c.developer}</span>
                 </Command.Item>
               ))}

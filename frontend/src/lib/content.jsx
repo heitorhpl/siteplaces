@@ -43,7 +43,29 @@ export function ContentProvider({ children }) {
           }),
         ]);
         if (!cancelled && Object.keys(out).length) {
-          setContent((prev) => ({ ...prev, ...out }));
+          // Deep-ish merge: for KV objects, merge per-key with defaults so partial KV docs don't strip required fields.
+          setContent((prev) => {
+            const next = { ...prev };
+            for (const k of Object.keys(out)) {
+              const v = out[k];
+              if (v && typeof v === 'object' && !Array.isArray(v) && prev[k] && typeof prev[k] === 'object' && !Array.isArray(prev[k])) {
+                // shallow merge top-level (e.g. site, i18n.pt/en/es) with default as base
+                const merged = { ...prev[k] };
+                for (const subKey of Object.keys(v)) {
+                  const subVal = v[subKey];
+                  if (subVal && typeof subVal === 'object' && !Array.isArray(subVal) && merged[subKey] && typeof merged[subKey] === 'object' && !Array.isArray(merged[subKey])) {
+                    merged[subKey] = { ...merged[subKey], ...subVal };
+                  } else {
+                    merged[subKey] = subVal;
+                  }
+                }
+                next[k] = merged;
+              } else {
+                next[k] = v;
+              }
+            }
+            return next;
+          });
         }
       } catch {}
     })();

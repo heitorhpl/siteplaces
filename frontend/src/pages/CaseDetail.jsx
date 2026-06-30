@@ -57,12 +57,12 @@ export default function CaseDetail() {
                 <div><dt className="text-neutral-500 text-xs">Empreendimento</dt><dd className="font-semibold">{c.title}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Incorporadora</dt><dd>{c.developer}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Tipo</dt><dd>{c.type}</dd></div>
-                <div><dt className="text-neutral-500 text-xs">Categorias</dt><dd>{c.categories.join(", ")}</dd></div>
+                <div><dt className="text-neutral-500 text-xs">Categorias</dt><dd>{(c.categories || []).join(", ")}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Localização</dt><dd>{c.city}/{c.state}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Tipologias</dt><dd>{c.typologies}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Metragens</dt><dd>{c.sizes || "—"}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">Período</dt><dd>{c.period}</dd></div>
-                <div><dt className="text-neutral-500 text-xs">Serviços</dt><dd className="flex flex-wrap gap-1 mt-1">{c.services.map((s) => <span key={s} className="text-[10px] bg-black text-white px-2 py-0.5">{s}</span>)}</dd></div>
+                <div><dt className="text-neutral-500 text-xs">Serviços</dt><dd className="flex flex-wrap gap-1 mt-1">{(c.services || []).map((s) => <span key={s} className="text-[10px] bg-black text-white px-2 py-0.5">{s}</span>)}</dd></div>
               </dl>
               <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> Resumir este case em 5 pontos</>}</button>
               {summary && (<ul className="mt-4 space-y-2" data-testid="ai-summary-result">{summary.map((p, i) => (<li key={`pt-${i}-${p.slice(0,10)}`} className="text-xs border-l-2 border-accent-yellow pl-3">{p}</li>))}</ul>)}
@@ -79,7 +79,7 @@ export default function CaseDetail() {
 
       {c.gallery?.length > 0 && (
         <section className="theme-light py-16 space-y-8">
-          {c.gallery.map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt="" loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
+          {(c.gallery || []).map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt="" loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
         </section>
       )}
 

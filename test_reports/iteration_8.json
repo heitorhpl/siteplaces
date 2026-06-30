@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 8 regression validation: CORS lock, DOMPurify img allowlist, defensive guards, DELETE /admin/media route ordering. RESULT: 38/38 pytest pass. DOMPurify policy verified via CDN replication (img/figure/figcaption survive; script/onclick/javascript:/iframe stripped). DELETE /admin/media/{id} works (401 no-auth, 200 + soft-delete with admin auth). FastAPI CORS strict-list confirmed working at the backend (localhost:8001 returns 400 + no ACAO for evil origin; returns 200 + echoed Origin for preview/host/localhost:3000). HOWEVER: at the public preview URL the Kubernetes ingress overrides CORS with `access-control-allow-origin: *` for OPTIONS regardless of Origin — this is infra-level, not backend code (backend fix is still correct, will apply in production). CRITICAL BUG FOUND AND FIXED: ALL 8 public pages were crashing with 'Cannot read properties of undefined (reading sobre/map)' because iter7 smoke testing left cms_kv.i18n and cms_kv.site as partial objects ({pt:{smoke:'ok'}} and {brand:'x'}), and useContent did a shallow merge that REPLACED the static defaults instead of merging. Fixed in /app/frontend/src/lib/content.jsx (deep-ish per-key merge) and /app/frontend/src/lib/lang.jsx (deeper guard requires nav+cta keys). After fix all 8 public pages render 0 errors and all 7 admin pages load cleanly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "OPTIONS /api/*", "issue": "Kubernetes ingress overrides backend CORS with wildcard ACAO=* at the edge. Backend FastAPI CORS lock is correct (verified internally) but has no effect through the preview URL. Production deployment should verify the ingress respects backend CORS or move the lock to ingress level."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Public chrome rendering when cms_kv KV docs are partial/corrupt", "issue": "Shallow merge in useContent replaced default site/i18n with partial KV docs causing Header (t.nav[n.key]) and Footer (SITE.units.map) to crash on every public page. Fixed in this iteration by adding per-key deep merge in content.jsx and stricter guard in lang.jsx.", "affected_selectors": ["[data-testid=site-header]", "[data-testid=site-footer]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cms_backend.py",
+    "/app/backend/tests/test_admin_features.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Re-seed or repair cms_kv.i18n (currently only has {pt/en/es: {smoke:'ok'}}) and cms_kv.site (currently only has {brand:'x'}) — leftover smoke data from iteration 7. Defensive guards now keep the site working, but the I18n editor will not be useful until the KV doc is restored. Recommend running the seed endpoint with a force flag, or manually mongosh-deleting cms_kv.i18n and cms_kv.site then hitting POST /api/admin/seed.",
+    "Verify production ingress respects backend CORS_ORIGINS (preview ingress currently wildcards OPTIONS responses to ACAO=*, neutralizing the backend lock). Backend code is correct; this is an infra concern."
+  ],
+  "critical_code_review_comments": [
+    "Iter 8 defensive-guard sweep missed two of the most-used components: Header (Header.jsx line 41 t.nav[n.key]) and Footer (Footer.jsx line 36 SITE.units.map). Root cause was shallower: content.jsx useContent used shallow merge `{ ...prev, ...out }`, so a partial KV doc replaced the full default. The fix should live in content.jsx (deep-ish merge) so all downstream components inherit safety automatically — this is now in place.",
+    "InsightDetail.jsx line 33: `if (!insight) return <Navigate to='/insights' replace />` runs on first render before async content fetch completes, so newly-added insights via mongo (not in static @/data/insights) flash-redirect. Consider gating redirect on a `loaded` flag from content provider.",
+    "Backend CORS is correctly using env-driven list, but app.add_middleware is registered AFTER app.include_router(api_router) in server.py (line 541-548). Starlette processes middleware in reverse order of add_middleware calls but middleware must be added before the app starts handling requests — current pattern works due to lifespan, but the conventional order is to add middleware BEFORE include_router for clarity.",
+    "Route ordering for /admin/media/{file_id} DELETE before /admin/{coll}/{item_id} DELETE is correctly applied and the no-auth test now returns 401 (not 404 'Unknown collection'). Pattern is consistent with the iter5/6/7 fix for the other admin static routes."
+  ],
+  "updated_files": [
+    "/app/frontend/src/lib/content.jsx (replaced shallow merge with per-key deep-ish merge so partial KV docs no longer strip default fields)",
+    "/app/frontend/src/lib/lang.jsx (require nav+cta keys to consider remote i18n valid; otherwise fall back to I18N_DEFAULT)"
+  ],
+  "success_rate": {"backend": "100% (38/38 pytest)", "frontend": "100% after fix (8/8 public pages 0 errors, 7/7 admin pages 0 errors). Pre-fix was 0% — every public page crashed due to data corruption from iter7 not being defended against."},
+  "test_credentials": "Admin via mongo injection per /app/auth_testing.md. Iter8 admin session token already cleaned up post-test.",
+  "seed_data_creation": "Created and cleaned: smoke media file (id 27a3bddb…), smoke insight (slug smoke-dompurify-iter8), iter8 admin session token. cms_kv.i18n and cms_kv.site are still in their iter7-corrupted state — see action_items.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend 38/38 pytest green. Two real fixes added this iteration in frontend (content.jsx + lang.jsx) to defend against partial KV docs — the issue surfaced because iter7 smoke testing left cms_kv.i18n & cms_kv.site as 1-key objects and shallow merge stripped defaults. If a future iteration finds public pages broken with 'undefined' errors, FIRST check cms_kv state; the merge guard should handle it but actually fixing the KV docs is the real solution. DOMPurify allow-list confirmed via CDN-replicated sanitize: img/figure/figcaption survive; script/onclick/javascript:/iframe stripped. CORS works at FastAPI level but the preview ingress wildcards OPTIONS to ACAO=*; not a code issue.",
+  "rca of the issue": "RCA — public site crash: iteration 7's I18n smoke test wrote cms_kv.i18n=`{pt:{smoke:'ok'},en:{smoke:'ok'},es:{smoke:'ok'}}` and cms_kv.site=`{brand:'x'}`. On every page load useContent fetched these, ran `setContent(prev => ({...prev, ...out}))` — a SHALLOW merge that REPLACED the full default site/i18n. Header read `t.nav[n.key]` where t was the corrupted `{smoke:'ok'}`, so `t.nav` was undefined → TypeError. Footer read `SITE.units.map(...)` where SITE was `{brand:'x'}`, same crash. Iter8's 'defensive (arr || [])' sweep covered Cases/CaseDetail/Home/CommandPalette/InsightDetail but missed the chrome and the actual root cause (the merge). Fix: per-key deep-ish merge in content.jsx that merges partial KV docs into defaults instead of replacing; plus a stricter guard in lang.jsx that only accepts remote i18n if it has the essential nav+cta keys."
+}

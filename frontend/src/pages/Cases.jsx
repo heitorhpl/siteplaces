@@ -16,7 +16,7 @@ export default function Cases() {
   const years = [...new Set(CASES.map((c) => c.year))].sort((a, b) => b - a);
 
   const filtered = useMemo(() => CASES.filter((c) => {
-    if (type && !c.categories.includes(type)) return false;
+    if (type && !(c.categories || []).includes(type)) return false;
     if (developer && c.developer !== developer) return false;
     if (year && String(c.year) !== year) return false;
     if (kw && !`${c.title} ${c.developer} ${c.city} ${c.concept}`.toLowerCase().includes(kw.toLowerCase())) return false;
@@ -52,7 +52,7 @@ export default function Cases() {
               <Link to={`/cases/${first.slug}`} className="group block relative aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
                 <img src={first.cover} alt={first.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl"><div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{first.categories.join(" · ")}</div><div className="font-display text-3xl md:text-5xl">{first.title}</div><div className="text-sm opacity-80 mt-1">{first.developer} · {first.city}/{first.state} · {first.year}</div></div>
+                <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl"><div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{(first.categories || []).join(" · ")}</div><div className="font-display text-3xl md:text-5xl">{first.title}</div><div className="text-sm opacity-80 mt-1">{first.developer} · {first.city}/{first.state} · {first.year}</div></div>
               </Link>
             </Reveal>
           )}
@@ -64,7 +64,7 @@ export default function Cases() {
                   <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" /></div>
                   <div className="pt-4 flex flex-wrap gap-2"><span className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</span><span className="text-xs text-neutral-400">· {c.year} · {c.city}/{c.state}</span></div>
                   <div className="font-display text-2xl mt-1">{c.title}</div>
-                  <div className="text-xs text-neutral-500 mt-1">{c.categories.join(" · ")}</div>
+                  <div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")}</div>
                 </Link>
               </Reveal>
             ))}
