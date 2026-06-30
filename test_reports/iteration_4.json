@@ -1,0 +1,18 @@
+{
+  "summary": "Verified CaseDetail.jsx useMemo refactor of editorial blocks. Block order preserved on /cases/level-home-resort (Situação, Solução, Estratégia, Entregas, Resultados). AI summary returns 5 points. XSS sanitization active on insights. Smoke OK on Home/Cases/Sobre/Servicos with zero console errors/warnings. Note: review request stated marina-pontal lacks a 'results' field, but the data file (cases.js line 32) actually defines results='80% de venda no primeiro semestre.' for marina-pontal — every case in CASES has results, so the conditional filter (c.results && ...) can't be empirically demonstrated; it remains defensively correct in code.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "/cases/level-home-resort renders 5 editorial blocks in correct order (Situação, Solução, Estratégia, Entregas, Resultados)",
+    "/cases/marina-pontal renders 5 blocks (data-correct: case has results field populated)",
+    "ai-summary-btn on level-home-resort triggers /api/ai/summarize-case and renders 5 bullets in ai-summary-result",
+    "/insights/proposta-de-valor renders article with no inline <script> tags (DOMPurify sanitization active)",
+    "Smoke navigation: /, /cases, /sobre, /servicos all render content with 0 console errors/warnings"
+  ],
+  "failed": [],
+  "action_items": [
+    "Informational only: review request asserted marina-pontal has no 'results' field, but cases.js shows it does. If the intent was to validate the conditional rendering, add a case (or temporarily remove results) without a results field. Current useMemo logic is correct."
+  ],
+  "success_rate": {"backend": "n/a (frontend-only test)", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

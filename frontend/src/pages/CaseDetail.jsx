@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { CASES } from "@/data/cases";
 import Reveal from "@/components/places/Reveal";
@@ -12,6 +12,14 @@ export default function CaseDetail() {
   const c = CASES.find((x) => x.slug === slug);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  const blocks = useMemo(() => c ? [
+    { t: "Situação", v: c.situation },
+    { t: "Solução", v: c.solution },
+    { t: "Estratégia", v: c.strategy },
+    { t: "Entregas", v: c.deliveries },
+    c.results && { t: "Resultados", v: c.results },
+  ].filter(Boolean) : [], [c]);
 
   if (!c) return <Navigate to="/cases" replace />;
 
@@ -61,7 +69,7 @@ export default function CaseDetail() {
           </aside>
 
           <div className="md:col-span-8 space-y-12">
-            {[{ t: "Situação", v: c.situation }, { t: "Solução", v: c.solution }, { t: "Estratégia", v: c.strategy }, { t: "Entregas", v: c.deliveries }, c.results && { t: "Resultados", v: c.results }].filter(Boolean).map((b) => (
+            {blocks.map((b) => (
               <Reveal key={b.t}><div className="grid md:grid-cols-12 gap-6"><div className="md:col-span-3 text-xs uppercase tracking-widest text-accent-orange">{b.t}</div><div className="md:col-span-9 text-lg leading-relaxed text-neutral-800">{b.v}</div></div></Reveal>
             ))}
           </div>
