@@ -36,10 +36,12 @@ export function ContentProvider({ children }) {
         const out = {};
         await Promise.all([
           ...KV_KEYS.map(async (k) => {
-            try { const { data } = await axios.get(`${API}/content/kv/${k}`); if (data) out[k] = data; } catch {}
+            try { const { data } = await axios.get(`${API}/content/kv/${k}`); if (data) out[k] = data; }
+            catch (e) { console.warn(`content/kv/${k} hydration failed`, e?.message); }
           }),
           ...COLLS.map(async (k) => {
-            try { const { data } = await axios.get(`${API}/content/${k}`); if (Array.isArray(data) && data.length) out[k] = data; } catch {}
+            try { const { data } = await axios.get(`${API}/content/${k}`); if (Array.isArray(data) && data.length) out[k] = data; }
+            catch (e) { console.warn(`content/${k} hydration failed`, e?.message); }
           }),
         ]);
         if (!cancelled && Object.keys(out).length) {
@@ -67,7 +69,7 @@ export function ContentProvider({ children }) {
             return next;
           });
         }
-      } catch {}
+      } catch (e) { console.warn("Content hydration outer error", e); }
     })();
     return () => { cancelled = true; };
   }, []);

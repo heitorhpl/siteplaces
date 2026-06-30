@@ -28,8 +28,7 @@ export function AuthProvider({ children }) {
   }, [check]);
 
   const logout = useCallback(async () => {
-    try { await api.post("/auth/logout"); } catch { /* ignore */ }
-    localStorage.removeItem("places_admin_token");
+    try { await api.post("/auth/logout"); } catch (e) { console.error("Logout failed:", e); }
     setUser(null);
     window.location.href = "/admin/login";
   }, []);

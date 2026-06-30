@@ -1,8 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Plus, Trash2, Save, X } from "lucide-react";
+
+const HIDDEN_KEYS = new Set(["id", "_id", "is_deleted", "created_at", "updated_at", "order", "editor", "deleted_at"]);
+
+function summarize(it) {
+  return Object.entries(it)
+    .filter(([k, v]) => !HIDDEN_KEYS.has(k) && v && typeof v !== "object")
+    .slice(0, 3)
+    .map(([k, v]) => `${k}: ${String(v).slice(0, 40)}`)
+    .join(" · ");
+}
 
 const SCHEMAS = {
   services: { title: "Serviços", fields: [
@@ -53,6 +63,8 @@ export default function CollectionAdmin() {
     load();
   };
 
+  const rows = useMemo(() => items.map((it) => ({ ...it, _summary: summarize(it) })), [items]);
+
   if (!schema) return <div>Coleção desconhecida.</div>;
 
   return (
@@ -63,17 +75,17 @@ export default function CollectionAdmin() {
       </div>
 
       <div className="space-y-2" data-testid="coll-list">
-        {items.map((it) => (
+        {rows.map((it) => (
           <div key={it.id} className="flex items-center gap-3 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
             <div className="flex-1 min-w-0">
               <div className="font-semibold truncate">{it.title || it.name || it.project || `Item ${it.id.slice(0,6)}`}</div>
-              <div className="text-xs text-neutral-500 truncate">{Object.entries(it).filter(([k,v])=>!["id","_id","is_deleted","created_at","updated_at","order","editor"].includes(k) && v && typeof v !== "object").map(([k,v]) => `${k}: ${String(v).slice(0,40)}`).slice(0,3).join(" · ")}</div>
+              <div className="text-xs text-neutral-500 truncate">{it._summary}</div>
             </div>
             <button onClick={() => setEditing(it)} className="text-xs border border-black/15 px-3 py-1.5 rounded" data-testid={`coll-edit-${it.id?.slice(0,6)}`}>Editar</button>
             <button onClick={() => remove(it.id)} className="text-xs text-red-500 px-3 py-1.5"><Trash2 className="w-3 h-3 inline" /></button>
           </div>
         ))}
-        {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Vazio.</div>}
+        {!rows.length && <div className="text-sm text-neutral-500 text-center py-12">Vazio.</div>}
       </div>
 
       {editing && (

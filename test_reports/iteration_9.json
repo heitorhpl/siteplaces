@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 9 regression validation focused on the code-review cleanup: (a) removed localStorage 'places_admin_token' relic from api.js/AuthCallback/auth.jsx; (b) console.warn/error added to previously silent catches in content.jsx and auth.jsx; (c) Collection.jsx summarize()+useMemo rows. RESULT: 38/38 pytest pass; 6/6 public pages load 0 errors / 0 warnings (silent hydration confirmed); 6/6 admin sub-pages load via cookie auth with no localStorage token set; service CRUD via cookie auth works (POST creates → list goes 13→14 with correct summary, DELETE returns 200); logout button clears backend cookie (/auth/me returns 401 post-logout) and redirects to /admin/login. Backend Bearer header still works for curl tests (verified). localStorage.places_admin_token is null on /admin/login and after /admin load — relic fully gone. Collection summarize() output verified: 'slug: lancamento-full · title: Projeto de Lançamento Full · benefit: Visibilidad' (3 entries, each value truncated to 40 chars).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cms_backend.py",
+    "/app/backend/tests/test_admin_features.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "content.jsx outer catch on line 72 logs `Content hydration outer error` but Promise.all() with per-promise try/catch inside means the outer catch is effectively dead code — every fetch already has its own try/catch. Harmless but can be removed for clarity.",
+    "auth.jsx check() uses bare `catch {}` (no variable) for the /auth/me failure path on line 14. Intentional since a 401 is the expected unauthenticated state, but consider `catch (e) { if (e?.response?.status !== 401) console.warn('auth/me failed', e); }` so genuine network errors during admin bootstrap are surfaced.",
+    "Collection.jsx summarize() filter `v && typeof v !== 'object'` will exclude `0` (falsy) and empty strings, which is correct, but it will also skip booleans `false`. For the `history` schema with year:number that is `0` (placeholder), the field would be hidden. Edge case; not blocking.",
+    "AuthCallback.jsx uses `useRef` guard to prevent double-exchange — good. But after successful exchange it calls navigate with `state: { user: data }` which is never read by /admin route (AuthProvider just re-runs check() via /auth/me on the cookie). The `state` payload is dead. Can be removed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (38/38 pytest)", "frontend": "100% (6/6 public pages clean, 6/6 admin pages working via cookie auth, service CRUD + logout verified)"},
+  "test_credentials": "Admin via mongo session injection per /app/auth_testing.md. Iter9 regress9_* session token cleaned up post-test.",
+  "seed_data_creation": "Created and cleaned: TEST_Regression9 Service (deleted via /api/admin/services/{id}, 200 OK). regress9_* session token (cleaned via mongosh).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter9 regression scope: localStorage 'places_admin_token' relic removed across api.js/AuthCallback/auth.jsx (verified — null after /admin load). Auth is now purely httpOnly cookie + optional Bearer header (curl). Collection.jsx now uses summarize() helper + useMemo for row precompute — verified rendering correctly. content.jsx and auth.jsx added console.warn/error to previously silent catches — verified no spurious warnings fire when APIs are healthy. All 38 pytest pass. No new bugs introduced. The cms_kv.i18n/site partial-doc defensive merge from iter8 is still working (public pages render 0 errors).",
+  "rca of the issue": "No new bugs in iter9. The regression goal was to confirm the localStorage relic removal + Collection.jsx refactor + warn-on-catch additions did not break anything — confirmed via 38/38 backend pytest, full public page sweep (0 errors), full admin sub-route sweep with cookie auth (all 6 paths load + render), service CRUD round-trip via cookie auth, and logout (cookie clears, /auth/me 401)."
+}
