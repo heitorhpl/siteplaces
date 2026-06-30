@@ -164,7 +164,18 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates"]
+
+
+@api_router.get("/content/public-config")
+async def public_config():
+    """Public-safe runtime config consumed by the frontend on boot (analytics IDs, branding)."""
+    out = {}
+    for k in ("branding", "analytics", "footer_config", "ecosystem"):
+        doc = await db.cms_kv.find_one({"key": k}, {"_id": 0})
+        out[k] = doc.get("value") if doc else None
+    return out
+
 
 @api_router.get("/content/kv/{key}")
 async def get_kv(key: str):

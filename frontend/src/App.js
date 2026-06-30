@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { LangProvider } from "@/lib/lang";
 import { ContentProvider } from "@/lib/content";
 import Layout from "@/components/places/Layout";
+import AnalyticsLoader from "@/components/places/AnalyticsLoader";
 import Home from "@/pages/Home";
 import Sobre from "@/pages/Sobre";
 import Servicos from "@/pages/Servicos";
@@ -20,6 +21,7 @@ function App() {
   return (
     <BrowserRouter>
       <ContentProvider>
+        <AnalyticsLoader />
         <LangProvider>
           <Routes>
             <Route path="/admin/*" element={<AdminApp />} />

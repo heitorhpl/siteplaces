@@ -10,7 +10,7 @@ export default function Header({ onOpenCommand }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { lang, setLang, t } = useLang();
-  const { site: SITE = SITE_DEFAULT } = useContent();
+  const { site: SITE = SITE_DEFAULT, branding = {} } = useContent();
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -31,8 +31,12 @@ export default function Header({ onOpenCommand }) {
       initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6 }}
     >
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex items-center justify-between" style={{ height: scrolled ? 64 : 88 }}>
-        <Link to="/" data-testid="nav-logo" className="font-display text-2xl tracking-tighter">
-          places<span className="text-accent-orange">.</span>
+        <Link to="/" data-testid="nav-logo" className="font-display text-2xl tracking-tighter flex items-center">
+          {branding.logo_url ? (
+            <img src={branding.logo_url} alt={branding.brand_name || "Places"} style={{ height: branding.logo_height || 40 }} className="object-contain" />
+          ) : (
+            <>{branding.brand_name || "places"}<span style={{ color: branding.brand_accent_color || "#FF5E00" }}>{branding.brand_accent_char || "."}</span></>
+          )}
         </Link>
 
         <nav className="hidden lg:flex items-center gap-9">

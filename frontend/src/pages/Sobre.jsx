@@ -16,7 +16,12 @@ export default function Sobre() {
     if (year === "anterior" && h.year >= 2020) return false;
     if (kw && !`${h.developer} ${h.project} ${h.city} ${h.type}`.toLowerCase().includes(kw.toLowerCase())) return false;
     return true;
-  }), [year, kw]);
+  }), [year, kw, HISTORY]);
+
+  const availableYears = useMemo(() => {
+    const ys = [...new Set(HISTORY.map(h => h.year))].sort((a, b) => b - a);
+    return ys.filter(y => y >= 2020);
+  }, [HISTORY]);
 
   return (
     <>
@@ -104,7 +109,7 @@ export default function Sobre() {
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal><h2 className="font-display text-4xl md:text-6xl mb-3">Histórico de projetos.</h2><p className="text-neutral-600 mb-10 max-w-2xl">Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave.</p></Reveal>
           <div className="flex flex-wrap gap-3 mb-6">
-            {["todos","2026","2025","2024","2023","2022","2021","2020","anterior"].map((y) => (
+            {["todos", ...availableYears.map(String), "anterior"].map((y) => (
               <button key={y} onClick={() => setYear(y)} data-testid={`year-${y}`} className={`text-xs px-4 py-2 rounded-full border transition ${year===y?"bg-black text-white border-black":"border-black/15 hover:bg-black/5"}`}>{y === "todos" ? "Todos" : y === "anterior" ? "Anterior" : y}</button>
             ))}
             <div className="flex items-center gap-2 ml-auto border border-black/15 rounded-full px-3 py-1.5"><Search className="w-4 h-4 text-neutral-500" /><input data-testid="history-search" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Buscar..." className="bg-transparent outline-none text-sm" /></div>

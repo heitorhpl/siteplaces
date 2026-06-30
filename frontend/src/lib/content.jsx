@@ -10,6 +10,7 @@ import { TEAM as S_TEAM, REASONS as S_REASONS, FOUNDERS as S_FOUNDERS } from "@/
 import { CLIENTS as S_CLIENTS, CLIENT_CATEGORIES as S_CCAT } from "@/data/clients";
 import { HISTORY as S_HISTORY } from "@/data/history";
 import { STATS as S_STATS, TIMELINE as S_TIMELINE } from "@/data/stats";
+import { BRANDING as S_BRANDING, ANALYTICS as S_ANALYTICS, FOOTER_CONFIG as S_FOOTER, ECOSYSTEM as S_ECOSYSTEM, PRESENCE_EXTENDED as S_PRESENCE, UTM_TEMPLATES as S_UTM } from "@/data/branding";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -19,11 +20,13 @@ const defaults = {
   service_options: S_OPTS, client_categories: S_CCAT,
   home_sections: { founders: S_FOUNDERS },
   cases: S_CASES, insights: S_INSIGHTS, services: S_SERVICES, team: S_TEAM, clients: S_CLIENTS, history: S_HISTORY,
+  branding: S_BRANDING, analytics: S_ANALYTICS, footer_config: S_FOOTER, ecosystem: S_ECOSYSTEM,
+  presence_extended: S_PRESENCE, utm_templates: S_UTM,
 };
 
 const ContentCtx = createContext(defaults);
 
-const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections"];
+const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates"];
 const COLLS = ["cases", "insights", "services", "team", "clients", "history"];
 
 export function ContentProvider({ children }) {
