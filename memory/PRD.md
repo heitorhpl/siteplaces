@@ -126,3 +126,54 @@ Entrega em lote com 11 novas features, 30/30 testes passando, zero bugs.
 ### Testes
 - iteration_11: **30/30 backend pytest** + validação e2e completa via Playwright.
 - Verificações-chave: TTS retorna audio/mpeg com MP3 válido (45s narração PT), botão Mordomo exatamente centralizado (960px em viewport 1920), todas as 6 novas rotas admin retornam HTTP 200, todos os data-testids presentes no DOM.
+
+## Iteration 12 — Refinamentos pesados (2026-02-?? · sessão atual)
+Feedback do usuário atendido em uma passada, 10/10 backend + 100% frontend, zero bugs.
+
+### 1. Blobs animados (correção crítica)
+Substituição do `transform: translate3d()` por propriedades individuais CSS `translate` + `scale` para não conflitar com Tailwind `-translate-x-1/2`. Novo range CMS: **2s até 60s** (passo 0,5), com min visualmente muito rápido. Convertidos TODOS os `<div class="shape-blob">` estáticos remanescentes (Cases, Insights, Footer) para `<AnimatedBlob>`.
+
+### 2. Áudio player alinhado à ficha
+CaseAudioPlayer movido para DENTRO do `<aside>` da direita, imediatamente abaixo do card com o botão "Resumir este case em 5 pontos". Mesma coluna, layout vertical.
+
+### 3. Autor do insight — layout premium
+- Card `border-2 bg-neutral-50 rounded-lg p-8 md:p-10 mb-16 md:mb-20`
+- Avatar com `ring-4 ring-white shadow-lg` + gap ampliado (`md:pl-4`) entre foto e nome/função
+- Separador `md:border-l md:border-black/10` entre coluna do autor e coluna de compartilhar
+- Espaçamento maior para "Artigos relacionados": `pt-20 md:pt-24 border-t`
+
+### 4. Filtro de idioma nos Insights
+Cada insight ganha campo opcional `lang` (`pt|en|es`). Barra `insight-lang-filter` aparece só quando há >1 idioma nos posts. Botão por idioma + bandeira + label.
+
+### 5. LinkedIn nos membros do time
+Card do time não é mais um `<a>` gigante — agora tem um botão explícito estilo pill LinkedIn abaixo da bio (data-testid `team-linkedin-{i}`).
+
+### 6. "Direção:" no case
+Novo campo opcional no schema de `cases` (data-testid `case-director`). Editável em `/admin/cases/[id]`. Só renderiza no site se preenchido.
+
+### 7. Fundo mais escuro nos depoimentos
+Cor exata `#E4DFD3` (bege ~10% mais escuro que antes).
+
+### 8. "Pronto para começar?" editável + font size
+Campos novos em `home_sections`: `cta_final_title`, `cta_final_subtitle`, `cta_final_font_size` (vw). Aplica via `clamp(2.5rem, {N}vw, 8rem)`.
+
+### 9. Serviços — Opções de Prazo × Opções de Remuneração
+Campo `options` (prazos) e `remuneration` (compensação) SEPARADOS no schema. Migration `/app/backend/migrations/split_service_options.py` executada em 13 documentos do banco separando os termos automaticamente.
+
+### 10. Marcas com logo (Home)
+Cliente agora tem campo `logo` opcional. Render no `/home` como `<img max-h-10 md:max-h-12 object-contain filter brightness-0 invert>` (funciona no theme-dark). Fallback: nome em texto.
+
+### 11. i18n comprehensive
+`I18N` expandido em 3 idiomas com `pages` (title/eyebrow/subtitle de cada rota), `sections` completas (weAreHeadline, ourHQ, certifications, testimonialsHeadline), `insight` (authorBy, share, related), `case` (situation/solution/…, factSheet, direction), `service` (departments, termOptions, remunerationOptions), `concierge` (título, perguntas, CTAs). Todas as páginas públicas consumindo via `useLang().t.X.Y`. Validado troca EN/ES globalmente.
+
+### 12. Certificações em /sobre
+Nova seção após histórico, 4 selos lado a lado, editável em `/admin/certifications`. Cada selo: nome + logo + descrição + URL opcional. Defaults: Google Partner, RD Station, Meta, ABMI. `AnimatedBlob` sutil de fundo. Grid responsivo 2×2 mobile → 4×1 desktop.
+
+### 13. Testes
+- `test_iteration_12.py`: 10/10 pytest (KV whitelist, PUT auth, options/remuneration split verificado em 13 services, TTS POST + case TTS + 404).
+- Frontend e2e via Playwright: audio-player.y=1882 abaixo de ai-summary-btn.y=1793 na mesma coluna, 4 cards de certificação renderizados, 6 team-linkedin buttons, bg dos depoimentos = rgb(228,223,211), 5 blob-anim com animation-name=blob-drift, insight author card com layout novo, switcher EN/ES → "We are PLACERS"→"Somos PLACERS", "Conheça nosso portfólio"→"Explore our case portfolio", "Mordomo Places"→"Places Butler".
+
+### Débitos técnicos (documentados p/ próxima iteração)
+- Language switcher é `<select>`; migrar para 3 botões `lang-pt|lang-en|lang-es` para melhor UX.
+- KV `sobre.hero_title_html` e `home.hero_title_html` continuam single-value. Migrar para estrutura `{pt, en, es}` para localizar hero H1.
+- Sample logos ainda não subidos via CMS — usuário pode fazer upload em `/admin/clients` e `/admin/certifications` para QA visual final.
