@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
+import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import { ArrowRight, Sparkles } from "lucide-react";
@@ -30,6 +31,16 @@ export default function Servicos() {
 
   return (
     <>
+      <SEO
+        title={t.pages?.servicosTitle || "Serviços"}
+        description={t.pages?.servicosSubtitle || "Serviços de ponta a ponta para incorporadoras: branding, narrativa, mídia, performance, CRM e IA."}
+        focusKeyword="serviços de marketing imobiliário"
+        keywords={["branding imobiliário", "performance imobiliária", "CRM imobiliário", "lançamento imobiliário"]}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Serviços", url: typeof window !== "undefined" ? window.location.href : "/servicos" },
+        ]}
+      />
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-yellow top-0 right-0 w-[500px] h-[500px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">

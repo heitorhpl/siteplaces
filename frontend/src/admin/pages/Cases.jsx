@@ -10,6 +10,7 @@ const EMPTY_CASE = {
   slug: "", title: "", concept: "", developer: "", director: "", type: "", year: new Date().getFullYear(),
   city: "", state: "", typologies: "", sizes: "", period: "", categories: [], services: [], featured: false,
   cover: "", gallery: [], situation: "", solution: "", strategy: "", deliveries: "", results: "",
+  meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false,
 };
 
 function resolveSrc(u) {
@@ -79,7 +80,7 @@ export function CaseEditor() {
     try {
       const data = { ...item };
       // Normalize arrays
-      ["categories", "services"].forEach(k => { if (typeof data[k] === "string") data[k] = data[k].split(",").map(s => s.trim()).filter(Boolean); });
+      ["categories", "services", "secondary_keywords"].forEach(k => { if (typeof data[k] === "string") data[k] = data[k].split(",").map(s => s.trim()).filter(Boolean); });
       data.year = Number(data.year);
       data.slug = data.slug || data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (isNew) {
@@ -134,6 +135,39 @@ export function CaseEditor() {
           <Area label="Estratégia" v={item.strategy} on={(v) => upd("strategy", v)} />
           <Area label="Entregas" v={item.deliveries} on={(v) => upd("deliveries", v)} />
           <Area label="Resultados" v={item.results} on={(v) => upd("results", v)} />
+
+          {/* ============ SEO (Advanced) ============ */}
+          <div className="border border-accent-orange/30 bg-orange-50/40 rounded-md p-4 mt-4" data-testid="case-seo-section">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-[10px] uppercase tracking-widest bg-accent-orange text-white px-2 py-0.5 rounded">SEO Avançado</span>
+              <span className="text-xs text-neutral-500">Sobrescreve os padrões globais em /admin/seo</span>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs text-neutral-500 flex justify-between"><span>Meta title (50-60 caracteres)</span><span className="font-mono">{(item.meta_title || "").length}/60</span></label>
+                <input value={item.meta_title || ""} onChange={(e) => upd("meta_title", e.target.value)} data-testid="case-meta-title" placeholder="Ex: Reserva Jardins — 87% vendido em 90 dias | Case Places" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500 flex justify-between"><span>Meta description (155-160 caracteres)</span><span className="font-mono">{(item.meta_description || "").length}/160</span></label>
+                <textarea value={item.meta_description || ""} onChange={(e) => upd("meta_description", e.target.value)} rows={2} data-testid="case-meta-desc" placeholder="Resumo persuasivo — números + resultado." className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-neutral-500">Palavra-chave principal</label>
+                  <input value={item.main_keyword || ""} onChange={(e) => upd("main_keyword", e.target.value)} data-testid="case-main-kw" placeholder="ex: lançamento residencial goiânia" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-neutral-500">Palavras-chave secundárias (vírgulas)</label>
+                  <input value={Array.isArray(item.secondary_keywords) ? item.secondary_keywords.join(", ") : (item.secondary_keywords || "")} onChange={(e) => upd("secondary_keywords", e.target.value)} data-testid="case-secondary-kw" placeholder="alto padrão, VGV, apartamento" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500">Imagem OG específica (URL 1200×630 — usa a Capa se vazio)</label>
+                <input value={item.og_image || ""} onChange={(e) => upd("og_image", e.target.value)} data-testid="case-og-image" placeholder="URL customizada opcional" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!item.noindex} onChange={(e) => upd("noindex", e.target.checked)} data-testid="case-noindex" /> Marcar este case como <code>noindex</code></label>
+            </div>
+          </div>
         </div>
 
         <aside className="space-y-6">

@@ -7,6 +7,7 @@ import ServicesMarquee from "@/components/places/ServicesMarquee";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import TestimonialsMarquee from "@/components/places/TestimonialsMarquee";
+import SEO from "@/components/places/SEO";
 import { useLang } from "@/lib/lang";
 import { useContent } from "@/lib/content";
 
@@ -19,6 +20,9 @@ export default function Home() {
 
   return (
     <>
+      <SEO
+        breadcrumbs={[{ name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" }]}
+      />
       {/* HERO */}
       <section className="theme-light relative overflow-hidden grain pt-36 pb-24 md:pt-44 md:pb-32">
         <AnimatedBlob className="bg-accent-yellow top-20 -left-32 w-[400px] h-[400px]" />

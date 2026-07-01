@@ -1,0 +1,16 @@
+# Sitemap: https://agenciaplaces.com.br/api/sitemap.xml
+#
+# In this preview environment, /sitemap.xml and /robots.txt at the root are served by CRA (frontend),
+# not by the backend, because the k8s ingress only routes /api/* to backend. The dynamic sitemap and
+# robots are exposed at /api/sitemap.xml and /api/robots.txt.
+#
+# In production (with proper reverse-proxy config), /sitemap.xml and /robots.txt should also be
+# proxied to the backend. See /app/backend/server.py where both root and /api variants are declared.
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/admin
+Disallow: /api/auth
+
+Sitemap: /api/sitemap.xml

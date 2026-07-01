@@ -4,6 +4,7 @@ import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import CaseAudioPlayer from "@/components/places/CaseAudioPlayer";
+import SEO from "@/components/places/SEO";
 import { Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import axios from "axios";
 
@@ -54,6 +55,27 @@ export default function CaseDetail() {
 
   return (
     <>
+      <SEO
+        title={c.meta_title || `${c.title} — ${c.developer}`}
+        description={c.meta_description || c.concept || `${c.title}: case ${c.developer} em ${c.city}/${c.state}. ${(c.results || c.deliveries || "").slice(0, 140)}`}
+        image={c.og_image || c.cover}
+        type="article"
+        focusKeyword={c.main_keyword || c.type}
+        keywords={c.secondary_keywords || [c.developer, c.city, ...(c.categories || [])].filter(Boolean)}
+        noindex={!!c.noindex}
+        article={{
+          published: c.published_at || `${c.year}-01-01`,
+          modified: c.updated_at || c.published_at,
+          author: c.director || "Places",
+          section: c.type,
+          tags: [c.main_keyword, ...(c.secondary_keywords || []), ...(c.categories || [])].filter(Boolean),
+        }}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Cases", url: typeof window !== "undefined" ? window.location.origin + "/cases" : "/cases" },
+          { name: c.title, url: typeof window !== "undefined" ? window.location.href : `/cases/${c.slug}` },
+        ]}
+      />
       <section className="theme-light pt-32 pb-8">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="flex items-center gap-2 text-xs text-neutral-500 mb-6" data-testid="breadcrumb"><Link to="/" className="hover:text-black">Home</Link><ChevronRight className="w-3 h-3" /><Link to="/cases" className="hover:text-black">Cases</Link><ChevronRight className="w-3 h-3" /><span className="text-black">{c.title}</span></div>

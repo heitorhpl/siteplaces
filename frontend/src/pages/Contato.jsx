@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
+import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import { MessageCircle, Send, MapPin } from "lucide-react";
@@ -45,6 +46,16 @@ export default function Contato() {
 
   return (
     <>
+      <SEO
+        title={t.pages?.contatoTitle || "Contato"}
+        description="Fale com a Places. Unidades em Goiânia, Cuiabá e Brasília. Vamos tornar seu produto imobiliário mais forte para o mercado."
+        focusKeyword="agência de marketing imobiliário contato"
+        keywords={["contato Places", "agência imobiliária Goiânia", "marketing imobiliário Cuiabá", "marketing imobiliário Brasília"]}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Contato", url: typeof window !== "undefined" ? window.location.href : "/contato" },
+        ]}
+      />
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-orange top-10 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">

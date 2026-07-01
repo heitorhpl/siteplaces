@@ -4,6 +4,7 @@ import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
+import SEO from "@/components/places/SEO";
 import { Search, X } from "lucide-react";
 
 export default function Cases() {
@@ -33,6 +34,16 @@ export default function Cases() {
 
   return (
     <>
+      <SEO
+        title={P.casesTitle || "Cases"}
+        description="Portfólio de cases da Places: lançamentos, alto padrão e retrofit. Resultados, direção criativa e narrativa em cada projeto imobiliário."
+        focusKeyword="cases imobiliários"
+        keywords={["portfólio imobiliário", "lançamentos", "cases de marketing imobiliário", "Places"]}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Cases", url: typeof window !== "undefined" ? window.location.href : "/cases" },
+        ]}
+      />
       <section className="theme-light pt-36 pb-12 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-green top-10 left-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">

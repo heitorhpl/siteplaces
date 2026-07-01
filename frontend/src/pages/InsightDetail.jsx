@@ -5,6 +5,7 @@ import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import InsightAuthor from "@/components/places/InsightAuthor";
+import SEO from "@/components/places/SEO";
 import { ChevronRight } from "lucide-react";
 
 export default function InsightDetail() {
@@ -37,8 +38,31 @@ export default function InsightDetail() {
   if (!insight) return <Navigate to="/insights" replace />;
   const related = INSIGHTS.filter((i) => i.topic === insight.topic && i.slug !== insight.slug).slice(0, 3);
 
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+
   return (
     <>
+      <SEO
+        title={insight.meta_title || insight.title}
+        description={insight.meta_description || insight.excerpt}
+        image={insight.og_image || insight.cover}
+        type="article"
+        focusKeyword={insight.main_keyword || insight.topic}
+        keywords={insight.secondary_keywords || []}
+        noindex={!!insight.noindex}
+        article={{
+          published: insight.published_at || `${insight.year}-01-01`,
+          modified: insight.updated_at || insight.published_at,
+          author: insight.author,
+          section: insight.topic,
+          tags: [insight.main_keyword, ...(insight.secondary_keywords || [])].filter(Boolean),
+        }}
+        breadcrumbs={[
+          { name: "Home", url: `${origin}/` },
+          { name: "Insights", url: `${origin}/insights` },
+          { name: insight.title, url: `${origin}/insights/${insight.slug}` },
+        ]}
+      />
       <div className="fixed top-[64px] left-0 right-0 h-0.5 bg-black/10 z-40"><div className="h-full bg-accent-yellow" style={{ width: `${progress}%` }} data-testid="reading-progress" /></div>
 
       <section className="theme-light pt-32 pb-8">

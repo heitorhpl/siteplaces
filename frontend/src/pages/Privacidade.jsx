@@ -1,9 +1,19 @@
 import React from "react";
 import Reveal from "@/components/places/Reveal";
+import SEO from "@/components/places/SEO";
 
 export default function Privacidade() {
   return (
     <section className="theme-light pt-36 pb-24 min-h-screen">
+      <SEO
+        title="Política de Privacidade"
+        description="Política de privacidade da Places em conformidade com a LGPD. Como coletamos, utilizamos e protegemos seus dados."
+        noindex={false}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Privacidade", url: typeof window !== "undefined" ? window.location.href : "/privacidade" },
+        ]}
+      />
       <div className="max-w-3xl mx-auto px-6 md:px-12">
         <Reveal>
           <h1 className="font-display text-5xl md:text-7xl mb-8">Política de Privacidade</h1>

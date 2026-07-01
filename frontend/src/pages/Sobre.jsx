@@ -4,6 +4,7 @@ import DOMPurify from "dompurify";
 import Reveal from "@/components/places/Reveal";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
+import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import { Play, ExternalLink, Search, Linkedin } from "lucide-react";
@@ -35,6 +36,16 @@ export default function Sobre() {
 
   return (
     <>
+      <SEO
+        title={SO.seo_title || t.pages?.sobreTitle || "Sobre"}
+        description={SO.seo_description || SO.manifesto_paragraph || "Places — três décadas construindo legado imobiliário com narrativa, método e IA. Google Partner."}
+        focusKeyword={SO.seo_main_keyword || "agência de marketing imobiliário"}
+        keywords={SO.seo_secondary_keywords || ["Places", "branding imobiliário", "legado imobiliário", "Google Partner"]}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Sobre", url: typeof window !== "undefined" ? window.location.href : "/sobre" },
+        ]}
+      />
       <section className="theme-light pt-36 pb-20 md:pt-44 md:pb-28 relative overflow-hidden grain">
         <AnimatedBlob className="bg-accent-green top-0 right-10 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">

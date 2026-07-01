@@ -1,13 +1,14 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
   { to: "/admin/kv/site", label: "Configurações", icon: Settings, group: "Configurações" },
   { to: "/admin/branding", label: "Marca & Visual", icon: Palette },
   { to: "/admin/analytics", label: "Analytics & Pixels", icon: LineChart },
+  { to: "/admin/seo", label: "SEO Global", icon: Search },
   { to: "/admin/contact", label: "Contato & Presença", icon: Phone },
   { to: "/admin/contact-extras", label: "Mapa & Fachada", icon: MapPin },
   { to: "/admin/footer", label: "Rodapé", icon: Anchor },

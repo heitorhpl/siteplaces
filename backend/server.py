@@ -781,12 +781,16 @@ async def get_status_checks():
 app.include_router(api_router)
 
 
-# ============ SEO — sitemap.xml & robots.txt (public, no /api prefix) ============
-@app.get("/sitemap.xml", include_in_schema=False)
-async def sitemap_xml(request: Request):
+# ============ SEO — sitemap.xml & robots.txt ============
+# Available at BOTH /sitemap.xml and /api/sitemap.xml (same for robots) — the ingress in this
+# preview only routes /api/* to backend, so the /api variants are what actually reach the browser.
+# The /sitemap.xml and /robots.txt at the root are handled via a Netlify-style _redirects file
+# in the frontend `public/` folder, which proxies them to the /api/ variants at build time.
+
+async def _build_sitemap_xml(request: Request) -> str:
     """Auto-generated sitemap with all public pages, cases and insights (multi-lang hreflang)."""
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
-    seo = (seo_kv or {}).get("value", {}) if seo_kv else {}
+    seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
     base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
     langs = ["pt", "en", "es"]
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -812,16 +816,16 @@ async def sitemap_xml(request: Request):
             f"<changefreq>{freq}</changefreq><priority>{priority}</priority>{alt_links(path)}</url>"
         )
 
-    async for c in db.cms_cases.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}):
-        if not c.get("slug"):
+    async for c in db.cms_cases.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1, "noindex": 1}):
+        if not c.get("slug") or c.get("noindex"):
             continue
         lm = (c.get("updated_at") or "")[:10] or now
         urls.append(
             f"<url><loc>{base}/cases/{c['slug']}</loc><lastmod>{lm}</lastmod>"
             f"<changefreq>monthly</changefreq><priority>0.7</priority>{alt_links('/cases/' + c['slug'])}</url>"
         )
-    async for i in db.cms_insights.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}):
-        if not i.get("slug"):
+    async for i in db.cms_insights.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1, "noindex": 1}):
+        if not i.get("slug") or i.get("noindex"):
             continue
         lm = (i.get("updated_at") or "")[:10] or now
         urls.append(
@@ -829,28 +833,47 @@ async def sitemap_xml(request: Request):
             f"<changefreq>monthly</changefreq><priority>0.6</priority>{alt_links('/insights/' + i['slug'])}</url>"
         )
 
-    xml = (
+    return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
         'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + "\n".join(urls) + "\n</urlset>"
     )
-    return Response(content=xml, media_type="application/xml")
 
 
-@app.get("/robots.txt", include_in_schema=False)
-async def robots_txt(request: Request):
+async def _build_robots_txt(request: Request) -> str:
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
-    seo = (seo_kv or {}).get("value", {}) if seo_kv else {}
+    seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
     base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
-    body = seo.get("robots_txt") or (
+    return seo.get("robots_txt") or (
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /admin\n"
         "Disallow: /api\n\n"
         f"Sitemap: {base}/sitemap.xml\n"
     )
-    return Response(content=body, media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(request: Request):
+    return Response(content=await _build_sitemap_xml(request), media_type="application/xml")
+
+
+@app.get("/api/sitemap.xml", include_in_schema=False)
+async def sitemap_xml_api(request: Request):
+    """/api-prefixed variant — this is the one that reaches the browser through the k8s ingress."""
+    return Response(content=await _build_sitemap_xml(request), media_type="application/xml")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt(request: Request):
+    return Response(content=await _build_robots_txt(request), media_type="text/plain")
+
+
+@app.get("/api/robots.txt", include_in_schema=False)
+async def robots_txt_api(request: Request):
+    """/api-prefixed variant — reachable through the k8s ingress in preview."""
+    return Response(content=await _build_robots_txt(request), media_type="text/plain")
 
 
 app.add_middleware(

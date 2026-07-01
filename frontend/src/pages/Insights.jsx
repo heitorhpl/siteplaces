@@ -4,6 +4,7 @@ import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
+import SEO from "@/components/places/SEO";
 import { Search, X, Languages } from "lucide-react";
 
 const LANG_LABELS = { pt: "Português", en: "English", es: "Español" };
@@ -42,6 +43,16 @@ export default function Insights() {
 
   return (
     <>
+      <SEO
+        title={t.pages?.insightsTitle || "Insights"}
+        description="Insights da Places sobre marketing imobiliário: narrativa, dados, branding, IA e tendências do mercado de lançamentos."
+        focusKeyword="insights imobiliários"
+        keywords={["blog imobiliário", "tendências", "marketing imobiliário", "branding imobiliário"]}
+        breadcrumbs={[
+          { name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" },
+          { name: "Insights", url: typeof window !== "undefined" ? window.location.href : "/insights" },
+        ]}
+      />
       <section className="theme-light pt-36 pb-12 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-yellow top-0 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">

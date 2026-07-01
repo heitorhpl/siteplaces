@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import DropZone from "../components/DropZone";
 import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
 
-const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", excerpt: "", body: "", keyLearnings: [] };
+const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", excerpt: "", body: "", keyLearnings: [], meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false };
 
 function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
@@ -63,6 +63,7 @@ export function InsightEditor() {
       const data = { ...item, body, year: Number(item.year), readMin: Number(item.readMin) };
       data.slug = data.slug || data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (typeof data.keyLearnings === "string") data.keyLearnings = data.keyLearnings.split("\n").map(s => s.trim()).filter(Boolean);
+      if (typeof data.secondary_keywords === "string") data.secondary_keywords = data.secondary_keywords.split(",").map(s => s.trim()).filter(Boolean);
       if (isNew) {
         const { data: created } = await api.post("/admin/insights", data);
         toast.success("Insight criado.");
@@ -112,6 +113,47 @@ export function InsightEditor() {
             />
           </div>
           <div><label className="text-xs text-neutral-500">Principais aprendizados (1 por linha)</label><textarea value={Array.isArray(item.keyLearnings) ? item.keyLearnings.join("\n") : item.keyLearnings} onChange={(e) => upd("keyLearnings", e.target.value)} rows={4} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" /></div>
+
+          {/* ============ SEO (Advanced) ============ */}
+          <div className="border border-accent-orange/30 bg-orange-50/40 rounded-md p-4 mt-6" data-testid="insight-seo-section">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-[10px] uppercase tracking-widest bg-accent-orange text-white px-2 py-0.5 rounded">SEO Avançado</span>
+              <span className="text-xs text-neutral-500">Sobrescreve os padrões globais em /admin/seo</span>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs text-neutral-500 flex justify-between"><span>Meta title (título nos buscadores — 50-60 caracteres)</span><span className="font-mono">{(item.meta_title || "").length}/60</span></label>
+                <input value={item.meta_title || ""} onChange={(e) => upd("meta_title", e.target.value)} data-testid="insight-meta-title" placeholder="Ex: Como narrativa aumenta o VGV de lançamentos imobiliários" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500 flex justify-between"><span>Meta description (155-160 caracteres recomendados)</span><span className="font-mono">{(item.meta_description || "").length}/160</span></label>
+                <textarea value={item.meta_description || ""} onChange={(e) => upd("meta_description", e.target.value)} rows={2} data-testid="insight-meta-desc" placeholder="Resumo persuasivo que aparece nos resultados de busca." className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-neutral-500">Palavra-chave principal (focus keyword)</label>
+                  <input value={item.main_keyword || ""} onChange={(e) => upd("main_keyword", e.target.value)} data-testid="insight-main-kw" placeholder="ex: narrativa imobiliária" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-neutral-500">Palavras-chave secundárias (vírgulas)</label>
+                  <input value={Array.isArray(item.secondary_keywords) ? item.secondary_keywords.join(", ") : (item.secondary_keywords || "")} onChange={(e) => upd("secondary_keywords", e.target.value)} data-testid="insight-secondary-kw" placeholder="branding, lançamento, VGV" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500">Slug (URL do artigo)</label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-neutral-400 font-mono">/insights/</span>
+                  <input value={item.slug || ""} onChange={(e) => upd("slug", e.target.value)} data-testid="insight-seo-slug" placeholder="auto-gerado a partir do título se vazio" className="flex-1 border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+                </div>
+                <div className="text-[10px] text-neutral-400 mt-1">Apenas letras minúsculas, números e hífens. Ex: <code>narrativa-imobiliaria-vgv</code></div>
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500">Imagem OG específica (opcional — usa a Capa se vazio)</label>
+                <input value={item.og_image || ""} onChange={(e) => upd("og_image", e.target.value)} data-testid="insight-og-image" placeholder="URL 1200×630" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              </div>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!item.noindex} onChange={(e) => upd("noindex", e.target.checked)} data-testid="insight-noindex" /> Marcar este artigo como <code>noindex</code> (não aparece no Google)</label>
+            </div>
+          </div>
         </div>
         <aside>
           <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Capa</div>
