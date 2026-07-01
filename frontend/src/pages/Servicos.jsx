@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
+import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
 import { ArrowRight, Sparkles } from "lucide-react";
 import axios from "axios";
@@ -27,7 +28,7 @@ export default function Servicos() {
   return (
     <>
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
-        <div className="shape-blob bg-accent-yellow top-0 right-0 w-[500px] h-[500px] opacity-30" />
+        <AnimatedBlob className="bg-accent-yellow top-0 right-0 w-[500px] h-[500px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal>
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Serviços</div>
@@ -53,9 +54,12 @@ export default function Servicos() {
                     <span className="inline-block text-xs px-2 py-1 bg-black text-white mb-3">{s.pillar}</span>
                     <h3 className="font-display text-3xl md:text-4xl mb-3">{s.title}</h3>
                     <p className="text-neutral-700 leading-relaxed">{s.desc}</p>
-                    <div className="grid grid-cols-2 gap-6 mt-6 text-sm">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-6 text-sm">
                       <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Departamentos</div><div className="flex flex-wrap gap-1.5">{s.departments.map((d) => <span key={d} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{d}</span>)}</div></div>
-                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Opções</div><div className="flex flex-wrap gap-1.5">{s.options.map((o) => <span key={o} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{o}</span>)}</div></div>
+                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Opções de Prazo</div><div className="flex flex-wrap gap-1.5">{s.options.map((o) => <span key={o} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{o}</span>)}</div></div>
+                      {Array.isArray(s.remuneration) && s.remuneration.length > 0 && (
+                        <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Remuneração</div><div className="flex flex-wrap gap-1.5">{s.remuneration.map((r) => <span key={r} className="text-[11px] bg-accent-yellow/30 text-black px-2 py-0.5 rounded-full font-medium">{r}</span>)}</div></div>
+                      )}
                     </div>
                   </div>
                   <div className="md:col-span-4 flex flex-col gap-4 md:items-end md:text-right"><span className="bg-accent-yellow text-black px-3 py-2 text-xs font-bold tracking-wider self-start md:self-end">{s.benefit.toUpperCase()}</span><Link to={`/contato?intent=client&service=${encodeURIComponent(s.title)}`} className="btn-sharp bg-black text-white rounded-full hover:bg-accent-orange w-fit md:ml-auto" data-testid={`service-cta-${s.slug}`}>Quero saber mais <ArrowRight className="w-4 h-4" /></Link></div>

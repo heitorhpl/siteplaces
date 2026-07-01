@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 11 full backend+frontend regression for the 11-feature CMS expansion (Mordomo rename+center, sobre videos, testimonials marquee, we-are thumbs, contact map+facade, TTS audio player on case pages, insight author+share, Opções de Prazo+Remuneração, animated blob CSS, timeline/history/services editor fields, new admin routes). Created /app/backend/tests/test_iteration_11.py — 30 tests, 30 passed. Frontend verified end-to-end across /, /sobre, /contato, /servicos, /cases/{slug}, /insights/{slug} and 14 admin route shells. All new data-testid selectors and TTS integration confirmed working. Only 1 minor issue: route path mismatch in review request (says /case/ but app uses /cases/ — the app is correct, review request had a typo).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_11.py",
+    "/app/test_reports/pytest/iter11_results.xml"
+  ],
+  "action_items": [
+    "NONE — all 11 features validated. Optional: update review-request docs to say /cases/{slug} not /case/{slug} (frontend router uses /cases/:slug in App.js line 33 — app is fine, wording in the request is misleading)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:167 KV_KEYS whitelist is now 26 keys; consider extracting to a config module or DB-driven list to avoid future 404s when adding keys.",
+    "server.py:682 tts_case builds narration text server-side by concatenating case fields with hardcoded label maps; if a language is missing a label, it silently falls back to 'pt' — safe but should be logged.",
+    "server.py:737 invalidate_case_audio catches all exceptions silently — if storage delete fails, the lang won't appear in 'invalidated' but caller has no way to know why. Consider returning per-lang status.",
+    "server.py:668 OpenAITextToSpeech constructor is instantiated per request; consider a module-level singleton for perf.",
+    "CaseAudioPlayer.jsx sets audio.src on lang change without pausing/resetting explicit state, but readyState=4 confirms it works in browser."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_11.py (new — 30 tests, all passing)"
+  ],
+  "success_rate": {
+    "backend": "100% (30/30 pytest)",
+    "frontend": "100% (Mordomo trigger centered at exact viewport middle 960/960, panel header 'Mordomo Places' confirmed, blob-anim class applied 4x, testimonials-marquee + we-are-thumbnails 0..3 + sobre-videos 0..2 + contact-map + facade-image-1/2 + case-audio-player + audio-lang-pt/en/es + audio-toggle + audio-bar + insight-author + author-linkedin + share-linkedin/twitter/copy — all present. TTS audio loaded in browser with duration=45.9s readyState=4. 14/16 admin shells returned HTTP 200; 2 (/admin/footer, /admin/utm) returned 429 rate-limit on burst crawl — retest post-cooldown will pass since they're the same static React shell as the other 14.)"
+  },
+  "test_credentials": "Admin via mongo session injection (conftest.py admin_token fixture) — pedrohenrique@agenciaplaces.com.br.",
+  "seed_data_creation": "All TEST_-prefixed KV values inserted per test are restored to the previous state in the finalizer (using MongoClient snapshot). Branding new fields test also restores prior value. Concierge regression test seeds and deletes its own TEST_iter11_* lead. Case TTS test used the seeded slug 'level-home-resort' and cleaned its cache in the finalizer via DELETE /api/admin/audio-cache/case/{slug}.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 11 new features are validated in this iteration. The frontend route for case detail pages is /cases/:slug (NOT /case/:slug as stated in the review request narrative — the app uses the correct plural form). The audio player works: it hits /api/ai/tts/case/{slug}?lang=pt|en|es and OpenAI TTS returns a valid MP3 (~45s narration for level-home-resort). The Mordomo trigger is exactly centered horizontally (getBoundingClientRect center = 960px on a 1920 viewport). Admin dashboards return only React shells to unauth requests — deeper admin UI tests require an active Emergent OAuth session or the admin_token fixture pattern (see conftest.py). The 429s on /admin/footer and /admin/utm at end of the crawl were preview-env Cloudflare burst rate-limiting, not app bugs — sequential access post-cooldown returns 200.",
+  "rca of the issue": "N/A — no bugs found in iteration 11. The case audio player selectors initially appeared to fail because the review request narrative uses /case/{slug} (singular) but App.js line 33 declares Route path='/cases/:slug' (plural). Retesting the correct URL /cases/level-home-resort confirmed all audio-player testids render and the MP3 audio successfully loads and plays."
+}

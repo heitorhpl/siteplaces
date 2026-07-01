@@ -6,7 +6,9 @@ export const BRANDING = {
   logo_url: "", // empty = use textual wordmark
   logo_url_dark: "", // optional inverted logo for dark sections
   logo_height: 40,
-  marquee_speed_seconds: 40, // lower = faster
+  marquee_speed_seconds: 40, // services marquee (lower = faster)
+  testimonials_speed_seconds: 60, // home testimonials marquee
+  blob_animation_speed_seconds: 24, // background blob drift speed (lower = faster)
   accent_yellow: "#D4FF00",
   accent_orange: "#FF5E00",
   accent_green: "#00E59B",
@@ -72,3 +74,43 @@ export const SOBRE = {
   history_title: "Histórico de projetos.",
   history_subtitle: "Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave.",
 };
+
+// Three featured videos rendered below the main about video (CMS-editable).
+export const SOBRE_VIDEOS = [
+  { title: "Construção de Marca", poster: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?crop=entropy&cs=srgb&fm=jpg&q=85&w=900", url: "" },
+  { title: "Elaboração de Produto", poster: "https://images.unsplash.com/photo-1497366216548-37526070297c?crop=entropy&cs=srgb&fm=jpg&q=85&w=900", url: "" },
+  { title: "Performance Digital", poster: "https://images.unsplash.com/photo-1551434678-e076c223a692?crop=entropy&cs=srgb&fm=jpg&q=85&w=900", url: "" },
+];
+
+// Horizontal testimonials marquee on the home (before final CTA).
+export const TESTIMONIALS = [
+  { author: "Carlos Aguiar", role: "Diretor", company: "Construtora Aguiar", photo: "", text: "A Places não só entendeu o produto — ela o reposicionou para o mercado." },
+  { author: "Marina Castro", role: "CMO", company: "Castro Empreendimentos", photo: "", text: "Trabalham com método. Em 90 dias, dobramos o ritmo de vendas." },
+  { author: "André Lemos", role: "CEO", company: "Lemos Incorporações", photo: "", text: "São parceiros estratégicos. Não tratam o briefing como pedido — tratam como missão." },
+];
+
+// 4 thumbnails (16:9) on the "We are PLACES" section
+export const WE_ARE_THUMBNAILS = [
+  { src: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?crop=entropy&cs=srgb&fm=jpg&q=85&w=1920", alt: "Equipe Places", link: "" },
+  { src: "https://images.unsplash.com/photo-1497366216548-37526070297c?crop=entropy&cs=srgb&fm=jpg&q=85&w=1920", alt: "Estúdio", link: "" },
+  { src: "https://images.unsplash.com/photo-1497366811353-6870744d04b2?crop=entropy&cs=srgb&fm=jpg&q=85&w=1920", alt: "Reunião", link: "" },
+  { src: "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?crop=entropy&cs=srgb&fm=jpg&q=85&w=1920", alt: "Apresentação", link: "" },
+];
+
+// Contato page extras (CMS-editable).
+export const CONTACT_EXTRAS = {
+  google_maps_embed: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3819.0!2d-49.2643!3d-16.6864!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0:0x0!2zMTbCsDQxJzExLjAiUyA0OcKwMTUnNDcuNSJX!5e0!3m2!1spt-BR!2sbr!4v0!5m2!1spt-BR!2sbr",
+  facade_image_1: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+  facade_image_2: "https://images.unsplash.com/photo-1554995207-c18c203602cb?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+  facade_caption_1: "Sede Places · Goiânia",
+  facade_caption_2: "Recepção e atelier criativo",
+};
+
+// Author bios for insight posts (matched by lowercase name).
+export const AUTHOR_BIOS = [
+  { name: "Pedro Henrique", role: "CEO & Founder · Places", bio: "Mais de 20 anos liderando agências para o mercado imobiliário. Especialista em estratégia e crescimento.", linkedin: "https://linkedin.com/in/pedrohenrique", photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=400" },
+  { name: "Heitor Lima", role: "CCO · Places", bio: "Diretor criativo premiado com foco em branding imobiliário e narrativa de marca para empreendimentos.", linkedin: "https://linkedin.com/in/heitorlima", photo: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?crop=entropy&cs=srgb&fm=jpg&q=85&w=400" },
+];
+
+// Remuneration options for services (CMS-editable list).
+export const REMUNERATION_OPTIONS = ["Fixo + variável", "Preço Fixo", "Variável"];

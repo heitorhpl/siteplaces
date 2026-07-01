@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
+import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
 import { MessageCircle, Send, MapPin } from "lucide-react";
 
@@ -11,7 +12,7 @@ const maskPhone = (v) => {
 };
 
 export default function Contato() {
-  const { site: SITE, services: SERVICES } = useContent();
+  const { site: SITE, services: SERVICES, contact_extras: CX = {} } = useContent();
   const [sp] = useSearchParams();
   const [form, setForm] = useState({ name: "", email: "", phone: "", company: "", intent: sp.get("intent") === "partner" ? "Quero ser parceiro" : "Quero ser cliente", service: sp.get("service") || "", message: "", lgpd: false });
   const [errors, setErrors] = useState({});
@@ -42,7 +43,7 @@ export default function Contato() {
   return (
     <>
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
-        <div className="shape-blob bg-accent-orange top-10 right-0 w-[400px] h-[400px] opacity-30" />
+        <AnimatedBlob className="bg-accent-orange top-10 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Contato</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Venha tomar um <span className="text-accent-orange">café</span>.</h1><p className="mt-6 max-w-xl text-lg text-neutral-700">Vamos tornar o seu produto imobiliário mais forte para o mercado?</p></Reveal>
         </div>
@@ -76,6 +77,49 @@ export default function Contato() {
           </Reveal>
         </div>
       </section>
+
+      {/* MAP + FACADE — CMS editable */}
+      {(CX.google_maps_embed || CX.facade_image_1 || CX.facade_image_2) && (
+        <section className="theme-light py-16 md:py-24 border-t border-black/10" data-testid="contact-map-facade">
+          <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+            <Reveal>
+              <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Nossa sede</div>
+              <h2 className="font-display text-3xl md:text-5xl mb-10 leading-tight">Te <span className="text-accent-orange">esperamos</span> para um café.</h2>
+            </Reveal>
+            <div className="grid md:grid-cols-12 gap-4 md:gap-6">
+              {CX.google_maps_embed && (
+                <Reveal className="md:col-span-7">
+                  <div className="aspect-[16/10] md:aspect-auto md:h-full overflow-hidden rounded-md border border-black/10 bg-neutral-200">
+                    <iframe src={CX.google_maps_embed} title="Mapa da sede" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className="w-full h-full" data-testid="contact-map" />
+                  </div>
+                </Reveal>
+              )}
+              <div className="md:col-span-5 grid grid-cols-1 gap-4 md:gap-6">
+                {CX.facade_image_1 && (
+                  <Reveal delay={0.05}>
+                    <figure className="overflow-hidden rounded-md group" data-testid="facade-image-1">
+                      <div className="aspect-[16/10] overflow-hidden bg-neutral-200">
+                        <img src={CX.facade_image_1} alt={CX.facade_caption_1 || "Fachada Places"} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+                      </div>
+                      {CX.facade_caption_1 && <figcaption className="text-xs text-neutral-500 mt-2">{CX.facade_caption_1}</figcaption>}
+                    </figure>
+                  </Reveal>
+                )}
+                {CX.facade_image_2 && (
+                  <Reveal delay={0.1}>
+                    <figure className="overflow-hidden rounded-md group" data-testid="facade-image-2">
+                      <div className="aspect-[16/10] overflow-hidden bg-neutral-200">
+                        <img src={CX.facade_image_2} alt={CX.facade_caption_2 || "Fachada Places"} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+                      </div>
+                      {CX.facade_caption_2 && <figcaption className="text-xs text-neutral-500 mt-2">{CX.facade_caption_2}</figcaption>}
+                    </figure>
+                  </Reveal>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }

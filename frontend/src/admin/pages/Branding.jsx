@@ -9,6 +9,7 @@ function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; 
 const DEFAULTS = {
   brand_name: "places", brand_accent_char: ".", brand_accent_color: "#FF5E00",
   logo_url: "", logo_url_dark: "", logo_height: 40, marquee_speed_seconds: 40,
+  testimonials_speed_seconds: 60, blob_animation_speed_seconds: 24,
   accent_yellow: "#D4FF00", accent_orange: "#FF5E00", accent_green: "#00E59B", favicon_url: "",
 };
 
@@ -73,6 +74,16 @@ export default function BrandingPage() {
             <label className="text-xs text-neutral-500 flex justify-between"><span>Velocidade do marquee de serviços</span><span className="font-mono">{data.marquee_speed_seconds}s</span></label>
             <input type="range" min={10} max={80} step={1} value={data.marquee_speed_seconds} onChange={(e) => upd("marquee_speed_seconds", Number(e.target.value))} data-testid="branding-marquee-speed" className="w-full" />
             <div className="text-[10px] text-neutral-400 flex justify-between"><span>Mais rápido</span><span>Mais lento</span></div>
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 flex justify-between"><span>Velocidade do marquee de depoimentos</span><span className="font-mono">{data.testimonials_speed_seconds}s</span></label>
+            <input type="range" min={20} max={120} step={2} value={data.testimonials_speed_seconds} onChange={(e) => upd("testimonials_speed_seconds", Number(e.target.value))} data-testid="branding-testimonials-speed" className="w-full" />
+            <div className="text-[10px] text-neutral-400 flex justify-between"><span>Mais rápido</span><span>Mais lento</span></div>
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 flex justify-between"><span>Velocidade dos blobs animados (fundo)</span><span className="font-mono">{data.blob_animation_speed_seconds}s</span></label>
+            <input type="range" min={8} max={60} step={1} value={data.blob_animation_speed_seconds} onChange={(e) => upd("blob_animation_speed_seconds", Number(e.target.value))} data-testid="branding-blob-speed" className="w-full" />
+            <div className="text-[10px] text-neutral-400 flex justify-between"><span>Mais rápido (movimento intenso)</span><span>Mais lento (sutil)</span></div>
           </div>
           <div>
             <label className="text-xs text-neutral-500">Favicon (URL)</label>

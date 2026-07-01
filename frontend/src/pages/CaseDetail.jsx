@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
+import CaseAudioPlayer from "@/components/places/CaseAudioPlayer";
 import { Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import axios from "axios";
 
@@ -45,7 +46,10 @@ export default function CaseDetail() {
 
       <section className="theme-light">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <Reveal><div className="aspect-[16/9] overflow-hidden mb-12"><img src={c.cover} alt={c.title} className="w-full h-full object-cover" /></div></Reveal>
+          <Reveal><div className="aspect-[16/9] overflow-hidden mb-8"><img src={c.cover} alt={c.title} className="w-full h-full object-cover" /></div></Reveal>
+          <Reveal delay={0.1}>
+            <div className="max-w-2xl mx-auto -mt-4 mb-4"><CaseAudioPlayer slug={c.slug} /></div>
+          </Reveal>
         </div>
       </section>
 

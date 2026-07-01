@@ -65,11 +65,12 @@ export default function ConciergeAI() {
       <button
         onClick={() => { setOpen(true); reset(); }}
         data-testid="concierge-trigger"
-        className="fixed bottom-6 right-6 z-40 bg-black text-white rounded-full pl-3 pr-5 py-3 flex items-center gap-2 shadow-2xl border border-white/10 hover:scale-105 transition-transform"
+        aria-label="Mordomo Places — IA"
+        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black text-white rounded-full pl-3 pr-5 py-3 flex items-center gap-2 shadow-2xl border border-white/10 hover:scale-105 transition-transform"
       >
         <span className="relative flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D4FF00] opacity-75"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4FF00]"></span></span>
         <Sparkles className="w-4 h-4" />
-        <span className="text-sm font-medium hidden sm:inline">Concierge IA</span>
+        <span className="text-sm font-medium hidden sm:inline">Mordomo Places</span>
       </button>
 
       <AnimatePresence>
@@ -78,7 +79,7 @@ export default function ConciergeAI() {
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
             <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ duration: 0.3 }} className="relative w-full md:max-w-md theme-dark m-0 md:m-0 p-6 md:p-8 md:rounded-2xl border border-white/10 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent-yellow" /><span className="font-display text-lg">Concierge Places</span></div>
+                <div className="flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent-yellow" /><span className="font-display text-lg">Mordomo Places</span></div>
                 <button onClick={() => setOpen(false)} data-testid="concierge-close"><X className="w-5 h-5" /></button>
               </div>
 
@@ -105,7 +106,7 @@ export default function ConciergeAI() {
 
               {result && (
                 <div data-testid="concierge-result">
-                  <div className="text-xs text-accent-yellow uppercase tracking-widest mb-2">Recomendação Places</div>
+                  <div className="text-xs text-accent-yellow uppercase tracking-widest mb-2">Recomendação do Mordomo</div>
                   <div className="font-display text-2xl leading-tight mb-4">{result.cta}</div>
                   <p className="text-sm text-neutral-400 mb-6">{result.reasoning}</p>
                   <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Serviços sugeridos</div>

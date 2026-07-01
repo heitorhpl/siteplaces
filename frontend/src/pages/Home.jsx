@@ -5,12 +5,14 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Reveal from "@/components/places/Reveal";
 import ServicesMarquee from "@/components/places/ServicesMarquee";
 import CountUp from "@/components/places/CountUp";
+import AnimatedBlob from "@/components/places/AnimatedBlob";
+import TestimonialsMarquee from "@/components/places/TestimonialsMarquee";
 import { useLang } from "@/lib/lang";
 import { useContent } from "@/lib/content";
 
 export default function Home() {
   const { t } = useLang();
-  const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS } = useContent();
+  const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS, we_are_thumbnails: weAreThumbs = [] } = useContent();
   const featured = CASES.find((c) => c.featured) || CASES[0];
   const rest = CASES.filter((c) => c.slug !== featured.slug).slice(0, 4);
   const topInsights = INSIGHTS.slice(0, 3);
@@ -19,8 +21,8 @@ export default function Home() {
     <>
       {/* HERO */}
       <section className="theme-light relative overflow-hidden grain pt-36 pb-24 md:pt-44 md:pb-32">
-        <div className="shape-blob bg-accent-yellow top-20 -left-32 w-[400px] h-[400px]" />
-        <div className="shape-blob bg-accent-orange bottom-0 right-0 w-[500px] h-[500px] opacity-30" />
+        <AnimatedBlob className="bg-accent-yellow top-20 -left-32 w-[400px] h-[400px]" />
+        <AnimatedBlob className="bg-accent-orange bottom-0 right-0 w-[500px] h-[500px] opacity-30" delay={3} />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9 }}>
             <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-neutral-500 mb-6">
@@ -55,11 +57,31 @@ export default function Home() {
             <Link to="/sobre" className="link-underline inline-flex items-center gap-1 text-sm font-semibold mt-4" data-testid="manifesto-link-about">{t.cta.approach} <ArrowUpRight className="w-4 h-4" /></Link>
           </Reveal>
         </div>
+        {/* Linha de 4 thumbs 16:9 que ocupa toda a largura no desktop */}
+        {weAreThumbs.length > 0 && (
+          <div className="mt-16 w-full" data-testid="we-are-thumbnails">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-0">
+              {weAreThumbs.slice(0, 4).map((tn, i) => {
+                const inner = (
+                  <div className="relative w-full aspect-video overflow-hidden bg-neutral-200 group">
+                    <img src={tn.src} alt={tn.alt || ""} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+                    {tn.alt && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-4 opacity-0 group-hover:opacity-100 transition"><span className="text-white text-sm font-display">{tn.alt}</span></div>}
+                  </div>
+                );
+                return tn.link ? (
+                  <a key={i} href={tn.link} target="_blank" rel="noopener noreferrer" data-testid={`we-are-thumb-${i}`}>{inner}</a>
+                ) : (
+                  <div key={i} data-testid={`we-are-thumb-${i}`}>{inner}</div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* LEGACY / NUMBERS */}
       <section className="theme-dark relative overflow-hidden grain py-24 md:py-36">
-        <div className="shape-blob bg-accent-green top-10 right-0 w-[400px] h-[400px] opacity-20" />
+        <AnimatedBlob className="bg-accent-green top-10 right-0 w-[400px] h-[400px] opacity-20" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal>
             <div className="font-display text-4xl md:text-6xl lg:text-7xl leading-tight max-w-4xl">{t.sections.legacy}</div>
@@ -137,9 +159,11 @@ export default function Home() {
         </div>
       </section>
 
+      <TestimonialsMarquee />
+
       {/* CTA FINAL */}
       <section className="theme-dark py-24 md:py-32 relative overflow-hidden grain">
-        <div className="shape-blob bg-accent-yellow top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-20" />
+        <AnimatedBlob className="bg-accent-yellow top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-20" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 text-center relative">
           <Reveal><div className="font-display text-5xl md:text-7xl lg:text-8xl leading-none">{t.sections.ctaFinal}</div></Reveal>
           <Reveal delay={0.15}><div className="mt-12 flex flex-wrap justify-center gap-4">

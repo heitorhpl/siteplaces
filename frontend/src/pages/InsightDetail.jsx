@@ -3,6 +3,7 @@ import { useParams, Link, Navigate } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { useContent } from "@/lib/content";
 import Reveal from "@/components/places/Reveal";
+import InsightAuthor from "@/components/places/InsightAuthor";
 import { ChevronRight } from "lucide-react";
 
 export default function InsightDetail() {
@@ -56,6 +57,7 @@ export default function InsightDetail() {
             <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">Principais aprendizados</div>
             <ul className="space-y-2">{(insight.keyLearnings || []).map((k, i) => (<li key={`${insight.slug}-kl-${i}`} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
           </div></Reveal>
+          <Reveal><InsightAuthor insight={insight} /></Reveal>
         </div>
       </section>
 

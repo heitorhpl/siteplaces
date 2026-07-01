@@ -19,7 +19,8 @@ const SCHEMAS = {
     { k: "title", label: "Título" }, { k: "slug", label: "Slug" }, { k: "benefit", label: "Benefício/slogan" },
     { k: "pillar", label: "Pilar" }, { k: "desc", label: "Descrição", area: true },
     { k: "departments", label: "Departamentos (vírgulas)", arr: true },
-    { k: "options", label: "Opções (vírgulas)", arr: true },
+    { k: "options", label: "Opções de Prazo (vírgulas)", arr: true },
+    { k: "remuneration", label: "Remuneração (vírgulas) — ex: Fixo + variável, Preço Fixo, Variável", arr: true },
   ]},
   team: { title: "Equipe", fields: [
     { k: "name", label: "Nome" }, { k: "role", label: "Cargo" },
@@ -31,6 +32,7 @@ const SCHEMAS = {
   ]},
   history: { title: "Histórico de projetos", fields: [
     { k: "year", label: "Ano", num: true }, { k: "developer", label: "Incorporadora" },
+    { k: "developer_url", label: "Site da Incorporadora (link no nome)" },
     { k: "project", label: "Empreendimento" }, { k: "city", label: "Cidade/UF" }, { k: "type", label: "Tipo" },
   ]},
 };

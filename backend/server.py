@@ -164,7 +164,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios"]
 
 
 @api_router.get("/content/public-config")
@@ -640,6 +640,115 @@ async def recommend_services(data: RecommendationRequest):
     if parsed and "services" in parsed:
         return parsed
     return {"services": ["Projeto de Lançamento Full", "Branding Imobiliário", "Performance Digital"], "why": "Combinação que cobre conceito, identidade e aquisição de leads."}
+
+
+# ============ TTS (Text-to-Speech) ============
+class TTSRequest(BaseModel):
+    text: str
+    voice: Optional[str] = "nova"  # female voice: nova/shimmer/coral
+    lang: Optional[str] = "pt"
+    speed: Optional[float] = 1.0
+
+
+def _voice_for_lang(lang: str, requested: str) -> str:
+    """Map lang -> default female voice if user didn't pick explicitly."""
+    return requested or "nova"
+
+
+@api_router.post("/ai/tts")
+async def tts_generate(payload: TTSRequest):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(503, "TTS not configured")
+    text = (payload.text or "").strip()[:4000]
+    if not text:
+        raise HTTPException(400, "Empty text")
+    try:
+        from emergentintegrations.llm.openai import OpenAITextToSpeech
+        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+        audio_bytes = await tts.generate_speech(
+            text=text,
+            model="tts-1",
+            voice=_voice_for_lang(payload.lang, payload.voice),
+            speed=payload.speed or 1.0,
+            response_format="mp3",
+        )
+        return Response(content=audio_bytes, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=3600"})
+    except Exception as e:
+        logger.error(f"TTS failed: {e}")
+        raise HTTPException(502, f"TTS error: {e}")
+
+
+@api_router.get("/ai/tts/case/{slug}")
+async def tts_case(slug: str, lang: str = "pt"):
+    """Generate (and cache) audio narration for a case. Cached in object storage by slug+lang."""
+    cache_path = f"{APP_NAME}/audio/case-{slug}-{lang}.mp3"
+    # Try cache hit
+    try:
+        data, ct = get_object(cache_path)
+        if data:
+            return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        pass
+
+    case = await db.cms_cases.find_one({"slug": slug, "is_deleted": {"$ne": True}}, {"_id": 0})
+    if not case:
+        raise HTTPException(404, "Case not found")
+
+    # Build narration text in the requested language
+    intros = {
+        "pt": f"Case {case.get('title','')} para {case.get('developer','')} em {case.get('city','')}.",
+        "en": f"Case study: {case.get('title','')} for {case.get('developer','')} in {case.get('city','')}.",
+        "es": f"Caso {case.get('title','')} para {case.get('developer','')} en {case.get('city','')}.",
+    }
+    labels = {
+        "pt": {"situation": "Situação.", "solution": "Solução.", "strategy": "Estratégia.", "deliveries": "Entregas.", "results": "Resultados."},
+        "en": {"situation": "Situation.", "solution": "Solution.", "strategy": "Strategy.", "deliveries": "Deliveries.", "results": "Results."},
+        "es": {"situation": "Situación.", "solution": "Solución.", "strategy": "Estrategia.", "deliveries": "Entregas.", "results": "Resultados."},
+    }
+    lang_key = lang if lang in labels else "pt"
+    lbl = labels[lang_key]
+    parts = [intros[lang_key]]
+    for k in ("situation", "solution", "strategy", "deliveries", "results"):
+        v = (case.get(k) or "").strip()
+        if v:
+            parts.append(f"{lbl[k]} {v}")
+    full_text = "\n".join(parts)[:4000]
+    if not full_text:
+        raise HTTPException(400, "Case has no narratable content")
+
+    try:
+        from emergentintegrations.llm.openai import OpenAITextToSpeech
+        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+        audio_bytes = await tts.generate_speech(text=full_text, model="tts-1", voice="nova", response_format="mp3")
+    except Exception as e:
+        logger.error(f"Case TTS failed for {slug}/{lang}: {e}")
+        raise HTTPException(502, f"TTS error: {e}")
+
+    # Cache in object storage (best-effort)
+    try:
+        put_object(cache_path, audio_bytes, "audio/mpeg")
+    except Exception as e:
+        logger.warning(f"Audio cache write failed: {e}")
+
+    return Response(content=audio_bytes, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@api_router.delete("/admin/audio-cache/case/{slug}")
+async def invalidate_case_audio(slug: str, user: Dict = Depends(get_current_user)):
+    """Wipe cached audio so the next request regenerates it."""
+    deleted = []
+    for lang in ("pt", "en", "es"):
+        path = f"{APP_NAME}/audio/case-{slug}-{lang}.mp3"
+        try:
+            key = init_storage()
+            if not key:
+                continue
+            r = requests.delete(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=30)
+            if r.ok:
+                deleted.append(lang)
+        except Exception:
+            pass
+    return {"ok": True, "invalidated": deleted}
 
 
 # ============ STATUS ============

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import DOMPurify from "dompurify";
 import Reveal from "@/components/places/Reveal";
 import CountUp from "@/components/places/CountUp";
+import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
 import { Play, ExternalLink, Search } from "lucide-react";
 
@@ -13,7 +14,7 @@ const SAFE_HTML_OPTS = {
 const sanitize = (html) => DOMPurify.sanitize(html || "", SAFE_HTML_OPTS);
 
 export default function Sobre() {
-  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {} } = useContent();
+  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [] } = useContent();
   const FOUNDERS = home_sections?.founders || [];
   const [year, setYear] = useState("todos");
   const [kw, setKw] = useState("");
@@ -33,7 +34,7 @@ export default function Sobre() {
   return (
     <>
       <section className="theme-light pt-36 pb-20 md:pt-44 md:pb-28 relative overflow-hidden grain">
-        <div className="shape-blob bg-accent-green top-0 right-10 w-[400px] h-[400px] opacity-30" />
+        <AnimatedBlob className="bg-accent-green top-0 right-10 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal>
             <div className="text-xs uppercase tracking-widest mb-6 text-neutral-500">{SO.hero_eyebrow || "Sobre · The Real Estate Legacy"}</div>
@@ -41,6 +42,25 @@ export default function Sobre() {
             <p className="mt-8 max-w-2xl text-lg text-neutral-700">{SO.hero_subtitle || "Construído por mais de três décadas ao lado das maiores incorporadoras do Brasil — com método próprio, time multidisciplinar e parceria oficial Google."}</p>
           </Reveal>
           <Reveal delay={0.15}><div className="mt-12 aspect-[16/9] bg-black relative overflow-hidden group cursor-pointer"><img src={SO.hero_video_poster || "https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&q=85&w=1600"} alt="Places agency" className="w-full h-full object-cover opacity-70 group-hover:opacity-90 group-hover:scale-105 transition duration-700" /><div className="absolute inset-0 flex items-center justify-center"><div className="w-20 h-20 rounded-full bg-accent-yellow text-black flex items-center justify-center group-hover:scale-110 transition" data-testid="about-play"><Play className="w-7 h-7 ml-1" fill="currentColor" /></div></div></div></Reveal>
+
+          {/* 3 videos abaixo do principal — CMS editáveis */}
+          {sobreVideos.length > 0 && (
+            <Reveal delay={0.25}>
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="sobre-videos">
+                {sobreVideos.slice(0, 3).map((v, i) => (
+                  <a key={`${v.title}-${i}`} href={v.url || "#"} target={v.url ? "_blank" : undefined} rel={v.url ? "noopener noreferrer" : undefined} className="group block relative aspect-video overflow-hidden bg-black" data-testid={`sobre-video-${i}`}>
+                    <img src={v.poster} alt={v.title} loading="lazy" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition duration-700" />
+                    <div className="absolute inset-0 flex items-end p-4">
+                      <div>
+                        <div className="w-10 h-10 rounded-full bg-accent-yellow text-black flex items-center justify-center mb-2 group-hover:scale-110 transition"><Play className="w-4 h-4 ml-0.5" fill="currentColor" /></div>
+                        <div className="font-display text-lg text-white drop-shadow-lg">{v.title}</div>
+                      </div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </Reveal>
+          )}
         </div>
       </section>
 
@@ -124,7 +144,7 @@ export default function Sobre() {
           <div className="border border-black/10 overflow-x-auto">
             <table className="w-full text-sm" data-testid="history-table">
               <thead className="bg-black text-white text-xs uppercase tracking-wider"><tr><th className="text-left p-4">Ano</th><th className="text-left p-4">Incorporadora</th><th className="text-left p-4">Empreendimento</th><th className="text-left p-4">Cidade</th><th className="text-left p-4">Tipo</th></tr></thead>
-              <tbody>{filtered.map((h) => (<tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
+              <tbody>{filtered.map((h) => (<tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer_url ? <a href={h.developer_url} target="_blank" rel="noopener noreferrer" className="link-underline" data-testid={`history-dev-link-${h.year}`}>{h.developer}</a> : h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
               {filtered.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-neutral-500">Nenhum projeto encontrado.</td></tr>}</tbody>
             </table>
           </div>

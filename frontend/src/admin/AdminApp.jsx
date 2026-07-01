@@ -20,6 +20,12 @@ import FooterEditor from "./pages/FooterEditor";
 import UTMBuilder from "./pages/UTMBuilder";
 import SobreEditor from "./pages/SobreEditor";
 import ConciergeLogs from "./pages/ConciergeLogs";
+import TestimonialsEditor from "./pages/TestimonialsEditor";
+import SobreVideosEditor from "./pages/SobreVideosEditor";
+import ContactExtrasEditor from "./pages/ContactExtrasEditor";
+import WeAreThumbnailsEditor from "./pages/WeAreThumbnailsEditor";
+import AuthorBiosEditor from "./pages/AuthorBiosEditor";
+import TimelineEditor from "./pages/TimelineEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -47,9 +53,15 @@ export default function AdminApp() {
           <Route path="branding" element={<Branding />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="contact" element={<ContactEditor />} />
+          <Route path="contact-extras" element={<ContactExtrasEditor />} />
           <Route path="footer" element={<FooterEditor />} />
           <Route path="utm" element={<UTMBuilder />} />
           <Route path="sobre" element={<SobreEditor />} />
+          <Route path="sobre-videos" element={<SobreVideosEditor />} />
+          <Route path="testimonials" element={<TestimonialsEditor />} />
+          <Route path="we-are" element={<WeAreThumbnailsEditor />} />
+          <Route path="authors" element={<AuthorBiosEditor />} />
+          <Route path="timeline" element={<TimelineEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
