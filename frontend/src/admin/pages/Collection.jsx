@@ -3,8 +3,11 @@ import { useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Plus, Trash2, Save, X } from "lucide-react";
+import DropZone from "../components/DropZone";
 
 const HIDDEN_KEYS = new Set(["id", "_id", "is_deleted", "created_at", "updated_at", "order", "editor", "deleted_at"]);
+
+function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
 function summarize(it) {
   return Object.entries(it)
@@ -24,11 +27,12 @@ const SCHEMAS = {
   ]},
   team: { title: "Equipe", fields: [
     { k: "name", label: "Nome" }, { k: "role", label: "Cargo" },
-    { k: "bio", label: "Bio", area: true }, { k: "photo", label: "Foto (URL)" },
+    { k: "bio", label: "Bio", area: true }, { k: "photo", label: "Foto", img: true },
     { k: "linkedin", label: "LinkedIn" },
   ]},
   clients: { title: "Clientes", fields: [
     { k: "name", label: "Nome" }, { k: "category", label: "Categoria" },
+    { k: "logo", label: "Logo (PNG/SVG transparente — altura fixa 40px na home)", img: true },
   ]},
   history: { title: "Histórico de projetos", fields: [
     { k: "year", label: "Ano", num: true }, { k: "developer", label: "Incorporadora" },
@@ -100,6 +104,12 @@ export default function CollectionAdmin() {
                 <label className="text-xs text-neutral-500">{f.label}</label>
                 {f.area ? (
                   <textarea value={editing[f.k] ?? ""} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} rows={3} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                ) : f.img ? (
+                  <div>
+                    {editing[f.k] && <img src={resolveSrc(editing[f.k])} alt="" className="max-h-16 mb-2 bg-neutral-100 p-2 rounded" />}
+                    <DropZone multiple={false} onUploaded={(u) => setEditing({...editing, [f.k]: u.url})} />
+                    <input type="text" value={editing[f.k] ?? ""} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} placeholder="ou URL" data-testid={`coll-field-${f.k}`} className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-2" />
+                  </div>
                 ) : (
                   <input type={f.num ? "number" : "text"} value={f.arr ? (Array.isArray(editing[f.k]) ? editing[f.k].join(", ") : editing[f.k]) : (editing[f.k] ?? "")} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} data-testid={`coll-field-${f.k}`} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
                 )}

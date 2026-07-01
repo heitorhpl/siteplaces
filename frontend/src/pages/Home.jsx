@@ -50,7 +50,7 @@ export default function Home() {
       {/* MANIFESTO */}
       <section className="theme-light py-24 md:py-36">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-10">
-          <Reveal className="md:col-span-5"><div className="text-xs uppercase tracking-widest text-neutral-500">{t.sections.weAre}</div><h2 className="font-display text-4xl md:text-5xl lg:text-6xl mt-4 leading-tight">Aliando dados, mercado, estratégia e <span className="text-accent-orange">criatividade</span>.</h2></Reveal>
+          <Reveal className="md:col-span-5"><div className="text-xs uppercase tracking-widest text-neutral-500">{t.sections.weAre}</div><h2 className="font-display text-4xl md:text-5xl lg:text-6xl mt-4 leading-tight">{t.sections.weAreHeadline || "Aliando dados, mercado, estratégia e criatividade."}</h2></Reveal>
           <Reveal delay={0.1} className="md:col-span-6 md:col-start-7 space-y-6 text-lg text-neutral-700 leading-relaxed">
             <p>Damos forma a produtos, significado a lugares, alma a marcas, expressão a campanhas e magnetismo a anúncios. Com isso, transformamos potenciais compradores em admiradores — e corretores em defensores das lançadoras.</p>
             <p>Aumentamos a percepção de valor sobre os empreendimentos e favorecemos sua conexão com a audiência certa.</p>
@@ -136,7 +136,15 @@ export default function Home() {
           <div className="flex flex-wrap items-end justify-between gap-4 mb-12"><h2 className="font-display text-3xl md:text-5xl text-white">{t.sections.clients}</h2><Link to="/sobre#historico" className="link-underline text-sm text-neutral-400" data-testid="home-clients-link">{t.cta.allClients} →</Link></div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {CLIENTS.map((c, i) => (
-              <Reveal key={c.name} delay={i * 0.03}><div className="aspect-[3/2] border border-white/10 flex items-center justify-center text-center px-3 text-xs text-neutral-400 hover:border-accent-yellow hover:text-white transition">{c.name}</div></Reveal>
+              <Reveal key={c.name} delay={i * 0.03}>
+                <div className="aspect-[3/2] border border-white/10 flex items-center justify-center text-center px-3 hover:border-accent-yellow transition group" data-testid={`home-client-${i}`}>
+                  {c.logo ? (
+                    <img src={c.logo.startsWith("http") ? c.logo : `${process.env.REACT_APP_BACKEND_URL}${c.logo}`} alt={c.name} loading="lazy" className="max-h-10 md:max-h-12 max-w-[80%] object-contain filter brightness-0 invert opacity-70 group-hover:opacity-100 group-hover:filter-none transition" />
+                  ) : (
+                    <span className="text-xs text-neutral-400 group-hover:text-white transition">{c.name}</span>
+                  )}
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>

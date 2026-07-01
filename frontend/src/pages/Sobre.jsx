@@ -5,6 +5,7 @@ import Reveal from "@/components/places/Reveal";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import { Play, ExternalLink, Search, Linkedin } from "lucide-react";
 
 const SAFE_HTML_OPTS = {
@@ -14,7 +15,8 @@ const SAFE_HTML_OPTS = {
 const sanitize = (html) => DOMPurify.sanitize(html || "", SAFE_HTML_OPTS);
 
 export default function Sobre() {
-  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [] } = useContent();
+  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [] } = useContent();
+  const { t } = useLang();
   const FOUNDERS = home_sections?.founders || [];
   const [year, setYear] = useState("todos");
   const [kw, setKw] = useState("");
@@ -160,6 +162,43 @@ export default function Sobre() {
           <div className="mt-8"><Link to="/cases" className="btn-sharp bg-black text-white rounded-full hover:bg-accent-yellow hover:text-black" data-testid="history-see-cases">Ver cases →</Link></div>
         </div>
       </section>
+
+      {/* CERTIFICATIONS */}
+      {certifications.length > 0 && (
+        <section className="theme-light py-20 md:py-28 border-t border-black/10 relative overflow-hidden">
+          <AnimatedBlob className="bg-accent-yellow -top-20 left-1/2 -translate-x-1/2 w-[500px] h-[500px] opacity-20" />
+          <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
+            <Reveal>
+              <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">{t.sections?.certificationsTitle || "Certificações"}</div>
+              <h2 className="font-display text-3xl md:text-5xl mb-12 leading-tight max-w-3xl">{t.sections?.certificationsSubtitle || "Reconhecimentos e parcerias oficiais."}</h2>
+            </Reveal>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+              {certifications.slice(0, 4).map((cert, i) => {
+                const inner = (
+                  <div className="border border-black/10 p-6 md:p-8 flex flex-col items-center justify-between h-full hover:border-accent-orange hover:shadow-lg transition group bg-white" data-testid={`certification-${i}`}>
+                    <div className="flex-1 flex items-center justify-center min-h-[100px] md:min-h-[120px] w-full">
+                      {cert.logo ? (
+                        <img src={cert.logo.startsWith("http") ? cert.logo : `${process.env.REACT_APP_BACKEND_URL}${cert.logo}`} alt={cert.name} loading="lazy" className="max-h-16 md:max-h-20 max-w-full object-contain group-hover:scale-105 transition-transform" />
+                      ) : (
+                        <span className="font-display text-2xl text-neutral-400">{cert.name}</span>
+                      )}
+                    </div>
+                    <div className="mt-4 text-center">
+                      <div className="font-semibold text-sm">{cert.name}</div>
+                      {cert.description && <div className="text-xs text-neutral-500 mt-1">{cert.description}</div>}
+                    </div>
+                  </div>
+                );
+                return cert.url ? (
+                  <a key={cert.name} href={cert.url} target="_blank" rel="noopener noreferrer" className="block">{inner}</a>
+                ) : (
+                  <div key={cert.name}>{inner}</div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }

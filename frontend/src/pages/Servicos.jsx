@@ -34,10 +34,10 @@ export default function Servicos() {
         <AnimatedBlob className="bg-accent-yellow top-0 right-0 w-[500px] h-[500px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal>
-            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Serviços</div>
-            <h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Soluções de ponta <span className="text-accent-orange">a ponta</span> para o incorporador.</h1>
-            <p className="mt-6 max-w-2xl text-lg text-neutral-700">Uma gama de projetos que cobre desde o desenvolvimento do produto até a sustentação comercial — sempre alinhados ao método Construção de Valor do Lugar.</p>
-            <button onClick={() => { setRecOpen(true); setRecResult(null); }} className="mt-8 btn-sharp bg-black text-white rounded-full inline-flex" data-testid="open-recommender"><Sparkles className="w-4 h-4 text-accent-yellow" /> Não sabe qual contratar? Pergunte à IA</button>
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{t.pages?.servicosEyebrow || "Serviços"}</div>
+            <h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">{t.pages?.servicosTitle || "Soluções de ponta a ponta para o incorporador."}</h1>
+            <p className="mt-6 max-w-2xl text-lg text-neutral-700">{t.pages?.servicosSubtitle || "Uma gama de projetos que cobre desde o desenvolvimento do produto até a sustentação comercial — sempre alinhados ao método Construção de Valor do Lugar."}</p>
+            <button onClick={() => { setRecOpen(true); setRecResult(null); }} className="mt-8 btn-sharp bg-black text-white rounded-full inline-flex" data-testid="open-recommender"><Sparkles className="w-4 h-4 text-accent-yellow" /> {t.pages?.servicosRecommender || "Não sabe qual contratar? Pergunte à IA"}</button>
           </Reveal>
         </div>
       </section>

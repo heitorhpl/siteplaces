@@ -47,7 +47,7 @@ export default function Contato() {
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-orange top-10 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
-          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Contato</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Venha tomar um <span className="text-accent-orange">café</span>.</h1><p className="mt-6 max-w-xl text-lg text-neutral-700">Vamos tornar o seu produto imobiliário mais forte para o mercado?</p></Reveal>
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{t.pages?.contatoEyebrow || "Contato"}</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">{t.pages?.contatoTitle || "Venha tomar um café."}</h1><p className="mt-6 max-w-xl text-lg text-neutral-700">{t.pages?.contatoSubtitle || "Vamos tornar o seu produto imobiliário mais forte para o mercado?"}</p></Reveal>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { to: "/admin/testimonials", label: "Depoimentos", icon: MessageSquare },
   { to: "/admin/sobre", label: "Página Sobre", icon: BookOpen },
   { to: "/admin/sobre-videos", label: "Vídeos da Sobre", icon: Film },
+  { to: "/admin/certifications", label: "Certificações", icon: Award },
   { to: "/admin/cases", label: "Cases", icon: Briefcase, group: "Conteúdo" },
   { to: "/admin/insights", label: "Insights", icon: Lightbulb },
   { to: "/admin/authors", label: "Autores (Insights)", icon: PenSquare },

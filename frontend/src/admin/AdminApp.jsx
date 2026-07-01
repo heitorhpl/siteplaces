@@ -25,6 +25,7 @@ import SobreVideosEditor from "./pages/SobreVideosEditor";
 import ContactExtrasEditor from "./pages/ContactExtrasEditor";
 import WeAreThumbnailsEditor from "./pages/WeAreThumbnailsEditor";
 import AuthorBiosEditor from "./pages/AuthorBiosEditor";
+import CertificationsEditor from "./pages/CertificationsEditor";
 import TimelineEditor from "./pages/TimelineEditor";
 import { Toaster } from "sonner";
 
@@ -62,6 +63,7 @@ export default function AdminApp() {
           <Route path="we-are" element={<WeAreThumbnailsEditor />} />
           <Route path="authors" element={<AuthorBiosEditor />} />
           <Route path="timeline" element={<TimelineEditor />} />
+          <Route path="certifications" element={<CertificationsEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />

@@ -1,12 +1,15 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { Search, X } from "lucide-react";
 
 export default function Cases() {
   const { cases: CASES, case_categories: CASE_CATEGORIES } = useContent();
+  const { t } = useLang();
+  const P = t.pages || {};
   const [type, setType] = useState("");
   const [developer, setDeveloper] = useState("");
   const [year, setYear] = useState("");
@@ -33,7 +36,7 @@ export default function Cases() {
       <section className="theme-light pt-36 pb-12 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-green top-10 left-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
-          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Cases</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Conheça nosso <span className="text-accent-orange">legado</span>.</h1><p className="mt-6 max-w-2xl text-lg text-neutral-700">Cases reais de marca, lançamento e performance para incorporadoras de todo o Brasil.</p></Reveal>
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{P.casesEyebrow || "Cases"}</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">{P.casesTitle || "Conheça nosso legado."}</h1></Reveal>
         </div>
       </section>
 

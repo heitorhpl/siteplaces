@@ -114,3 +114,11 @@ export const AUTHOR_BIOS = [
 
 // Remuneration options for services (CMS-editable list).
 export const REMUNERATION_OPTIONS = ["Fixo + variável", "Preço Fixo", "Variável"];
+
+// Certifications (4 badges displayed on /sobre after project history)
+export const CERTIFICATIONS = [
+  { name: "Google Partner", logo: "https://upload.wikimedia.org/wikipedia/commons/2/2d/Google-Partner-Badge.png", url: "https://www.google.com/partners/", description: "Parceria oficial Google" },
+  { name: "RD Station Partner", logo: "https://cdn.brandfetch.io/idAOTdBv2Z/w/512/h/512/theme/dark/icon.png", url: "https://rdstation.com.br/", description: "Parceria RD Station" },
+  { name: "Meta Business Partner", logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Meta_Platforms_Inc._logo.svg/1200px-Meta_Platforms_Inc._logo.svg.png", url: "https://www.facebook.com/business/partner-directory", description: "Meta Business Partner" },
+  { name: "ABMI", logo: "", url: "https://abmi.org.br/", description: "Associação Brasileira de Marketing Imobiliário" },
+];
