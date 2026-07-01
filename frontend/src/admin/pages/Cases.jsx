@@ -7,7 +7,7 @@ import SortableImages from "../components/SortableImages";
 import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
 
 const EMPTY_CASE = {
-  slug: "", title: "", concept: "", developer: "", type: "", year: new Date().getFullYear(),
+  slug: "", title: "", concept: "", developer: "", director: "", type: "", year: new Date().getFullYear(),
   city: "", state: "", typologies: "", sizes: "", period: "", categories: [], services: [], featured: false,
   cover: "", gallery: [], situation: "", solution: "", strategy: "", deliveries: "", results: "",
 };
@@ -117,6 +117,7 @@ export function CaseEditor() {
           <Field label="Conceito/headline" v={item.concept} on={(v) => upd("concept", v)} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Incorporadora" v={item.developer} on={(v) => upd("developer", v)} />
+            <Field label="Direção (nome de quem dirigiu)" v={item.director} on={(v) => upd("director", v)} testid="case-director" />
             <Field label="Tipo" v={item.type} on={(v) => upd("type", v)} />
             <Field label="Cidade" v={item.city} on={(v) => upd("city", v)} />
             <Field label="Estado (UF)" v={item.state} on={(v) => upd("state", v)} />

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import { ArrowRight, Sparkles } from "lucide-react";
 import axios from "axios";
 
@@ -10,6 +11,8 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function Servicos() {
   const { services: SERVICES } = useContent();
+  const { t } = useLang();
+  const S = t.service || {};
   const [active, setActive] = useState(SERVICES[0]?.slug || "");
   const [recOpen, setRecOpen] = useState(false);
   const [recData, setRecData] = useState({ development_type: "", objective: "", location: "", moment: "lancamento" });
@@ -55,10 +58,10 @@ export default function Servicos() {
                     <h3 className="font-display text-3xl md:text-4xl mb-3">{s.title}</h3>
                     <p className="text-neutral-700 leading-relaxed">{s.desc}</p>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-6 text-sm">
-                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Departamentos</div><div className="flex flex-wrap gap-1.5">{s.departments.map((d) => <span key={d} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{d}</span>)}</div></div>
-                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Opções de Prazo</div><div className="flex flex-wrap gap-1.5">{s.options.map((o) => <span key={o} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{o}</span>)}</div></div>
+                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.departments || "Departamentos"}</div><div className="flex flex-wrap gap-1.5">{s.departments.map((d) => <span key={d} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{d}</span>)}</div></div>
+                      <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.termOptions || "Opções de Prazo"}</div><div className="flex flex-wrap gap-1.5">{s.options.map((o) => <span key={o} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{o}</span>)}</div></div>
                       {Array.isArray(s.remuneration) && s.remuneration.length > 0 && (
-                        <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Remuneração</div><div className="flex flex-wrap gap-1.5">{s.remuneration.map((r) => <span key={r} className="text-[11px] bg-accent-yellow/30 text-black px-2 py-0.5 rounded-full font-medium">{r}</span>)}</div></div>
+                        <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.remunerationOptions || "Opções de Remuneração"}</div><div className="flex flex-wrap gap-1.5">{s.remuneration.map((r) => <span key={r} className="text-[11px] bg-accent-yellow/30 text-black px-2 py-0.5 rounded-full font-medium">{r}</span>)}</div></div>
                       )}
                     </div>
                   </div>

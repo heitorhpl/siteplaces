@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import { MessageCircle, Send, MapPin } from "lucide-react";
 
 const maskPhone = (v) => {
@@ -13,6 +14,7 @@ const maskPhone = (v) => {
 
 export default function Contato() {
   const { site: SITE, services: SERVICES, contact_extras: CX = {} } = useContent();
+  const { t } = useLang();
   const [sp] = useSearchParams();
   const [form, setForm] = useState({ name: "", email: "", phone: "", company: "", intent: sp.get("intent") === "partner" ? "Quero ser parceiro" : "Quero ser cliente", service: sp.get("service") || "", message: "", lgpd: false });
   const [errors, setErrors] = useState({});
@@ -83,8 +85,8 @@ export default function Contato() {
         <section className="theme-light py-16 md:py-24 border-t border-black/10" data-testid="contact-map-facade">
           <div className="max-w-[1440px] mx-auto px-6 md:px-12">
             <Reveal>
-              <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Nossa sede</div>
-              <h2 className="font-display text-3xl md:text-5xl mb-10 leading-tight">Te <span className="text-accent-orange">esperamos</span> para um café.</h2>
+              <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">{t.sections?.ourHQ || "Nossa sede"}</div>
+              <h2 className="font-display text-3xl md:text-5xl mb-10 leading-tight">{t.sections?.ourHQHeadline || "Te esperamos para um café."}</h2>
             </Reveal>
             <div className="grid md:grid-cols-12 gap-4 md:gap-6">
               {CX.google_maps_embed && (

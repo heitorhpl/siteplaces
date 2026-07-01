@@ -18,7 +18,7 @@ const defaults = {
   site: S_SITE, i18n: S_I18N, stats: S_STATS, timeline: S_TIMELINE, pillars: S_PILLARS, reasons: S_REASONS,
   marquee: S_MARQUEE, case_categories: S_CC, insight_topics: S_IT, departments: S_DEPTS,
   service_options: S_OPTS, client_categories: S_CCAT,
-  home_sections: { founders: S_FOUNDERS },
+  home_sections: { founders: S_FOUNDERS, cta_final_title: "", cta_final_subtitle: "", cta_final_font_size: 6 },
   cases: S_CASES, insights: S_INSIGHTS, services: S_SERVICES, team: S_TEAM, clients: S_CLIENTS, history: S_HISTORY,
   branding: S_BRANDING, analytics: S_ANALYTICS, footer_config: S_FOOTER, ecosystem: S_ECOSYSTEM,
   presence_extended: S_PRESENCE, utm_templates: S_UTM, sobre: S_SOBRE, sobre_videos: S_SOBRE_VIDEOS,

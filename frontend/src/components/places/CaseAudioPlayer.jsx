@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Play, Pause, Loader2, Volume2 } from "lucide-react";
+import { useLang } from "@/lib/lang";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -14,6 +15,8 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState("");
   const audioRef = useRef(null);
+  const { t } = useLang();
+  const Ci = t.case || {};
 
   // Reset and reload when lang changes
   useEffect(() => {
@@ -66,7 +69,7 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
     <div className="bg-black text-white p-5 md:p-6 rounded-md border border-white/10" data-testid="case-audio-player">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-accent-yellow">
-          <Volume2 className="w-3.5 h-3.5" /> Ouça este case
+          <Volume2 className="w-3.5 h-3.5" /> {Ci.listen || "Ouça este case"}
         </div>
         <div className="flex gap-1">
           {Object.entries(LANG_LABELS).map(([k, l]) => (
@@ -80,7 +83,7 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
           {loading && !duration ? <Loader2 className="w-5 h-5 animate-spin" /> : playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" fill="currentColor" />}
         </button>
         <div className="flex-1">
-          <div className="text-xs text-neutral-400 mb-1.5">Narração em {LANG_LABELS[lang]} · voz feminina</div>
+          <div className="text-xs text-neutral-400 mb-1.5">{(Ci.listenSub || "Narração em {lang} · voz feminina").replace("{lang}", LANG_LABELS[lang])}</div>
           <div onClick={seek} className="h-2 bg-white/10 rounded-full cursor-pointer overflow-hidden" data-testid="audio-bar">
             <div className="h-full bg-accent-yellow transition-[width] duration-150" style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} />
           </div>

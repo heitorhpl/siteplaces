@@ -12,7 +12,7 @@ import { useContent } from "@/lib/content";
 
 export default function Home() {
   const { t } = useLang();
-  const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS, we_are_thumbnails: weAreThumbs = [] } = useContent();
+  const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS, we_are_thumbnails: weAreThumbs = [], home_sections } = useContent();
   const featured = CASES.find((c) => c.featured) || CASES[0];
   const rest = CASES.filter((c) => c.slug !== featured.slug).slice(0, 4);
   const topInsights = INSIGHTS.slice(0, 3);
@@ -165,7 +165,16 @@ export default function Home() {
       <section className="theme-dark py-24 md:py-32 relative overflow-hidden grain">
         <AnimatedBlob className="bg-accent-yellow top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-20" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 text-center relative">
-          <Reveal><div className="font-display text-5xl md:text-7xl lg:text-8xl leading-none">{t.sections.ctaFinal}</div></Reveal>
+          <Reveal>
+            <div
+              className="font-display leading-none"
+              style={{ fontSize: `clamp(2.5rem, ${Number(home_sections?.cta_final_font_size) || 6}vw, 8rem)` }}
+              data-testid="home-cta-final-title"
+            >
+              {home_sections?.cta_final_title || t.sections.ctaFinal}
+            </div>
+            {home_sections?.cta_final_subtitle && <div className="mt-4 text-lg md:text-xl text-neutral-300 max-w-2xl mx-auto">{home_sections.cta_final_subtitle}</div>}
+          </Reveal>
           <Reveal delay={0.15}><div className="mt-12 flex flex-wrap justify-center gap-4">
             <Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full" data-testid="home-final-cta-client">{t.cta.client} <ArrowRight className="w-4 h-4" /></Link>
             <Link to="/contato?intent=partner" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black" data-testid="home-final-cta-partner">{t.cta.partner}</Link>

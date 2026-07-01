@@ -82,8 +82,8 @@ export default function BrandingPage() {
           </div>
           <div>
             <label className="text-xs text-neutral-500 flex justify-between"><span>Velocidade dos blobs animados (fundo)</span><span className="font-mono">{data.blob_animation_speed_seconds}s</span></label>
-            <input type="range" min={8} max={60} step={1} value={data.blob_animation_speed_seconds} onChange={(e) => upd("blob_animation_speed_seconds", Number(e.target.value))} data-testid="branding-blob-speed" className="w-full" />
-            <div className="text-[10px] text-neutral-400 flex justify-between"><span>Mais rápido (movimento intenso)</span><span>Mais lento (sutil)</span></div>
+            <input type="range" min={2} max={60} step={0.5} value={data.blob_animation_speed_seconds} onChange={(e) => upd("blob_animation_speed_seconds", Number(e.target.value))} data-testid="branding-blob-speed" className="w-full" />
+            <div className="text-[10px] text-neutral-400 flex justify-between"><span>Muito rápido (2s)</span><span>Muito lento (60s)</span></div>
           </div>
           <div>
             <label className="text-xs text-neutral-500">Favicon (URL)</label>

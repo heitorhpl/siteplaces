@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import InsightAuthor from "@/components/places/InsightAuthor";
 import { ChevronRight } from "lucide-react";
@@ -9,6 +10,8 @@ import { ChevronRight } from "lucide-react";
 export default function InsightDetail() {
   const { slug } = useParams();
   const { insights: INSIGHTS } = useContent();
+  const { t } = useLang();
+  const I = t.insight || {};
   const insight = INSIGHTS.find((i) => i.slug === slug);
   const [progress, setProgress] = useState(0);
 
@@ -54,16 +57,17 @@ export default function InsightDetail() {
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
           <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
-            <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">Principais aprendizados</div>
+            <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">{I.keyLearnings || "Principais aprendizados"}</div>
             <ul className="space-y-2">{(insight.keyLearnings || []).map((k, i) => (<li key={`${insight.slug}-kl-${i}`} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
           </div></Reveal>
           <Reveal><InsightAuthor insight={insight} /></Reveal>
         </div>
       </section>
 
-      <section className="theme-light py-16 border-t border-black/10">
+      {related.length > 0 && (
+      <section className="theme-light pt-20 md:pt-24 pb-16 border-t border-black/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <Reveal><h3 className="font-display text-3xl mb-8">Artigos relacionados.</h3></Reveal>
+          <Reveal><h3 className="font-display text-3xl mb-8">{I.related || "Artigos relacionados"}.</h3></Reveal>
           <div className="grid md:grid-cols-3 gap-6">{related.map((r) => (
             <Link key={r.slug} to={`/insights/${r.slug}`} className="group block" data-testid={`related-${r.slug}`}>
               <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={r.cover} alt={r.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition" /></div>
@@ -72,6 +76,7 @@ export default function InsightDetail() {
           ))}</div>
         </div>
       </section>
+      )}
 
       <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12"><Reveal>
         <div className="font-display text-4xl md:text-6xl mb-8">Vamos conversar?</div>

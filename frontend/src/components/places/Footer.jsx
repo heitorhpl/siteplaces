@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import { NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
+import AnimatedBlob from "./AnimatedBlob";
 import { ArrowUpRight, MapPin } from "lucide-react";
 
 export default function Footer() {
@@ -85,7 +86,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="absolute -bottom-32 -right-32 w-[500px] h-[500px] shape-blob bg-accent-orange opacity-20" />
+      <AnimatedBlob className="-bottom-32 -right-32 w-[500px] h-[500px] bg-accent-orange opacity-20" />
     </footer>
   );
 }

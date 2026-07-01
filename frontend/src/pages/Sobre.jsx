@@ -5,7 +5,7 @@ import Reveal from "@/components/places/Reveal";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import { useContent } from "@/lib/content";
-import { Play, ExternalLink, Search } from "lucide-react";
+import { Play, ExternalLink, Search, Linkedin } from "lucide-react";
 
 const SAFE_HTML_OPTS = {
   ALLOWED_TAGS: ["em", "strong", "span", "i", "b", "br"],
@@ -105,10 +105,19 @@ export default function Sobre() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {TEAM.map((m, i) => (
               <Reveal key={m.name} delay={i * 0.05}>
-                <a href={m.linkedin} target="_blank" rel="noopener noreferrer" className="group block" data-testid={`team-${i}`}>
+                <div className="group" data-testid={`team-${i}`}>
                   <div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={m.photo} alt={m.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" /></div>
-                  <div className="pt-4"><div className="font-semibold flex items-center gap-1">{m.name} <ExternalLink className="w-3 h-3 opacity-50" /></div><div className="text-xs text-neutral-500">{m.role}</div><div className="text-xs text-neutral-600 mt-2">{m.bio}</div></div>
-                </a>
+                  <div className="pt-4">
+                    <div className="font-semibold">{m.name}</div>
+                    <div className="text-xs text-neutral-500">{m.role}</div>
+                    <div className="text-xs text-neutral-600 mt-2 mb-3">{m.bio}</div>
+                    {m.linkedin && (
+                      <a href={m.linkedin} target="_blank" rel="noopener noreferrer" data-testid={`team-linkedin-${i}`} className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 border border-black/15 rounded-full hover:bg-[#0a66c2] hover:text-white hover:border-transparent transition">
+                        <Linkedin className="w-3 h-3" /> LinkedIn
+                      </a>
+                    )}
+                  </div>
+                </div>
               </Reveal>
             ))}
           </div>

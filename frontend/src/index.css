@@ -98,19 +98,19 @@ html { scroll-behavior: smooth; }
   position: absolute; border-radius: 9999px; filter: blur(80px); opacity: 0.55; pointer-events: none;
 }
 
+/* Use individual `translate` + `scale` properties (NOT transform-shorthand)
+   so Tailwind's -translate-x-1/2 etc. keep working alongside the animation. */
 @keyframes blob-drift {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  25%  { transform: translate3d(40px, -30px, 0) scale(1.08); }
-  50%  { transform: translate3d(-20px, 40px, 0) scale(0.96); }
-  75%  { transform: translate3d(-50px, -10px, 0) scale(1.04); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
+  0%   { translate: 0 0; scale: 1; }
+  20%  { translate: 60px -40px; scale: 1.1; }
+  40%  { translate: -30px 50px; scale: 0.92; }
+  60%  { translate: 50px 30px; scale: 1.08; }
+  80%  { translate: -40px -20px; scale: 1.02; }
+  100% { translate: 0 0; scale: 1; }
 }
 .blob-anim {
-  animation-name: blob-drift;
-  animation-duration: 24s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  will-change: transform;
+  animation: blob-drift 24s ease-in-out infinite;
+  will-change: translate, scale;
 }
 @media (prefers-reduced-motion: reduce) {
   .blob-anim { animation: none !important; }

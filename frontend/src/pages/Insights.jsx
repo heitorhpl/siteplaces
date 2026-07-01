@@ -1,33 +1,49 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useContent } from "@/lib/content";
+import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
-import { Search, X } from "lucide-react";
+import AnimatedBlob from "@/components/places/AnimatedBlob";
+import { Search, X, Languages } from "lucide-react";
+
+const LANG_LABELS = { pt: "Português", en: "English", es: "Español" };
+const LANG_FLAGS = { pt: "🇧🇷", en: "🇺🇸", es: "🇪🇸" };
 
 export default function Insights() {
   const { insights: INSIGHTS, insight_topics: INSIGHT_TOPICS } = useContent();
+  const { t } = useLang();
+  const I = t.insight || {};
   const [topic, setTopic] = useState("");
   const [author, setAuthor] = useState("");
   const [year, setYear] = useState("");
+  const [lang, setLang] = useState("all");
   const [kw, setKw] = useState("");
 
   const authors = [...new Set(INSIGHTS.map((i) => i.author))];
   const years = [...new Set(INSIGHTS.map((i) => i.year))].sort((a, b) => b - a);
 
+  // Which languages actually have content?
+  const availableLangs = useMemo(() => {
+    const s = new Set(INSIGHTS.map((i) => i.lang || "pt"));
+    return ["pt", "en", "es"].filter((l) => s.has(l));
+  }, [INSIGHTS]);
+
   const filtered = useMemo(() => INSIGHTS.filter((i) => {
+    const iLang = i.lang || "pt";
+    if (lang !== "all" && iLang !== lang) return false;
     if (topic && i.topic !== topic) return false;
     if (author && i.author !== author) return false;
     if (year && String(i.year) !== year) return false;
     if (kw && !`${i.title} ${i.excerpt} ${i.topic}`.toLowerCase().includes(kw.toLowerCase())) return false;
     return true;
-  }), [topic, author, year, kw]);
+  }), [topic, author, year, kw, lang, INSIGHTS]);
 
-  const clear = () => { setTopic(""); setAuthor(""); setYear(""); setKw(""); };
+  const clear = () => { setTopic(""); setAuthor(""); setYear(""); setKw(""); setLang("all"); };
 
   return (
     <>
       <section className="theme-light pt-36 pb-12 md:pt-44 grain relative overflow-hidden">
-        <div className="shape-blob bg-accent-yellow top-0 right-0 w-[400px] h-[400px] opacity-30" />
+        <AnimatedBlob className="bg-accent-yellow top-0 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Insights</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">Se inspire com nossos <span className="text-accent-orange">insights</span>.</h1></Reveal>
         </div>
@@ -35,6 +51,17 @@ export default function Insights() {
 
       <section className="theme-light pb-24">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          {availableLangs.length > 1 && (
+            <div className="flex items-center gap-2 mb-4 flex-wrap" data-testid="insight-lang-filter">
+              <span className="text-xs uppercase tracking-widest text-neutral-500 flex items-center gap-1.5"><Languages className="w-3.5 h-3.5" /> {I.langFilter || "Idioma"}</span>
+              <button onClick={() => setLang("all")} data-testid="insight-lang-all" className={`text-xs px-3 py-1.5 rounded-full border transition ${lang === "all" ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>{I.langAll || "Todos"}</button>
+              {availableLangs.map((l) => (
+                <button key={l} onClick={() => setLang(l)} data-testid={`insight-lang-${l}`} className={`text-xs px-3 py-1.5 rounded-full border transition flex items-center gap-1 ${lang === l ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
+                  <span>{LANG_FLAGS[l]}</span> {LANG_LABELS[l]}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="border border-black/10 p-4 md:p-5 mb-10 flex flex-wrap items-center gap-3">
             <select value={topic} onChange={(e) => setTopic(e.target.value)} data-testid="insight-topic" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Assunto</option>{INSIGHT_TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
             <select value={author} onChange={(e) => setAuthor(e.target.value)} data-testid="insight-author" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Autor</option>{authors.map((a) => <option key={a}>{a}</option>)}</select>
@@ -46,7 +73,10 @@ export default function Insights() {
             {filtered.map((i, idx) => (
               <Reveal key={i.slug} delay={idx * 0.04}>
                 <Link to={`/insights/${i.slug}`} className="group block" data-testid={`insight-${i.slug}`}>
-                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={i.cover} alt={i.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" /></div>
+                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
+                    <img src={i.cover} alt={i.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                    {i.lang && i.lang !== "pt" && <span className="absolute top-3 right-3 text-[10px] bg-white/90 backdrop-blur px-2 py-1 rounded-full font-semibold uppercase">{LANG_FLAGS[i.lang]} {i.lang}</span>}
+                  </div>
                   <div className="pt-4 flex items-center gap-2"><span className="text-xs px-2 py-0.5 bg-black text-white">{i.topic}</span><span className="text-xs text-neutral-500">{i.readMin} min · {i.year}</span></div>
                   <div className="font-display text-xl mt-3 leading-snug">{i.title}</div>
                   <div className="text-xs text-neutral-500 mt-2">{i.author} · {i.role}</div>
