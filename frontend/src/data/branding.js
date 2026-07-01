@@ -115,7 +115,31 @@ export const AUTHOR_BIOS = [
 // Remuneration options for services (CMS-editable list).
 export const REMUNERATION_OPTIONS = ["Fixo + variável", "Preço Fixo", "Variável"];
 
-// Certifications (4 badges displayed on /sobre after project history)
+// SEO global defaults (overridden by cms_kv.seo). CMS: /admin/seo
+export const SEO_DEFAULTS = {
+  site_name: "Places",
+  site_url: "https://agenciaplaces.com.br",
+  title_template: "%s | Places",
+  default_title: "Places · Real Estate Marketing Agency",
+  default_description: "Agência de marketing imobiliário especializada em incorporadoras. Estratégia, branding, performance digital e placemaking desde 1993.",
+  default_og_image: "",
+  default_keywords: ["marketing imobiliário", "incorporadoras", "branding imobiliário", "lançamento imobiliário", "performance digital"],
+  default_robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+  organization_name: "Places",
+  organization_logo: "",
+  publisher: "Places",
+  twitter_handle: "",
+  twitter_card: "summary_large_image",
+  social_urls: [],
+  enable_jsonld_org: true,
+  enable_jsonld_website: true,
+  google_site_verification: "",
+  bing_site_verification: "",
+  facebook_domain_verification: "",
+  pinterest_site_verification: "",
+  yandex_verification: "",
+  robots_txt: "",
+};
 export const CERTIFICATIONS = [
   { name: "Google Partner", logo: "https://upload.wikimedia.org/wikipedia/commons/2/2d/Google-Partner-Badge.png", url: "https://www.google.com/partners/", description: "Parceria oficial Google" },
   { name: "RD Station Partner", logo: "https://cdn.brandfetch.io/idAOTdBv2Z/w/512/h/512/theme/dark/icon.png", url: "https://rdstation.com.br/", description: "Parceria RD Station" },

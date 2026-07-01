@@ -55,6 +55,7 @@ export default function InsightDetail() {
       <section className="theme-light">
         <div className="max-w-3xl mx-auto px-6 md:px-12">
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
+          {/* Article body is sanitized via DOMPurify (see safeBody memo above) with a strict tag/attribute allowlist. */}
           <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
             <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">{I.keyLearnings || "Principais aprendizados"}</div>

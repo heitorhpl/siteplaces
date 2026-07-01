@@ -11,18 +11,22 @@ function resolveSrc(u) {
   return u;
 }
 
+let _tuid = 0;
+const withKey = (o) => ({ ...o, _k: o._k ?? `t${++_tuid}` });
+const stripKeys = (arr) => arr.map(({ _k, ...rest }) => rest);
+
 export default function TestimonialsEditor() {
   const [items, setItems] = useState([]);
   const [speed, setSpeed] = useState(60);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get("/content/kv/testimonials").then(({ data }) => Array.isArray(data) && setItems(data));
+    api.get("/content/kv/testimonials").then(({ data }) => Array.isArray(data) && setItems(data.map(withKey)));
     api.get("/content/kv/branding").then(({ data }) => data?.testimonials_speed_seconds && setSpeed(Number(data.testimonials_speed_seconds)));
   }, []);
 
   const upd = (i, k, v) => setItems((arr) => { const a = [...arr]; a[i] = { ...a[i], [k]: v }; return a; });
-  const add = () => setItems((arr) => [...arr, { author: "", role: "", company: "", photo: "", text: "" }]);
+  const add = () => setItems((arr) => [...arr, withKey({ author: "", role: "", company: "", photo: "", text: "" })]);
   const remove = (i) => setItems((arr) => arr.filter((_, j) => j !== i));
   const move = (i, dir) => setItems((arr) => {
     const j = i + dir;
@@ -33,8 +37,7 @@ export default function TestimonialsEditor() {
   const save = async () => {
     setSaving(true);
     try {
-      await api.put("/content/kv/testimonials", { value: items });
-      // Save speed back into branding KV without overwriting other branding fields
+      await api.put("/content/kv/testimonials", { value: stripKeys(items) });
       const { data: branding } = await api.get("/content/kv/branding");
       await api.put("/content/kv/branding", { value: { ...(branding || {}), testimonials_speed_seconds: speed } });
       toast.success("Depoimentos salvos.");
@@ -68,7 +71,7 @@ export default function TestimonialsEditor() {
         </div>
         <div className="space-y-4">
           {items.map((t, i) => (
-            <div key={i} className="border border-black/10 p-4 rounded" data-testid={`testimonial-${i}`}>
+            <div key={t._k || `idx-${i}`} className="border border-black/10 p-4 rounded" data-testid={`testimonial-${i}`}>
               <div className="flex items-start gap-3">
                 <div className="flex flex-col gap-1 pt-1">
                   <button onClick={() => move(i, -1)} title="Subir" className="text-neutral-400 hover:text-black"><GripVertical className="w-3 h-3" /></button>
@@ -90,7 +93,7 @@ export default function TestimonialsEditor() {
               </div>
             </div>
           ))}
-          {!items.length && <div className="text-xs text-neutral-500 text-center py-6">Nenhum depoimento ainda. Clique em "Adicionar".</div>}
+          {!items.length && <div className="text-xs text-neutral-500 text-center py-6">Nenhum depoimento ainda. Clique em &ldquo;Adicionar&rdquo;.</div>}
         </div>
       </section>
     </div>

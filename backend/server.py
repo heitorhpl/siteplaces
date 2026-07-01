@@ -164,7 +164,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo"]
 
 
 @api_router.get("/content/public-config")
@@ -716,6 +716,7 @@ async def tts_case(slug: str, lang: str = "pt"):
     if not full_text:
         raise HTTPException(400, "Case has no narratable content")
 
+    audio_bytes: bytes = b""
     try:
         from emergentintegrations.llm.openai import OpenAITextToSpeech
         tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
@@ -778,6 +779,80 @@ async def get_status_checks():
 
 
 app.include_router(api_router)
+
+
+# ============ SEO — sitemap.xml & robots.txt (public, no /api prefix) ============
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(request: Request):
+    """Auto-generated sitemap with all public pages, cases and insights (multi-lang hreflang)."""
+    seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
+    seo = (seo_kv or {}).get("value", {}) if seo_kv else {}
+    base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+    langs = ["pt", "en", "es"]
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    static_pages = [
+        ("", 1.0, "weekly"),
+        ("/sobre", 0.8, "monthly"),
+        ("/servicos", 0.8, "monthly"),
+        ("/cases", 0.9, "weekly"),
+        ("/insights", 0.9, "weekly"),
+        ("/contato", 0.7, "monthly"),
+    ]
+
+    def alt_links(path: str) -> str:
+        return "".join(
+            f'<xhtml:link rel="alternate" hreflang="{l}" href="{base}{path}?lang={l}"/>' for l in langs
+        ) + f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}{path}"/>'
+
+    urls: List[str] = []
+    for path, priority, freq in static_pages:
+        urls.append(
+            f"<url><loc>{base}{path}</loc><lastmod>{now}</lastmod>"
+            f"<changefreq>{freq}</changefreq><priority>{priority}</priority>{alt_links(path)}</url>"
+        )
+
+    async for c in db.cms_cases.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}):
+        if not c.get("slug"):
+            continue
+        lm = (c.get("updated_at") or "")[:10] or now
+        urls.append(
+            f"<url><loc>{base}/cases/{c['slug']}</loc><lastmod>{lm}</lastmod>"
+            f"<changefreq>monthly</changefreq><priority>0.7</priority>{alt_links('/cases/' + c['slug'])}</url>"
+        )
+    async for i in db.cms_insights.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}):
+        if not i.get("slug"):
+            continue
+        lm = (i.get("updated_at") or "")[:10] or now
+        urls.append(
+            f"<url><loc>{base}/insights/{i['slug']}</loc><lastmod>{lm}</lastmod>"
+            f"<changefreq>monthly</changefreq><priority>0.6</priority>{alt_links('/insights/' + i['slug'])}</url>"
+        )
+
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        + "\n".join(urls) + "\n</urlset>"
+    )
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt(request: Request):
+    seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
+    seo = (seo_kv or {}).get("value", {}) if seo_kv else {}
+    base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+    body = seo.get("robots_txt") or (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin\n"
+        "Disallow: /api\n\n"
+        f"Sitemap: {base}/sitemap.xml\n"
+    )
+    return Response(content=body, media_type="text/plain")
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

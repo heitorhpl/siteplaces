@@ -5,20 +5,25 @@ import { Save, Plus, Trash2 } from "lucide-react";
 
 const DEFAULT_SITE = { brand: "Places", tagline: "The Real Estate Legacy", hashtag: "", whatsapp: "", whatsappLabel: "", email: "", units: [], socials: [] };
 
+let _cuid = 0;
+const withKey = (o) => ({ ...o, _k: o._k ?? `c${++_cuid}` });
+const stripKey = ({ _k, ...rest }) => rest;
+
 export default function ContactEditor() {
   const [site, setSite] = useState(DEFAULT_SITE);
   const [presence, setPresence] = useState({ active: [], past: [], international: [] });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get("/content/kv/site").then(({data}) => data && setSite({...DEFAULT_SITE, ...data, units: data.units || [], socials: data.socials || []}));
+    api.get("/content/kv/site").then(({data}) => data && setSite({...DEFAULT_SITE, ...data, units: (data.units || []).map(withKey), socials: (data.socials || []).map(withKey)}));
     api.get("/content/kv/presence_extended").then(({data}) => data && setPresence(data));
   }, []);
 
   const save = async () => {
     setSaving(true);
     try {
-      await api.put("/content/kv/site", { value: site });
+      const cleanSite = { ...site, units: site.units.map(stripKey), socials: site.socials.map(stripKey) };
+      await api.put("/content/kv/site", { value: cleanSite });
       await api.put("/content/kv/presence_extended", { value: presence });
       toast.success("Contato e presença atualizados.");
     } catch { toast.error("Erro ao salvar."); }
@@ -27,10 +32,10 @@ export default function ContactEditor() {
 
   const updSite = (k, v) => setSite(s => ({...s, [k]: v}));
   const updUnit = (i, k, v) => setSite(s => { const arr = [...s.units]; arr[i] = {...arr[i], [k]: v}; return {...s, units: arr}; });
-  const addUnit = () => setSite(s => ({...s, units: [...s.units, { city: "", state: "", role: "Unidade", phone: "", address: "" }]}));
+  const addUnit = () => setSite(s => ({...s, units: [...s.units, withKey({ city: "", state: "", role: "Unidade", phone: "", address: "" })]}));
   const removeUnit = (i) => setSite(s => ({...s, units: s.units.filter((_, j) => j !== i)}));
   const updSocial = (i, k, v) => setSite(s => { const arr = [...s.socials]; arr[i] = {...arr[i], [k]: v}; return {...s, socials: arr}; });
-  const addSocial = () => setSite(s => ({...s, socials: [...s.socials, { name: "", url: "" }]}));
+  const addSocial = () => setSite(s => ({...s, socials: [...s.socials, withKey({ name: "", url: "" })]}));
   const removeSocial = (i) => setSite(s => ({...s, socials: s.socials.filter((_, j) => j !== i)}));
 
   const presList = (key, label) => (
@@ -64,7 +69,7 @@ export default function ContactEditor() {
         <div className="flex justify-between items-center mb-3"><div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Unidades</div><button onClick={addUnit} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold" data-testid="add-unit"><Plus className="w-3 h-3 inline" /> Adicionar</button></div>
         <div className="space-y-3">
           {site.units.map((u, i) => (
-            <div key={i} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end" data-testid={`unit-${i}`}>
+            <div key={u._k || `idx-${i}`} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end" data-testid={`unit-${i}`}>
               <input value={u.city} onChange={(e) => updUnit(i, "city", e.target.value)} placeholder="Cidade" className="border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={u.state} onChange={(e) => updUnit(i, "state", e.target.value)} placeholder="UF" maxLength={2} className="border border-black/15 px-2 py-1.5 rounded text-sm uppercase" />
               <select value={u.role} onChange={(e) => updUnit(i, "role", e.target.value)} className="border border-black/15 px-2 py-1.5 rounded text-sm bg-white"><option>Matriz</option><option>Unidade</option><option>Filial</option></select>
@@ -89,7 +94,7 @@ export default function ContactEditor() {
         <div className="flex justify-between items-center mb-3"><div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Redes sociais</div><button onClick={addSocial} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold" data-testid="add-social"><Plus className="w-3 h-3 inline" /> Adicionar</button></div>
         <div className="space-y-2">
           {site.socials.map((s, i) => (
-            <div key={i} className="grid grid-cols-12 gap-2 items-center" data-testid={`social-${i}`}>
+            <div key={s._k || `idx-${i}`} className="grid grid-cols-12 gap-2 items-center" data-testid={`social-${i}`}>
               <input value={s.name} onChange={(e) => updSocial(i, "name", e.target.value)} placeholder="Instagram" className="col-span-3 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={s.url} onChange={(e) => updSocial(i, "url", e.target.value)} placeholder="https://instagram.com/agenciaplaces" className="col-span-8 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <button onClick={() => removeSocial(i)} className="text-red-500 text-xs"><Trash2 className="w-3 h-3 inline" /></button>

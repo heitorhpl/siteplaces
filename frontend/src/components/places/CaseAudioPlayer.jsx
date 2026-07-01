@@ -18,7 +18,7 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
   const { t } = useLang();
   const Ci = t.case || {};
 
-  // Reset and reload when lang changes
+  // Reset and reload when lang/slug changes. Setters and refs are stable — no additional deps needed.
   useEffect(() => {
     setPlaying(false); setProgress(0); setDuration(0); setError("");
     const a = audioRef.current;

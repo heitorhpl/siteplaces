@@ -3,16 +3,19 @@ import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, Plus, Trash2, GripVertical } from "lucide-react";
 
+let _tluid = 0;
+const withKey = (o) => ({ ...o, _k: o._k ?? `tl${++_tluid}` });
+
 export default function TimelineEditor() {
   const [items, setItems] = useState([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get("/content/kv/timeline").then(({ data }) => Array.isArray(data) && setItems(data));
+    api.get("/content/kv/timeline").then(({ data }) => Array.isArray(data) && setItems(data.map(withKey)));
   }, []);
 
   const upd = (i, k, v) => setItems((arr) => { const a = [...arr]; a[i] = { ...a[i], [k]: v }; return a; });
-  const add = () => setItems((arr) => [...arr, { year: new Date().getFullYear(), event: "" }]);
+  const add = () => setItems((arr) => [...arr, withKey({ year: new Date().getFullYear(), event: "" })]);
   const remove = (i) => setItems((arr) => arr.filter((_, j) => j !== i));
   const move = (i, dir) => setItems((arr) => {
     const j = i + dir;
@@ -38,7 +41,7 @@ export default function TimelineEditor() {
       <div className="flex justify-between items-end mb-6 flex-wrap gap-3">
         <div>
           <h1 className="font-display text-4xl">Linha do Tempo</h1>
-          <p className="text-sm text-neutral-500 mt-1">Marcos da Places — aparece na seção "Não chegamos ontem" da home.</p>
+          <p className="text-sm text-neutral-500 mt-1">Marcos da Places — aparece na seção &ldquo;Não chegamos ontem&rdquo; da home.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={sortByYear} className="text-xs border border-black/15 px-3 py-1.5 rounded-full hover:bg-black/5" data-testid="timeline-sort">Ordenar por ano</button>
@@ -53,7 +56,7 @@ export default function TimelineEditor() {
         </div>
         <div className="space-y-2">
           {items.map((t, i) => (
-            <div key={i} className="grid grid-cols-12 gap-2 items-center" data-testid={`timeline-${i}`}>
+            <div key={t._k || `idx-${i}`} className="grid grid-cols-12 gap-2 items-center" data-testid={`timeline-${i}`}>
               <div className="col-span-1 flex flex-col items-center">
                 <button onClick={() => move(i, -1)} className="text-neutral-400 hover:text-black"><GripVertical className="w-3 h-3" /></button>
                 <span className="text-[10px] font-mono text-neutral-400">{i + 1}</span>

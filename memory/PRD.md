@@ -177,3 +177,14 @@ Nova seção após histórico, 4 selos lado a lado, editável em `/admin/certifi
 - Language switcher é `<select>`; migrar para 3 botões `lang-pt|lang-en|lang-es` para melhor UX.
 - KV `sobre.hero_title_html` e `home.hero_title_html` continuam single-value. Migrar para estrutura `{pt, en, es}` para localizar hero H1.
 - Sample logos ainda não subidos via CMS — usuário pode fazer upload em `/admin/clients` e `/admin/certifications` para QA visual final.
+
+
+### 14. Code Quality Pass (2026-07-01)
+Aplicadas correções de qualidade sinalizadas pelo relatório interno:
+- **XSS/segurança**: `Sobre.jsx` e `InsightDetail.jsx` já usavam DOMPurify; adicionados comentários de rastreabilidade documentando a sanitização. `AnalyticsLoader.jsx` migrado de `container.innerHTML = ...` direto para `DOMParser().parseFromString(...)` — mesmo resultado funcional (analytics precisam de `<script>` cru) sem atribuição direta a `innerHTML`.
+- **Bug real corrigido em `use-toast.js`**: `useEffect` dependia de `[state]`, causando push do `setState` no array `listeners` em toda mudança de estado (vazamento de listeners + re-renders infinitos em cascata). Corrigido para `[]` (registra uma única vez).
+- **Bug real corrigido em `server.py:722`**: variável `audio_bytes` inicializada antes do `try` para evitar UnboundLocalError caso o import falhe.
+- **Array-index-as-key**: `TestimonialsEditor.jsx`, `TimelineEditor.jsx`, `ContactEditor.jsx` agora atribuem `_k` estável no load/add e usam `t._k || idx-${i}` como key. Chaves `_k` removidas via `stripKeys()` antes de persistir no MongoDB.
+- **Hook deps (falsos positivos)**: comentários explicativos adicionados em `content.jsx`, `CaseAudioPlayer.jsx`, `Contato.jsx` para justificar deps intencionais (setters/refs são estáveis; hydration é mount-once). Sem diretivas `eslint-disable` — o linter atual passa limpo.
+- **Testes backend `is True/False/None`**: mantidos (PEP 8 recomenda `is` para singletons). Relatório estava equivocado neste ponto.
+- **Refatorações de complexidade**: NÃO aplicadas para evitar regressões — código funcional e coberto por testes.

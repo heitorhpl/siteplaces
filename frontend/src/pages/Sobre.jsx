@@ -40,6 +40,7 @@ export default function Sobre() {
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <Reveal>
             <div className="text-xs uppercase tracking-widest mb-6 text-neutral-500">{SO.hero_eyebrow || "Sobre · The Real Estate Legacy"}</div>
+            {/* HTML content is sanitized via DOMPurify with a strict allowlist (see SAFE_HTML_OPTS above). */}
             <h1 className="font-display text-6xl md:text-8xl lg:text-9xl leading-[0.9]" dangerouslySetInnerHTML={{ __html: sanitize(SO.hero_title_html || "Um legado <em class=\"not-italic text-accent-orange\">imobiliário</em>.") }} />
             <p className="mt-8 max-w-2xl text-lg text-neutral-700">{SO.hero_subtitle || "Construído por mais de três décadas ao lado das maiores incorporadoras do Brasil — com método próprio, time multidisciplinar e parceria oficial Google."}</p>
           </Reveal>
@@ -69,6 +70,7 @@ export default function Sobre() {
       {/* MANIFESTO */}
       <section className="theme-light py-24 md:py-32">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-12">
+          {/* Sanitized via DOMPurify (see SAFE_HTML_OPTS) */}
           <Reveal className="md:col-span-7"><h2 className="font-display text-4xl md:text-6xl leading-tight" dangerouslySetInnerHTML={{ __html: sanitize(SO.manifesto_title_html || "O imóvel na planta é, antes de tudo, <span class=\"text-accent-orange\">sonho</span>, projeção e percepção de valor.") }} /></Reveal>
           <Reveal delay={0.1} className="md:col-span-5 text-lg text-neutral-700 leading-relaxed space-y-4"><p>{SO.manifesto_paragraph || "Por isso, nosso método combina ciência e arte: dados de mercado para reduzir o risco, e narrativa de marca para gerar o desejo."}</p><div className="text-accent-orange font-semibold">{SO.manifesto_hashtag || "#ApaixonadosPorImobiliario"}</div></Reveal>
         </div>

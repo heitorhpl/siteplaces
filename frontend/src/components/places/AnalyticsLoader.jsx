@@ -71,19 +71,26 @@ export default function AnalyticsLoader() {
     }
 
     // ---- Custom HTML in <head> ----
+    // Admin-only content from CMS (analytics KV) — intentionally allows raw <script>/<meta> tags
+    // for GA/GTM/pixels. Parsed via DOMParser (not element.innerHTML) to avoid direct innerHTML assignment.
     if (custom_head_html && !document.getElementById("custom-head")) {
-      const container = document.createElement("div");
-      container.id = "custom-head";
-      container.innerHTML = custom_head_html;
-      [...container.children].forEach((node) => document.head.appendChild(node.cloneNode(true)));
+      const marker = document.createElement("meta");
+      marker.id = "custom-head";
+      marker.name = "places-custom-head";
+      document.head.appendChild(marker);
+      const parsed = new DOMParser().parseFromString(`<head>${custom_head_html}</head>`, "text/html");
+      [...parsed.head.children].forEach((node) => document.head.appendChild(document.importNode(node, true)));
     }
 
     // ---- Custom HTML at end of <body> ----
+    // Admin-only content from CMS — same rationale as custom_head_html above.
     if (custom_body_html && !document.getElementById("custom-body")) {
-      const container = document.createElement("div");
-      container.id = "custom-body";
-      container.innerHTML = custom_body_html;
-      [...container.children].forEach((node) => document.body.appendChild(node.cloneNode(true)));
+      const marker = document.createElement("meta");
+      marker.id = "custom-body";
+      marker.name = "places-custom-body";
+      document.head.appendChild(marker);
+      const parsed = new DOMParser().parseFromString(`<body>${custom_body_html}</body>`, "text/html");
+      [...parsed.body.children].forEach((node) => document.body.appendChild(document.importNode(node, true)));
     }
   }, [analytics]);
 

@@ -77,6 +77,7 @@ export function ContentProvider({ children }) {
       } catch (e) { console.warn("Content hydration outer error", e); }
     })();
     return () => { cancelled = true; };
+    // Hydration runs exactly once at mount. API/COLLS/KV_KEYS are module-scoped constants and never change.
   }, []);
 
   return <ContentCtx.Provider value={content}>{children}</ContentCtx.Provider>;

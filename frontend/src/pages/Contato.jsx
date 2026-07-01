@@ -20,6 +20,7 @@ export default function Contato() {
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
 
+  // setForm is stable (React useState setter); only re-run when the search-params object changes.
   useEffect(() => { const s = sp.get("service"); if (s) setForm((f) => ({ ...f, service: s })); }, [sp]);
 
   const validate = () => {
