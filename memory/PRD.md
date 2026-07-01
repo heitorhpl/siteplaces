@@ -88,3 +88,41 @@ Atende ao pedido: gerenciar Analytics, Marca/Visual, UTM, Contato/Presença, Rod
 - Editor visual com TinyMCE para os campos rich do Sobre (manifesto)
 - Webhook/e-mail automático quando novo lead chega no CMS Concierge
 - Notificações in-app no /admin quando há lead com status="new"
+
+## Iteration 11 — Show completo (2026-02-?? — sessão atual)
+Entrega em lote com 11 novas features, 30/30 testes passando, zero bugs.
+
+### Público
+- 🎙️ **Player de áudio nos cases** — OpenAI TTS via Emergent LLM Key, voz feminina Nova em PT/EN/ES. Cache em Object Storage por `slug+lang`. Endpoint: `GET /api/ai/tts/case/{slug}?lang=`.
+- 🤖 **Concierge → "Mordomo Places"** — botão flutuante renomeado e centralizado horizontalmente (bottom-6, left-1/2).
+- 🎬 **3 vídeos na Sobre** abaixo do vídeo principal, KV `sobre_videos`.
+- 💬 **Marquee de depoimentos na Home** antes do CTA final, velocidade configurável via `branding.testimonials_speed_seconds`.
+- 🗺️ **Mapa + 2 fachadas no Contato** (KV `contact_extras`) — iframe Google Maps + 2 imagens com legendas.
+- ✍️ **Bloco "Escrito por"** no fim de cada insight + botões Compartilhar (LinkedIn/X/Copiar link). Dados vindos de `cms_kv.author_bios` (match por nome).
+- 🌈 **Blobs animados** com `@keyframes blob-drift` + componente `AnimatedBlob` — velocidade em `branding.blob_animation_speed_seconds`.
+- 💼 **Serviços**: coluna "Opções" → **"Opções de Prazo"** + nova coluna **"Remuneração"** (badges amarelos, condicional).
+- 🔗 **Histórico**: nomes das incorporadoras viram links quando `developer_url` é preenchido.
+- 🖼️ **4 thumbs 16:9** full-bleed na seção "We are PLACES" da home, KV `we_are_thumbnails`.
+
+### CMS (7 novas páginas)
+- `/admin/testimonials` — CRUD dos depoimentos + slider de velocidade
+- `/admin/sobre-videos` — 3 vídeos com dropzone de capa
+- `/admin/contact-extras` — mapa embed com preview + 2 fachadas com dropzone
+- `/admin/we-are` — 4 thumbs 16:9 com dropzone
+- `/admin/authors` — bio dos autores dos insights (match por nome)
+- `/admin/timeline` — CRUD dos marcos (ano + evento)
+- `/admin/contact-extras` — mapa + fachadas
+- `/admin/branding` — agora com 3 sliders (marquee/depoimentos/blobs)
+- `/admin/history` — campo `developer_url`
+- `/admin/services` — campo `remuneration`
+
+### Backend
+- `POST /api/ai/tts` — TTS OpenAI genérico ({text, voice, lang, speed})
+- `GET /api/ai/tts/case/{slug}?lang=` — narração completa do case (cache no Object Storage)
+- `DELETE /api/admin/audio-cache/case/{slug}` — invalida cache (auth)
+- KV_KEYS ampliado com 6 novas chaves: `sobre_videos, testimonials, contact_extras, we_are_thumbnails, author_bios, remuneration_options`
+- `branding` KV agora aceita `testimonials_speed_seconds` e `blob_animation_speed_seconds`
+
+### Testes
+- iteration_11: **30/30 backend pytest** + validação e2e completa via Playwright.
+- Verificações-chave: TTS retorna audio/mpeg com MP3 válido (45s narração PT), botão Mordomo exatamente centralizado (960px em viewport 1920), todas as 6 novas rotas admin retornam HTTP 200, todos os data-testids presentes no DOM.
