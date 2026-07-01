@@ -23,7 +23,7 @@ _extra_admins = [e.strip().lower() for e in os.environ.get('ADMIN_EMAILS_EXTRA',
 ADMIN_EMAILS = {
     ADMIN_EMAIL,
     "pedrohenrique@agenciaplaces.com.br",
-    "heitor@agenciaplaces.com",
+    "heitor@agenciaplaces.com.br",
     "renzo@agenciaplaces.com.br",
     "enivan@agenciaplaces.com.br",
     *_extra_admins,
