@@ -28,7 +28,7 @@ const defaults = {
 
 const ContentCtx = createContext(defaults);
 
-const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo"];
+const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions"];
 const COLLS = ["cases", "insights", "services", "team", "clients", "history"];
 
 export function ContentProvider({ children }) {

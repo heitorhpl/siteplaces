@@ -220,3 +220,46 @@ Aplicadas correções de qualidade sinalizadas pelo relatório interno:
 - Frontend: 9/9 páginas auditadas — todas com título único, exatamente 1 `<meta name="description">`, canonical, 4 hreflang alternates, JSON-LD (3 no básico, 4 em detail pages com Article), og:type=article em `/cases/{slug}` e `/insights/{slug}`.
 
 **Bug real encontrado & fix pelo testing agent**: `(seo_kv or {}).get('value', {})` retornava None quando o valor estava explicitamente stored como None (dict.get default só fira se a chave está AUSENTE). Corrigido pelo agente + hardening adicional no write-side por segurança extra.
+
+### 16. Popups + Mordomo CMS + YouTube + Ideal Para (2026-07-01)
+
+**Popups por tempo (`/admin/popups` + `Popups.jsx`)**
+- Cada popup: id, enabled, delay_seconds, pages ("all" | "home" | csv de paths), eyebrow, title, body, image (upload/URL), cta_label, cta_url, cta_bg (color picker), cta_color, footnote.
+- Preset buttons: "Consultoria 10s" e "Desconto 45s" já pré-configurados.
+- Backdrop `bg-black/50 backdrop-blur-sm` + card branco arredondado, animado (Framer Motion). Fecha por click no X, click no backdrop, ou click no CTA.
+- SessionStorage `places_popups_seen_v1` — máx 1 exibição por popup por sessão do visitante.
+- Fila: se 2 popups deveriam aparecer perto, o segundo entra em fila e aparece após fechar o primeiro.
+- Seed inicial: 2 popups no DB (10s consultoria verde, 45s desconto laranja).
+
+**Botão flutuante consultoria → esquerda**
+- `BookConsultingButton.jsx`: `right-6` → `left-6`. Mordomo continua no centro (`left-1/2 -translate-x-1/2`). Zero overlap.
+
+**Mordomo Places (`/admin/mordomo` + refactor `ConciergeAI.jsx`)**
+- Perguntas + opções agora vêm do KV `concierge_questions` (fallback para i18n hard-coded se KV vazio).
+- Editor com abas PT/EN/ES por texto de pergunta/placeholder.
+- Última pergunta é **sempre "Seu WhatsApp"** — travada (badge laranja "obrigatória", ícone Lock, não removível, chave `whatsapp` fixa).
+- Cada step: chave interna + q por idioma + input livre OU opções (chips).
+- Backend `ConciergeAnswer` agora tem `model_config={"extra":"allow"}` + todos os campos Optional → aceita qualquer conjunto de perguntas customizadas.
+- Frontend mapeia `answers.whatsapp` → `contact_phone` antes de submeter (mantém retro-compat com endpoint /api/ai/concierge + logs no CMS).
+
+**Vídeo — YouTube/Vimeo/Upload unificado (`VideoEmbed.jsx`)**
+- Componente único reutilizável. Detecta automaticamente:
+  1. YouTube (youtu.be, /watch, /embed, /shorts) → iframe `youtube-nocookie.com` (privacy-first)
+  2. Vimeo → iframe player.vimeo.com
+  3. Native (.mp4/.webm/.mov ou `/api/media/{uuid}`) → tag `<video>`
+  4. Fallback: poster estático
+- Wrapper `aspect-video` (16:9) por default, `w-full` responsivo. Iframe absoluto fill 100%/100% — **nunca há conflito com dimensões do iframe do YouTube** (padrão oficial YouTube).
+- Aplicado em: Sobre hero, Sobre videos (3 tiles), CaseDetail.
+- CMS Cases: novo campo `video_url` (data-testid `case-video-url`) — abaixo da galeria, aceita URL YouTube OU upload direto (mesmo DropZone com accept video/*).
+
+**Ideal Para em Serviços**
+- Novo campo `ideal_for` no schema `services` (textarea).
+- Renderizado em `/servicos` abaixo de Departamentos/Prazos/Remuneração — mesma estética (título uppercase eyebrow + texto com borda esquerda laranja).
+- data-testid `service-ideal-{slug}`. i18n `service.idealFor` em pt/en/es.
+
+**Backend**:
+- KV_KEYS whitelist inclui `popups` e `concierge_questions`.
+- `ConciergeAnswer` extra="allow" (+ backend logs continuam gravando profile/development_type/phase/etc via `_log_concierge`).
+
+**Testes (iteration_15.json)**: 21/21 backend pytest passed + todos os frontend checks. Nenhum bug encontrado.
+

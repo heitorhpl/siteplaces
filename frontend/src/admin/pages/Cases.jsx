@@ -9,7 +9,7 @@ import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
 const EMPTY_CASE = {
   slug: "", title: "", concept: "", developer: "", director: "", type: "", year: new Date().getFullYear(),
   city: "", state: "", typologies: "", sizes: "", period: "", categories: [], services: [], featured: false,
-  cover: "", gallery: [], situation: "", solution: "", strategy: "", deliveries: "", results: "",
+  cover: "", gallery: [], video_url: "", situation: "", solution: "", strategy: "", deliveries: "", results: "",
   meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false,
 };
 
@@ -181,6 +181,12 @@ export function CaseEditor() {
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2 flex justify-between items-center"><span>Galeria · arraste para reordenar</span><span className="text-[10px] text-neutral-400">{(item.gallery || []).length} fotos</span></div>
             <SortableImages items={item.gallery || []} onChange={(arr) => upd("gallery", arr)} />
             <div className="mt-3"><DropZone multiple onUploaded={(arr) => upd("gallery", [...(item.gallery || []), ...arr.map((a) => a.url)])} /></div>
+          </div>
+          <div>
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Vídeo do case</div>
+            <p className="text-[10px] text-neutral-400 mb-2">Cole a URL do YouTube (ex: https://youtu.be/XXXX) OU faça upload de MP4/WebM abaixo. O vídeo aparece no topo da página, mesma proporção 16:9 da capa.</p>
+            <input value={item.video_url || ""} onChange={(e) => upd("video_url", e.target.value)} placeholder="URL do YouTube, Vimeo ou vídeo direto" data-testid="case-video-url" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mb-2 font-mono" />
+            <DropZone multiple={false} accept={{ "video/*": [".mp4", ".webm", ".mov", ".m4v"] }} hint="Vídeos · até 100MB" onUploaded={(f) => upd("video_url", f.url)} />
           </div>
         </aside>
       </div>

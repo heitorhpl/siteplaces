@@ -4,11 +4,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X, Send, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useLang } from "@/lib/lang";
+import { useContent } from "@/lib/content";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-// Options are kept language-agnostic (they are also indexed on backend by exact text).
-// The QUESTION texts come from i18n.
+// Fallback options if CMS is empty. Options are language-agnostic (used as keys on the backend).
 const OPTION_SETS = {
   profile: ["Incorporadora", "Loteadora", "Construtora", "Imobiliária", "Parceiro"],
   development_type: ["Vertical Alto Padrão", "Vertical Médio", "Horizontal", "Loteamento", "Multipropriedade", "Corporate"],
@@ -25,17 +25,33 @@ export default function ConciergeAI() {
   const [contact, setContact] = useState({ contact_name: "", contact_email: "", contact_phone: "" });
   const [contactSent, setContactSent] = useState(false);
   const navigate = useNavigate();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const { concierge_questions: CMS_QS } = useContent();
   const C = t.concierge || {};
   const Q = C.questions || {};
 
-  const STEPS = useMemo(() => [
-    { key: "profile", q: Q.profile || "Você é incorporadora, loteadora, construtora, imobiliária ou parceiro?", options: OPTION_SETS.profile },
-    { key: "development_type", q: Q.devType || "Qual tipo de empreendimento?", options: OPTION_SETS.development_type },
-    { key: "phase", q: Q.phase || "Em qual fase está hoje?", options: OPTION_SETS.phase },
-    { key: "challenge", q: Q.challenge || "Qual o maior desafio agora?", input: true, placeholder: "..." },
-    { key: "location", q: Q.location || "Em qual cidade/estado?", input: true, placeholder: "Ex.: Goiânia/GO" },
-  ], [Q]);
+  // Prefer CMS questions when present, otherwise fall back to i18n + hard-coded option sets.
+  // Every step MUST end with a "whatsapp" input step (enforced by ConciergeEditor).
+  const STEPS = useMemo(() => {
+    if (Array.isArray(CMS_QS) && CMS_QS.length > 0) {
+      return CMS_QS.map((s) => ({
+        key: s.key,
+        q: (s.q && s.q[lang]) || (s.q && s.q.pt) || s.key,
+        input: !!s.input,
+        placeholder: (s.placeholder && s.placeholder[lang]) || (s.placeholder && s.placeholder.pt) || "",
+        options: Array.isArray(s.options) && s.options.length ? s.options : undefined,
+      }));
+    }
+    // Legacy fallback
+    return [
+      { key: "profile", q: Q.profile || "Você é incorporadora, loteadora, construtora, imobiliária ou parceiro?", options: OPTION_SETS.profile },
+      { key: "development_type", q: Q.devType || "Qual tipo de empreendimento?", options: OPTION_SETS.development_type },
+      { key: "phase", q: Q.phase || "Em qual fase está hoje?", options: OPTION_SETS.phase },
+      { key: "challenge", q: Q.challenge || "Qual o maior desafio agora?", input: true, placeholder: "..." },
+      { key: "location", q: Q.location || "Em qual cidade/estado?", input: true, placeholder: "Ex.: Goiânia/GO" },
+      { key: "whatsapp", q: "Seu WhatsApp", input: true, placeholder: "Ex.: (62) 9 9999-9999" },
+    ];
+  }, [CMS_QS, lang, Q]);
 
   const reset = () => { setStep(0); setAnswers({}); setResult(null); setTextInput(""); setContact({ contact_name: "", contact_email: "", contact_phone: "" }); setContactSent(false); };
 
@@ -49,7 +65,12 @@ export default function ConciergeAI() {
     } else {
       setLoading(true);
       try {
-        const { data } = await axios.post(`${API}/ai/concierge`, updated);
+        // Map special "whatsapp" step to the backend contact_phone field.
+        const payload = { ...updated };
+        if (payload.whatsapp && !payload.contact_phone) {
+          payload.contact_phone = payload.whatsapp;
+        }
+        const { data } = await axios.post(`${API}/ai/concierge`, payload);
         setResult(data);
       } catch (e) {
         setResult({ services: [], cta: "Vamos conversar.", reasoning: "Não conseguimos processar agora — entre em contato direto.", caseTags: [], insightTopics: [] });

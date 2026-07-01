@@ -5,6 +5,7 @@ import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import CaseAudioPlayer from "@/components/places/CaseAudioPlayer";
 import SEO from "@/components/places/SEO";
+import VideoEmbed from "@/components/places/VideoEmbed";
 import { Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import axios from "axios";
 
@@ -85,7 +86,13 @@ export default function CaseDetail() {
 
       <section className="theme-light">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <Reveal><div className="aspect-[16/9] overflow-hidden mb-8"><img src={c.cover} alt={c.title} className="w-full h-full object-cover" /></div></Reveal>
+          <Reveal>
+            {c.video_url ? (
+              <div className="mb-8"><VideoEmbed src={c.video_url} poster={c.cover} title={c.title} aspect="aspect-[16/9]" /></div>
+            ) : (
+              <div className="aspect-[16/9] overflow-hidden mb-8"><img src={c.cover} alt={c.title} className="w-full h-full object-cover" /></div>
+            )}
+          </Reveal>
         </div>
       </section>
 

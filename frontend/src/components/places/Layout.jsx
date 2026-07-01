@@ -5,6 +5,7 @@ import Header from "./Header";
 import Footer from "./Footer";
 import ConciergeAI from "./ConciergeAI";
 import BookConsultingButton from "./BookConsultingButton";
+import Popups from "./Popups";
 import BackToTop from "./BackToTop";
 import CommandPalette from "./CommandPalette";
 import SmoothScroll from "./SmoothScroll";
@@ -24,6 +25,7 @@ export default function Layout() {
       <Footer />
       <ConciergeAI />
       <BookConsultingButton />
+      <Popups />
       <BackToTop />
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
     </>

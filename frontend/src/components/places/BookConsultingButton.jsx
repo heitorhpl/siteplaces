@@ -25,7 +25,7 @@ export default function BookConsultingButton() {
       rel="noopener noreferrer"
       data-testid="book-consulting-cta"
       aria-label={label}
-      className="fixed bottom-6 right-6 z-40 bg-accent-green text-black rounded-full pl-3 pr-5 py-3 flex items-center gap-2 shadow-2xl border border-black/10 hover:bg-accent-yellow hover:text-black hover:scale-105 transition-all group"
+      className="fixed bottom-6 left-6 z-40 bg-accent-green text-black rounded-full pl-3 pr-5 py-3 flex items-center gap-2 shadow-2xl border border-black/10 hover:bg-accent-yellow hover:text-black hover:scale-105 transition-all group"
     >
       <span className="relative flex h-2.5 w-2.5">
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-black/40 opacity-75"></span>

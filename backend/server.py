@@ -176,7 +176,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions"]
 
 
 @api_router.get("/content/public-config")
@@ -556,7 +556,14 @@ async def restore_version(version_id: str, user: Dict = Depends(get_current_user
 
 # ============ AI Endpoints (unchanged) ============
 class ConciergeAnswer(BaseModel):
-    profile: str; development_type: str; phase: str; challenge: str; location: Optional[str] = ""
+    # All fields optional because CMS-driven concierge steps can have arbitrary keys.
+    # Custom step keys land in the extra dict (model_config allow="allow").
+    model_config = {"extra": "allow"}
+    profile: Optional[str] = ""
+    development_type: Optional[str] = ""
+    phase: Optional[str] = ""
+    challenge: Optional[str] = ""
+    location: Optional[str] = ""
     contact_name: Optional[str] = ""
     contact_email: Optional[str] = ""
     contact_phone: Optional[str] = ""

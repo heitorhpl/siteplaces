@@ -28,6 +28,8 @@ import AuthorBiosEditor from "./pages/AuthorBiosEditor";
 import CertificationsEditor from "./pages/CertificationsEditor";
 import TimelineEditor from "./pages/TimelineEditor";
 import SEOEditor from "./pages/SEOEditor";
+import PopupsEditor from "./pages/PopupsEditor";
+import ConciergeEditor from "./pages/ConciergeEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -66,6 +68,8 @@ export default function AdminApp() {
           <Route path="timeline" element={<TimelineEditor />} />
           <Route path="certifications" element={<CertificationsEditor />} />
           <Route path="seo" element={<SEOEditor />} />
+          <Route path="popups" element={<PopupsEditor />} />
+          <Route path="mordomo" element={<ConciergeEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
