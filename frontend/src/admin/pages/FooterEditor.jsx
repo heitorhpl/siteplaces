@@ -8,6 +8,10 @@ const DEFAULTS = {
   copyright_extra: "", tagline_override: "",
 };
 
+let _fuid = 0;
+const withKeyE = (o) => ({ ...o, _k: o._k ?? `e${++_fuid}` });
+const stripKeysE = (arr) => arr.map(({ _k, ...rest }) => rest);
+
 export default function FooterEditor() {
   const [conf, setConf] = useState(DEFAULTS);
   const [ecosystem, setEcosystem] = useState([]);
@@ -15,14 +19,14 @@ export default function FooterEditor() {
 
   useEffect(() => {
     api.get("/content/kv/footer_config").then(({data}) => data && setConf({...DEFAULTS, ...data, labels: {...DEFAULTS.labels, ...(data.labels || {})}}));
-    api.get("/content/kv/ecosystem").then(({data}) => Array.isArray(data) && setEcosystem(data));
+    api.get("/content/kv/ecosystem").then(({data}) => Array.isArray(data) && setEcosystem(data.map(withKeyE)));
   }, []);
 
   const save = async () => {
     setSaving(true);
     try {
       await api.put("/content/kv/footer_config", { value: conf });
-      await api.put("/content/kv/ecosystem", { value: ecosystem });
+      await api.put("/content/kv/ecosystem", { value: stripKeysE(ecosystem) });
       toast.success("Rodapé atualizado.");
     } catch { toast.error("Erro ao salvar."); }
     finally { setSaving(false); }
@@ -30,7 +34,7 @@ export default function FooterEditor() {
 
   const updL = (k, v) => setConf(c => ({...c, labels: {...c.labels, [k]: v}}));
   const updE = (i, k, v) => setEcosystem(arr => { const a = [...arr]; a[i] = {...a[i], [k]: v}; return a; });
-  const addE = () => setEcosystem(arr => [...arr, { name: "", url: "" }]);
+  const addE = () => setEcosystem(arr => [...arr, withKeyE({ name: "", url: "" })]);
   const removeE = (i) => setEcosystem(arr => arr.filter((_, j) => j !== i));
 
   return (
@@ -61,7 +65,7 @@ export default function FooterEditor() {
         <div className="flex justify-between items-center mb-3"><div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Ecossistema / Selos</div><button onClick={addE} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold" data-testid="add-ecosystem"><Plus className="w-3 h-3 inline" /> Adicionar</button></div>
         <div className="space-y-2">
           {ecosystem.map((b, i) => (
-            <div key={i} className="grid grid-cols-12 gap-2 items-center" data-testid={`ecosystem-${i}`}>
+            <div key={b._k || `eco-${i}`} className="grid grid-cols-12 gap-2 items-center" data-testid={`ecosystem-${i}`}>
               <input value={b.name} onChange={(e) => updE(i, "name", e.target.value)} placeholder="Google Partner" className="col-span-4 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={b.url} onChange={(e) => updE(i, "url", e.target.value)} placeholder="URL (opcional)" className="col-span-7 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <button onClick={() => removeE(i)} className="text-red-500 text-xs"><Trash2 className="w-3 h-3 inline" /></button>

@@ -73,9 +73,9 @@ export default function Home() {
                   </div>
                 );
                 return tn.link ? (
-                  <a key={i} href={tn.link} target="_blank" rel="noopener noreferrer" data-testid={`we-are-thumb-${i}`}>{inner}</a>
+                  <a key={tn.src || `thumb-${i}`} href={tn.link} target="_blank" rel="noopener noreferrer" data-testid={`we-are-thumb-${i}`}>{inner}</a>
                 ) : (
-                  <div key={i} data-testid={`we-are-thumb-${i}`}>{inner}</div>
+                  <div key={tn.src || `thumb-${i}`} data-testid={`we-are-thumb-${i}`}>{inner}</div>
                 );
               })}
             </div>

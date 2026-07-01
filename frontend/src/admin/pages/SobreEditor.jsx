@@ -25,6 +25,13 @@ const DEFAULT_SOBRE = {
   history_subtitle: "Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave.",
 };
 
+let _seuid = 0;
+const withKey = (o) => (typeof o === "object" && o !== null ? { ...o, _k: o._k ?? `se${++_seuid}` } : { _k: `se${++_seuid}`, value: o });
+const stripKeysP = (arr) => arr.map(({ _k, ...rest }) => rest);
+// Reasons is an array of strings — wrap/unwrap for stable keys
+const wrapReason = (s) => ({ _k: `sr${++_seuid}`, value: typeof s === "string" ? s : (s?.value || "") });
+const unwrapReasons = (arr) => arr.map((r) => (typeof r === "string" ? r : r.value || "")).filter((r) => r && r.trim());
+
 export default function SobreEditor() {
   const [sobre, setSobre] = useState(DEFAULT_SOBRE);
   const [pillars, setPillars] = useState([]);
@@ -33,24 +40,24 @@ export default function SobreEditor() {
 
   useEffect(() => {
     api.get("/content/kv/sobre").then(({ data }) => data && setSobre({ ...DEFAULT_SOBRE, ...data }));
-    api.get("/content/kv/pillars").then(({ data }) => Array.isArray(data) && setPillars(data));
-    api.get("/content/kv/reasons").then(({ data }) => Array.isArray(data) && setReasons(data));
+    api.get("/content/kv/pillars").then(({ data }) => Array.isArray(data) && setPillars(data.map(withKey)));
+    api.get("/content/kv/reasons").then(({ data }) => Array.isArray(data) && setReasons(data.map(wrapReason)));
   }, []);
 
   const upd = (k, v) => setSobre((s) => ({ ...s, [k]: v }));
   const updPillar = (i, k, v) => setPillars((arr) => { const a = [...arr]; a[i] = { ...a[i], [k]: v }; return a; });
-  const addPillar = () => setPillars((arr) => [...arr, { n: String(arr.length + 1).padStart(2, "0"), color: "#D4FF00", title: "", subtitle: "", text: "" }]);
+  const addPillar = () => setPillars((arr) => [...arr, withKey({ n: String(arr.length + 1).padStart(2, "0"), color: "#D4FF00", title: "", subtitle: "", text: "" })]);
   const removePillar = (i) => setPillars((arr) => arr.filter((_, j) => j !== i));
-  const updReason = (i, v) => setReasons((arr) => { const a = [...arr]; a[i] = v; return a; });
-  const addReason = () => setReasons((arr) => [...arr, ""]);
+  const updReason = (i, v) => setReasons((arr) => { const a = [...arr]; a[i] = { ...a[i], value: v }; return a; });
+  const addReason = () => setReasons((arr) => [...arr, wrapReason("")]);
   const removeReason = (i) => setReasons((arr) => arr.filter((_, j) => j !== i));
 
   const save = async () => {
     setSaving(true);
     try {
       await api.put("/content/kv/sobre", { value: sobre });
-      await api.put("/content/kv/pillars", { value: pillars });
-      await api.put("/content/kv/reasons", { value: reasons.filter((r) => r && r.trim()) });
+      await api.put("/content/kv/pillars", { value: stripKeysP(pillars) });
+      await api.put("/content/kv/reasons", { value: unwrapReasons(reasons) });
       toast.success("Página Sobre atualizada.");
     } catch (e) {
       toast.error("Erro ao salvar.");
@@ -135,7 +142,7 @@ export default function SobreEditor() {
         </div>
         <div className="space-y-3">
           {pillars.map((p, i) => (
-            <div key={i} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-start border border-black/5 p-3 rounded" data-testid={`sobre-pillar-${i}`}>
+            <div key={p._k || `pillar-${i}`} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-start border border-black/5 p-3 rounded" data-testid={`sobre-pillar-${i}`}>
               <input value={p.n || ""} onChange={(e) => updPillar(i, "n", e.target.value)} placeholder="01" className="md:col-span-1 border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input type="color" value={p.color || "#D4FF00"} onChange={(e) => updPillar(i, "color", e.target.value)} className="md:col-span-1 w-full h-9 border border-black/15 rounded cursor-pointer" />
               <input value={p.title || ""} onChange={(e) => updPillar(i, "title", e.target.value)} placeholder="Título" className="md:col-span-3 border border-black/15 px-2 py-1.5 rounded text-sm" />
@@ -154,9 +161,9 @@ export default function SobreEditor() {
         </div>
         <div className="space-y-2">
           {reasons.map((r, i) => (
-            <div key={i} className="grid grid-cols-12 gap-2 items-center" data-testid={`sobre-reason-${i}`}>
+            <div key={r._k || `reason-${i}`} className="grid grid-cols-12 gap-2 items-center" data-testid={`sobre-reason-${i}`}>
               <span className="col-span-1 text-xs text-neutral-400 text-right font-mono">{String(i + 1).padStart(2, "0")}</span>
-              <input value={r || ""} onChange={(e) => updReason(i, e.target.value)} className="col-span-10 border border-black/15 px-3 py-2 rounded text-sm" />
+              <input value={r.value || ""} onChange={(e) => updReason(i, e.target.value)} className="col-span-10 border border-black/15 px-3 py-2 rounded text-sm" />
               <button onClick={() => removeReason(i)} className="col-span-1 text-red-500"><Trash2 className="w-3 h-3 inline" /></button>
             </div>
           ))}

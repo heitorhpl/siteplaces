@@ -75,6 +75,7 @@ export default function Popups() {
     });
 
     return () => timers.forEach(clearTimeout);
+    // setVisible/setQueue are stable useState setters; POPUPS + pathname are the only real deps.
   }, [POPUPS, pathname]);
 
   const close = () => {
