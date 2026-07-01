@@ -188,3 +188,35 @@ Aplicadas correções de qualidade sinalizadas pelo relatório interno:
 - **Hook deps (falsos positivos)**: comentários explicativos adicionados em `content.jsx`, `CaseAudioPlayer.jsx`, `Contato.jsx` para justificar deps intencionais (setters/refs são estáveis; hydration é mount-once). Sem diretivas `eslint-disable` — o linter atual passa limpo.
 - **Testes backend `is True/False/None`**: mantidos (PEP 8 recomenda `is` para singletons). Relatório estava equivocado neste ponto.
 - **Refatorações de complexidade**: NÃO aplicadas para evitar regressões — código funcional e coberto por testes.
+
+
+### 15. SEO Avançado — completado (2026-07-01)
+**Objetivo**: dar controle total de SEO por página + globais, com máxima rastreabilidade no código e injeção dinâmica dos metadados.
+
+**CMS**:
+- Nova página `/admin/seo` (`SEOEditor.jsx`) para editar defaults globais: site_url, default_title, title_template (com `%s`), default_description, default_keywords[], organization_name/logo/publisher, default_og_image, twitter_handle, twitter_card, social_urls[], enable_jsonld_website, enable_jsonld_org, default_robots, robots_txt customizado, google/bing/facebook/pinterest/yandex verifications. Ícone `Search` no sidebar em "Configurações".
+- Editores de **Cases** e **Insights** ganharam bloco "SEO Avançado" (borda laranja) com: `meta_title` (contador 60ch), `meta_description` (contador 160ch), `main_keyword`, `secondary_keywords[]` (vírgulas), `og_image` (URL 1200×630), `noindex` toggle. Insight também tem visualização do slug com prefixo `/insights/`.
+
+**Frontend público**:
+- `<SEO />` component (`/app/frontend/src/components/places/SEO.jsx`) usando `react-helmet-async` — emite: title (via template), description, keywords, robots, canonical, hreflang (x-default + pt/en/es), Open Graph completo, Twitter Card, verificações de propriedade, theme-color/favicon, e JSON-LD (**WebSite** + **Organization** + **Article** condicional + **BreadcrumbList** condicional).
+- Injetado em: Home, Sobre, Servicos, Cases (list), CaseDetail, Insights (list), InsightDetail, Contato, Privacidade. Cada página passa breadcrumbs + campos SEO específicos.
+- Article JSON-LD gerado automaticamente em `/insights/{slug}` e `/cases/{slug}` (og:type=article, article:published_time, article:author, article:section, article:tag).
+
+**Backend**:
+- `sitemap.xml` dinâmico com URLs de todas as páginas + hreflang pt/en/es/x-default + entradas dinâmicas de cases/insights (respeita `noindex`). Disponível em `/sitemap.xml` (backend direto) e `/api/sitemap.xml` (via k8s ingress).
+- `robots.txt` dinâmico com fallback default (bloqueia `/admin` e `/api`). Editor CMS pode sobrescrever completamente via `seo.robots_txt`. Disponível em `/robots.txt` e `/api/robots.txt`.
+- Frontend `public/robots.txt` estático apontando para `Sitemap: /api/sitemap.xml` (necessário porque o ingress do preview só roteia `/api/*` para o backend).
+- `put_kv` hardened para rejeitar payloads sem campo `value` (previne corrupção silenciosa de KV com `None`).
+- Read-side de `_build_sitemap_xml`/`_build_robots_txt` usa `((seo_kv or {}).get('value') or {})` para tolerar KV com `value=None`.
+- KV_KEYS whitelist inclui "seo".
+
+**Rastreabilidade**:
+- SEO_DEFAULTS em `/app/frontend/src/data/branding.js` — fallback estático quando o CMS ainda está vazio.
+- Comentários no server.py explicando o dual-endpoint (`/sitemap.xml` vs `/api/sitemap.xml`) e o motivo (k8s ingress).
+- Bloco "SEO Avançado" no CMS tem borda laranja e texto "Sobrescreve os padrões globais em /admin/seo" para deixar clara a hierarquia de sobrescrita.
+
+**Testes (iteration_13.json)**:
+- Backend: 14/14 pytest (sitemap XML content-type + static+dinâmico + hreflang, robots.txt + Sitemap: line, put_kv auth 401, admin SEO fields round-trip, TTS regression, `noindex` filtra do sitemap).
+- Frontend: 9/9 páginas auditadas — todas com título único, exatamente 1 `<meta name="description">`, canonical, 4 hreflang alternates, JSON-LD (3 no básico, 4 em detail pages com Article), og:type=article em `/cases/{slug}` e `/insights/{slug}`.
+
+**Bug real encontrado & fix pelo testing agent**: `(seo_kv or {}).get('value', {})` retornava None quando o valor estava explicitamente stored como None (dict.get default só fira se a chave está AUSENTE). Corrigido pelo agente + hardening adicional no write-side por segurança extra.

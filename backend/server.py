@@ -16,6 +16,18 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'pedrohenrique@agenciaplaces.com.br').lower()
+# Multi-admin whitelist. Bootstrap admins are auto-granted "admin" role on first login.
+# Additional admins/editors can be granted later via /admin/users. Extra emails from env are
+# comma-separated in ADMIN_EMAILS_EXTRA. Kept as a set for O(1) membership checks.
+_extra_admins = [e.strip().lower() for e in os.environ.get('ADMIN_EMAILS_EXTRA', '').split(',') if e.strip()]
+ADMIN_EMAILS = {
+    ADMIN_EMAIL,
+    "pedrohenrique@agenciaplaces.com.br",
+    "heitor@agenciaplaces.com",
+    "renzo@agenciaplaces.com.br",
+    "enivan@agenciaplaces.com.br",
+    *_extra_admins,
+}
 APP_NAME = "places-cms"
 STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
 EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
@@ -78,8 +90,8 @@ async def get_current_user(request: Request, authorization: Optional[str] = Head
         raise HTTPException(401, "Session expired")
     user = await db.cms_users.find_one({"email": sess["email"]}, {"_id": 0})
     if not user:
-        # Bootstrap: whitelist email is auto-admin
-        if sess.get("email", "").lower() == ADMIN_EMAIL:
+        # Bootstrap: any whitelisted email is auto-admin on first hit
+        if sess.get("email", "").lower() in ADMIN_EMAILS:
             return {"email": sess["email"], "role": "admin"}
         raise HTTPException(403, "Not authorized")
     if user.get("role") not in ("admin", "editor"):
@@ -90,8 +102,8 @@ async def get_current_user(request: Request, authorization: Optional[str] = Head
 async def get_current_admin(user: Dict = Depends(get_current_user)) -> Dict:
     """Requires admin role specifically. Used for user management, import, dangerous ops."""
     email = user.get("email", "").lower()
-    # Whitelist email is always admin even before any user row exists
-    if email == ADMIN_EMAIL:
+    # Any whitelisted email is always admin even before any user row exists
+    if email in ADMIN_EMAILS:
         return user
     if user.get("role") != "admin":
         raise HTTPException(403, "Admin role required")
@@ -109,13 +121,13 @@ async def auth_session(request: Request, response: Response):
         raise HTTPException(401, "Invalid session_id")
     data = r.json()
     email = (data.get("email") or "").lower()
-    if email != ADMIN_EMAIL:
-        # Non-whitelist: must exist as user with a role
+    if email not in ADMIN_EMAILS:
+        # Non-whitelist: must exist as user with a role granted by an admin
         existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
         if not existing or existing.get("role") not in ("admin", "editor"):
             raise HTTPException(403, f"Email {email} não autorizado.")
     # Upsert user (bootstrap whitelist as admin role)
-    role = "admin" if email == ADMIN_EMAIL else None
+    role = "admin" if email in ADMIN_EMAILS else None
     existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
     user_doc = {
         "user_id": data.get("id"), "email": email, "name": data.get("name"),
@@ -188,7 +200,11 @@ async def get_kv(key: str):
 async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
     if key not in KV_KEYS:
         raise HTTPException(404, "Unknown key")
-    value = payload.get("value")
+    if "value" not in payload:
+        # Guard against callers that forget to wrap: `{"value": data}`. Storing `None` silently
+        # would corrupt downstream readers (e.g. sitemap/robots that do `seo.get("site_url")`).
+        raise HTTPException(400, "Payload must include a 'value' field")
+    value = payload["value"]
     # Save version
     prev = await db.cms_kv.find_one({"key": key}, {"_id": 0})
     if prev:
@@ -348,8 +364,8 @@ async def create_user(payload: UserCreate, user: Dict = Depends(get_current_admi
 @api_router.delete("/admin/users/{email}")
 async def delete_user(email: str, user: Dict = Depends(get_current_admin)):
     email = email.lower().strip()
-    if email == ADMIN_EMAIL:
-        raise HTTPException(400, "O admin raiz não pode ser removido.")
+    if email in ADMIN_EMAILS:
+        raise HTTPException(400, "Admins do whitelist não podem ser removidos por esta rota.")
     await db.cms_users.delete_one({"email": email})
     return {"ok": True}
 
