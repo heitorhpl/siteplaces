@@ -2,6 +2,9 @@ import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, Plus, Trash2 } from "lucide-react";
+import DropZone from "../components/DropZone";
+
+function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
 const DEFAULT_SOBRE = {
   hero_eyebrow: "Sobre · The Real Estate Legacy",
@@ -85,8 +88,20 @@ export default function SobreEditor() {
           {tf("hero_eyebrow", "Eyebrow / pequena legenda")}
           {tf("hero_subtitle", "Subtítulo", "textarea")}
           <div className="md:col-span-2">{tf("hero_title_html", "Título (HTML permitido para <em> e <span>)", "textarea")}</div>
-          {tf("hero_video_poster", "Imagem de capa (URL)")}
-          {tf("hero_video_url", "URL do vídeo (opcional)")}
+          <div className="md:col-span-2">
+            <label className="text-xs text-neutral-500">Imagem de capa do hero (upload ou URL)</label>
+            {sobre.hero_video_poster && <img src={resolveSrc(sobre.hero_video_poster)} alt="" className="w-full max-h-48 object-cover rounded my-2" />}
+            <DropZone multiple={false} onUploaded={(f) => upd("hero_video_poster", f.url)} />
+            <input value={sobre.hero_video_poster || ""} onChange={(e) => upd("hero_video_poster", e.target.value)} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-1" data-testid="sobre-hero_video_poster" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-neutral-500">Vídeo do hero — upload direto (MP4/WebM/MOV, até 100MB) ou URL externa (Vimeo/YouTube)</label>
+            {sobre.hero_video_url && sobre.hero_video_url.startsWith("/api/media/") && (
+              <video src={resolveSrc(sobre.hero_video_url)} controls className="w-full max-h-48 rounded my-2 bg-black" />
+            )}
+            <DropZone multiple={false} accept={{ "video/*": [".mp4", ".webm", ".mov", ".m4v"] }} hint="Vídeos · até 100MB" onUploaded={(f) => upd("hero_video_url", f.url)} />
+            <input value={sobre.hero_video_url || ""} onChange={(e) => upd("hero_video_url", e.target.value)} placeholder="ou URL do vídeo (Vimeo, YouTube, arquivo)" className="w-full text-sm border border-black/15 px-3 py-2 rounded mt-1" data-testid="sobre-hero_video_url" />
+          </div>
         </div>
       </section>
 

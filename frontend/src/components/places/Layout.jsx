@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
 import ConciergeAI from "./ConciergeAI";
+import BookConsultingButton from "./BookConsultingButton";
 import BackToTop from "./BackToTop";
 import CommandPalette from "./CommandPalette";
 import SmoothScroll from "./SmoothScroll";
@@ -22,6 +23,7 @@ export default function Layout() {
       </main>
       <Footer />
       <ConciergeAI />
+      <BookConsultingButton />
       <BackToTop />
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
     </>

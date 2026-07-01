@@ -119,10 +119,13 @@ html { scroll-behavior: smooth; }
 .btn-sharp {
   display: inline-flex; align-items: center; gap: 0.5rem;
   padding: 1rem 1.75rem; font-weight: 600; font-size: 0.95rem;
-  transition: transform 0.25s, background-color 0.25s, color 0.25s;
+  transition: transform 0.25s, background-color 0.25s, color 0.25s, filter 0.25s, box-shadow 0.25s;
   border-radius: 0;
 }
-.btn-sharp:hover { transform: translateY(-2px); }
+/* Universal micro-hover so every .btn-sharp reacts, even without an explicit hover:bg-* class.
+   Explicit tailwind hover: classes still win via CSS specificity because they use bg-accent-*
+   utilities that also transition, layering on top of this baseline. */
+.btn-sharp:hover { transform: translateY(-2px); filter: brightness(1.05) saturate(1.15); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
 
 .link-underline { position: relative; display: inline-block; }
 .link-underline::after {

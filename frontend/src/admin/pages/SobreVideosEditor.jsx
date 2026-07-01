@@ -58,8 +58,15 @@ export default function SobreVideosEditor() {
                 <input value={v.poster || ""} onChange={(e) => upd(i, "poster", e.target.value)} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-1" />
               </div>
               <div>
-                <label className="text-xs text-neutral-500">URL do vídeo (Vimeo, YouTube, etc — abre em nova aba ao clicar)</label>
-                <input value={v.url || ""} onChange={(e) => upd(i, "url", e.target.value)} className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" placeholder="https://vimeo.com/..." />
+                <label className="text-xs text-neutral-500">Vídeo — upload direto (MP4, WebM, MOV · até 100MB)</label>
+                {v.url && (v.url.includes(".mp4") || v.url.includes(".webm") || v.url.includes(".mov") || v.url.startsWith("/api/media/")) && (
+                  <video src={resolveSrc(v.url)} controls className="w-full aspect-video rounded my-2 bg-black" />
+                )}
+                <DropZone multiple={false} accept={{ "video/*": [".mp4", ".webm", ".mov", ".m4v"] }} hint="Vídeos · até 100MB" onUploaded={(f) => upd(i, "url", f.url)} />
+              </div>
+              <div>
+                <label className="text-xs text-neutral-500">…ou URL de vídeo externo (Vimeo, YouTube — abre em nova aba)</label>
+                <input value={v.url || ""} onChange={(e) => upd(i, "url", e.target.value)} data-testid={`sobre-video-url-${i}`} className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" placeholder="https://vimeo.com/... ou URL enviada acima" />
               </div>
             </div>
           ))}

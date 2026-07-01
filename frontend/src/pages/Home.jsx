@@ -188,7 +188,7 @@ export default function Home() {
             {home_sections?.cta_final_subtitle && <div className="mt-4 text-lg md:text-xl text-neutral-300 max-w-2xl mx-auto">{home_sections.cta_final_subtitle}</div>}
           </Reveal>
           <Reveal delay={0.15}><div className="mt-12 flex flex-wrap justify-center gap-4">
-            <Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full" data-testid="home-final-cta-client">{t.cta.client} <ArrowRight className="w-4 h-4" /></Link>
+            <Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full hover:bg-white transition-colors" data-testid="home-final-cta-client">{t.cta.client} <ArrowRight className="w-4 h-4" /></Link>
             <Link to="/contato?intent=partner" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black" data-testid="home-final-cta-partner">{t.cta.partner}</Link>
           </div></Reveal>
         </div>

@@ -69,7 +69,7 @@ export default function Contato() {
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Onde estamos</div>
             <div className="space-y-6">{SITE.units.map((u) => (<div key={u.city} className="flex gap-3 border-b border-black/10 pb-4"><MapPin className="w-5 h-5 text-accent-green flex-shrink-0 mt-1" /><div><div className="font-semibold">{u.city}/{u.state} {u.role !== "Unidade" && <span className="text-xs text-accent-orange">— {u.role}</span>}</div><div className="text-xs text-neutral-600 mt-1">{u.address}</div><div className="text-xs text-neutral-600">{u.phone}</div></div></div>))}</div>
             <div className="mt-8"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Atuação</div><div className="text-sm"><strong>Onde já fomos:</strong> {SITE.presence.past.join(", ")}</div><div className="text-sm mt-2"><strong>Internacional:</strong> {SITE.presence.international.join(", ")}</div></div>
-            <a href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener noreferrer" data-testid="contact-whatsapp-direct" className="mt-8 inline-flex items-center gap-2 bg-accent-green text-black btn-sharp rounded-full"><MessageCircle className="w-4 h-4" /> WhatsApp direto</a>
+            <a href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener noreferrer" data-testid="contact-whatsapp-direct" className="mt-8 inline-flex items-center gap-2 bg-accent-green text-black btn-sharp rounded-full hover:bg-accent-yellow transition-colors"><MessageCircle className="w-4 h-4" /> WhatsApp direto</a>
           </Reveal>
 
           <Reveal delay={0.1}>

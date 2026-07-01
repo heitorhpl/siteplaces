@@ -19,7 +19,7 @@ export default function Sobre() {
   const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [] } = useContent();
   const { t } = useLang();
   const FOUNDERS = home_sections?.founders || [];
-  const [year, setYear] = useState("todos");
+  const [year, setYear] = useState("2026");
   const [kw, setKw] = useState("");
 
   const filtered = useMemo(() => HISTORY.filter((h) => {
@@ -136,7 +136,13 @@ export default function Sobre() {
               </Reveal>
             ))}
           </div>
-          <div className="mt-10 text-sm text-neutral-500">{SO.team_footnote || "+22 colaboradores em Goiânia, Cuiabá e Brasília."}</div>
+          <Reveal>
+            <div className="mt-16 text-center">
+              <div className="font-display text-3xl md:text-5xl lg:text-6xl leading-tight text-black" data-testid="team-footnote">
+                {SO.team_footnote || "+22 colaboradores em Goiânia, Cuiabá e Brasília."}
+              </div>
+            </div>
+          </Reveal>
           <Reveal delay={0.1}><div className="mt-16 border-t border-black/10 pt-10"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-6">{SO.founders_title || "Fundadores"}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {FOUNDERS.map((f) => (<div key={f.name}><div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={f.photo} alt={f.name} className="w-full h-full object-cover" /></div><div className="pt-3 font-semibold">{f.name}</div><div className="text-xs text-neutral-500">{f.role}</div></div>))}
           </div></div></Reveal>

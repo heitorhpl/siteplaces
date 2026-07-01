@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
-export default function DropZone({ onUploaded, multiple = true, accept = { "image/*": [] } }) {
+export default function DropZone({ onUploaded, multiple = true, accept = { "image/*": [] }, hint }) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
@@ -43,7 +43,7 @@ export default function DropZone({ onUploaded, multiple = true, accept = { "imag
         <div className="text-sm text-neutral-600 flex flex-col items-center gap-2">
           <Upload className="w-5 h-5" />
           {isDragActive ? "Solte aqui" : "Arraste arquivos aqui ou clique para enviar"}
-          <span className="text-xs text-neutral-400">Imagens · até 25MB</span>
+          <span className="text-xs text-neutral-400">{hint || "Imagens · até 25MB"}</span>
         </div>
       )}
     </div>

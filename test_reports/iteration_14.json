@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 14 — Video upload + floating CTA + Sobre year/footnote + hover states. Backend: 7 passed + 1 xfail (test_iteration_14.py). Verified POST /api/admin/upload accepts video/mp4 with 100MB ceiling (1MB and 26MB uploads OK), image/png capped at 25MB (26MB PNG rejected with 413), 0.5MB PNG accepted. PUT /api/content/kv/sobre_videos accepts array of {title,url} where url is /api/media/{uuid}. Public content endpoints for sobre and cases still return 200. XFAIL: /api/content/kv/i18n stored doc pt.cta lacks 'consultancy'/'consultancyMessage' — frontend still works because DEFAULT_I18N in site.js has them; requires re-seed or save via /admin/i18n editor. Frontend: floating BookConsulting button (data-testid=book-consulting-cta) visible on Home, Sobre, Cases, Insights, Contato — <a> with href=https://wa.me/5562999999999?text=..., text 'AGENDAR CONSULTORIA GRÁTIS', class 'fixed bottom-6 right-6 z-40 bg-accent-green ... hover:bg-accent-yellow hover:scale-105'. Mordomo concierge-trigger AND book-consulting-cta both visible simultaneously (desktop 1920×1080 + mobile 390×844) with no overlap. On /sobre: team-footnote centered (parent 'mt-16 text-center') + 'font-display text-3xl md:text-5xl lg:text-6xl' + text '+22 colaboradores em Goiânia, Cuiabá e Brasília.'. Year 2026 filter button is active by default (class includes 'bg-black text-white border-black'); 'Todos' is not active; Park Villas 2026 row rendered. .btn-sharp:hover CSS resolved to 'transform: translateY(-2px); filter: brightness(1.05) saturate(1.15); box-shadow: rgba(0,0,0,0.12) 0px 6px 20px'. Admin editors (source-verified since Emergent-Google-Auth-gated): SobreVideosEditor.jsx line 65 has DropZone with accept={video/*} + hint='Vídeos · até 100MB'; SobreEditor.jsx lines 94/102 have separate DropZones for hero_video_poster (image) and hero_video_url (video) + inputs with data-testid=sobre-hero_video_poster / sobre-hero_video_url; DropZone.jsx accepts new 'hint' prop (line 7, default 'Imagens · até 25MB' line 46). I18nEditor.jsx walks PT tree and renders leaf inputs — cta.consultancy and cta.consultancyMessage keys present in DEFAULT_I18N (site.js pt/en/es lines 39/53/67) so editor will surface them.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/content/kv/i18n", "issue": "Stored i18n doc pt.cta does not contain 'consultancy' or 'consultancyMessage'. Frontend falls back to DEFAULT_I18N which has both, so runtime is safe, but the CMS-persisted copy is stale. To sync, resave via /admin/i18n editor or run a one-time migration merging site.js defaults into cms_kv.value.i18n."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All pages (bottom-right corner)", "issues": ["The Emergent 'Made with Emergent' badge (external) sits in the same bottom-right region as the new AGENDAR CONSULTORIA GRÁTIS button on desktop, partially overlapping it visually in some viewports. Not a blocker since it is an Emergent preview-only badge, but worth flagging."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_14.py",
+    "/app/test_reports/pytest/iter14_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Re-seed cms_kv.i18n from site.js DEFAULT_I18N (or save via /admin/i18n) so persisted i18n includes cta.consultancy / cta.consultancyMessage for pt/en/es — currently only the code default provides them.",
+    "OPTIONAL: Consider a small right-margin/offset for BookConsultingButton on desktop (e.g. right-24) to avoid visual collision with the Emergent preview badge; on production the badge is gone so it may be a non-issue."
+  ],
+  "critical_code_review_comments": [
+    "server.py:255 uses substring check on content_type + extension whitelist to classify video vs image; this correctly gives .mov/.webm 100MB ceiling even if client sends generic application/octet-stream. Good defensive design.",
+    "server.py:252 reads entire upload into memory before checking size — for a 100MB video this holds 100MB in RAM per request. Acceptable at current scale but consider streaming size check for future.",
+    "BookConsultingButton.jsx href hard-codes 'https://wa.me/5562999999999' via cta.consultancyLink fallback — since the CMS site.contact.whatsapp value is presumably a placeholder in KV, main agent should confirm this is the real production WhatsApp number.",
+    "I18nEditor walks only pt for leaf paths — if a language has extra keys not in pt they will be invisible. Not a regression from this iteration; existing behavior."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_14.py (new — 8 tests, 7 pass + 1 xfail)"
+  ],
+  "success_rate": {
+    "backend": "100% (7 passed, 1 xfail on i18n stored-copy state — not a functional bug)",
+    "frontend": "100% (all 5 public pages carry BookConsulting; team-footnote styling exact; 2026 default filter active; hover CSS confirmed; admin video DropZones + i18n leaf editor confirmed via source)"
+  },
+  "test_credentials": "Uses conftest admin_token fixture that injects a row in cms_sessions for pedrohenrique@agenciaplaces.com.br. Sent as Cookie: session_token=<token> on upload requests.",
+  "seed_data_creation": "test_iteration_14 creates 4 temporary media rows via /api/admin/upload and marks them is_deleted=True post-assertion. Snapshots and restores cms_kv.sobre_videos value.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend upload endpoint has TWO size ceilings driven by content_type OR extension: video (mp4/webm/mov/m4v/avi/mkv) = 100MB; anything else = 25MB. Test uses multipart via raw requests (NOT auth_client session) because the session's Content-Type: application/json header breaks FastAPI's multipart parser and returns 422. Frontend BookConsultingButton is rendered from Layout.jsx so it appears on every public route. i18n 'stored-vs-default' drift is a soft issue documented in xfail — main agent can save i18n via /admin/i18n editor to persist the new keys.",
+  "rca of the issue": "N/A — no functional bugs found. Sole non-passing test (i18n) documents a soft drift between site.js defaults and cms_kv persisted copy, addressed by a manual editor save."
+}

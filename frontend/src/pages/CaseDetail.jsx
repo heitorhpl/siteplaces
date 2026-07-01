@@ -106,7 +106,7 @@ export default function CaseDetail() {
                 <div><dt className="text-neutral-500 text-xs">{L.period}</dt><dd>{c.period}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">{L.services}</dt><dd className="flex flex-wrap gap-1 mt-1">{(c.services || []).map((s) => <span key={s} className="text-[10px] bg-black text-white px-2 py-0.5">{s}</span>)}</dd></div>
               </dl>
-              <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> {L.summarize}</>}</button>
+              <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs hover:bg-accent-yellow hover:text-black transition-colors">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> {L.summarize}</>}</button>
               {summary && (<ul className="mt-4 space-y-2" data-testid="ai-summary-result">{summary.map((p, i) => (<li key={`pt-${i}-${p.slice(0,10)}`} className="text-xs border-l-2 border-accent-yellow pl-3">{p}</li>))}</ul>)}
             </div>
             {/* Audio player fica horizontalmente alinhado com a ficha/summary — bloco lateral */}
@@ -128,7 +128,7 @@ export default function CaseDetail() {
       )}
 
       <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12">
-        <Reveal><div className="font-display text-4xl md:text-6xl mb-8">{L.quero}</div><div className="flex flex-wrap justify-center gap-3"><Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full" data-testid="case-cta-client">{L.client}</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full">{L.seeAll}</Link></div></Reveal>
+        <Reveal><div className="font-display text-4xl md:text-6xl mb-8">{L.quero}</div><div className="flex flex-wrap justify-center gap-3"><Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full hover:bg-white transition-colors" data-testid="case-cta-client">{L.client}</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black transition-colors">{L.seeAll}</Link></div></Reveal>
       </div></section>
     </>
   );

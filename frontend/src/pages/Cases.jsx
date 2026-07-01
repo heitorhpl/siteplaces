@@ -85,7 +85,7 @@ export default function Cases() {
             ))}
           </div>
 
-          {visible < filtered.length && (<div className="text-center mt-12"><button onClick={() => setVisible(visible + 6)} data-testid="load-more" className="btn-sharp bg-black text-white rounded-full">Carregar mais</button></div>)}
+          {visible < filtered.length && (<div className="text-center mt-12"><button onClick={() => setVisible(visible + 6)} data-testid="load-more" className="btn-sharp bg-black text-white rounded-full hover:bg-accent-yellow hover:text-black">Carregar mais</button></div>)}
         </div>
       </section>
     </>

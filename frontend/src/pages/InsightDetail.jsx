@@ -105,7 +105,7 @@ export default function InsightDetail() {
 
       <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12"><Reveal>
         <div className="font-display text-4xl md:text-6xl mb-8">Vamos conversar?</div>
-        <div className="flex flex-wrap justify-center gap-3"><Link to="/contato" className="bg-accent-yellow text-black btn-sharp rounded-full">Fale com a agência</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full">Veja cases relacionados</Link></div>
+        <div className="flex flex-wrap justify-center gap-3"><Link to="/contato" className="bg-accent-yellow text-black btn-sharp rounded-full hover:bg-white transition-colors">Fale com a agência</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black transition-colors">Veja cases relacionados</Link></div>
       </Reveal></div></section>
     </>
   );

@@ -89,12 +89,12 @@ export default function Header({ onOpenCommand }) {
               ))}
             </nav>
             <div className="mt-auto flex flex-col gap-3">
-              <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full">WhatsApp</a>
-              <Link to="/contato?intent=client" className="bg-accent-yellow text-black px-5 py-3 text-center font-semibold rounded-full">{t.cta.client}</Link>
-              <Link to="/contato?intent=partner" className="bg-white text-black px-5 py-3 text-center font-semibold rounded-full">{t.cta.partner}</Link>
+              <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-yellow transition-colors">WhatsApp</a>
+              <Link to="/contato?intent=client" className="bg-accent-yellow text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-white transition-colors">{t.cta.client}</Link>
+              <Link to="/contato?intent=partner" className="bg-white text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-orange hover:text-white transition-colors">{t.cta.partner}</Link>
               <div className="flex gap-2 mt-2 justify-center">
                 {["pt","en","es"].map((l) => (
-                  <button key={l} onClick={() => setLang(l)} className={`px-3 py-1 text-xs rounded-full border ${lang===l?"bg-white text-black":"border-white/30"}`}>{l.toUpperCase()}</button>
+                  <button key={l} onClick={() => setLang(l)} className={`px-3 py-1 text-xs rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>
                 ))}
               </div>
             </div>

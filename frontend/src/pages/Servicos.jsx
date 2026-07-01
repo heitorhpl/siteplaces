@@ -48,7 +48,7 @@ export default function Servicos() {
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{t.pages?.servicosEyebrow || "Serviços"}</div>
             <h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">{t.pages?.servicosTitle || "Soluções de ponta a ponta para o incorporador."}</h1>
             <p className="mt-6 max-w-2xl text-lg text-neutral-700">{t.pages?.servicosSubtitle || "Uma gama de projetos que cobre desde o desenvolvimento do produto até a sustentação comercial — sempre alinhados ao método Construção de Valor do Lugar."}</p>
-            <button onClick={() => { setRecOpen(true); setRecResult(null); }} className="mt-8 btn-sharp bg-black text-white rounded-full inline-flex" data-testid="open-recommender"><Sparkles className="w-4 h-4 text-accent-yellow" /> {t.pages?.servicosRecommender || "Não sabe qual contratar? Pergunte à IA"}</button>
+            <button onClick={() => { setRecOpen(true); setRecResult(null); }} className="mt-8 btn-sharp bg-black text-white rounded-full inline-flex hover:bg-accent-yellow hover:text-black" data-testid="open-recommender"><Sparkles className="w-4 h-4 text-accent-yellow" /> {t.pages?.servicosRecommender || "Não sabe qual contratar? Pergunte à IA"}</button>
           </Reveal>
         </div>
       </section>
@@ -97,12 +97,12 @@ export default function Servicos() {
               <select data-testid="rec-moment" value={recData.moment} onChange={(e) => setRecData({...recData, moment: e.target.value})} className="w-full border border-black/15 px-4 py-3 rounded-md text-sm">
                 <option value="pre">Pré-lançamento</option><option value="lancamento">Lançamento</option><option value="sustentacao">Sustentação</option><option value="crise">Crise / Estoque</option>
               </select>
-              <button onClick={runRec} disabled={recLoading} data-testid="rec-submit" className="btn-sharp bg-black text-white rounded-full w-full justify-center">{recLoading ? "Analisando..." : "Recomendar serviços"}</button>
+              <button onClick={runRec} disabled={recLoading} data-testid="rec-submit" className="btn-sharp bg-black text-white rounded-full w-full justify-center hover:bg-accent-yellow hover:text-black transition-colors">{recLoading ? "Analisando..." : "Recomendar serviços"}</button>
             </div>) : (<div data-testid="rec-result">
               <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">Recomendamos</div>
               <ul className="space-y-2 mb-4">{recResult.services?.map((s) => <li key={s} className="border-l-2 border-accent-yellow pl-3 text-sm">{s}</li>)}</ul>
               <p className="text-sm text-neutral-600 mb-6">{recResult.why}</p>
-              <button onClick={() => { setRecOpen(false); navigate("/contato?intent=client"); }} className="btn-sharp bg-accent-yellow text-black rounded-full w-full justify-center">Falar com a Places</button>
+              <button onClick={() => { setRecOpen(false); navigate("/contato?intent=client"); }} className="btn-sharp bg-accent-yellow text-black rounded-full w-full justify-center hover:bg-black hover:text-white transition-colors">Falar com a Places</button>
             </div>)}
             <button onClick={() => setRecOpen(false)} className="absolute top-4 right-4 text-neutral-500" data-testid="rec-close">×</button>
           </div>

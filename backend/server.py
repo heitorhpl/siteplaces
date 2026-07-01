@@ -250,9 +250,12 @@ async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_cur
     file_id = str(uuid.uuid4())
     path = f"{APP_NAME}/media/{file_id}.{ext}"
     data = await file.read()
-    if len(data) > 25 * 1024 * 1024:
-        raise HTTPException(413, "Max 25MB per file")
+    # Different limits per media class — videos need more headroom.
     ct = file.content_type or "application/octet-stream"
+    is_video = ct.startswith("video/") or ext in {"mp4", "mov", "webm", "m4v", "avi", "mkv"}
+    max_bytes = 100 * 1024 * 1024 if is_video else 25 * 1024 * 1024
+    if len(data) > max_bytes:
+        raise HTTPException(413, f"Max {max_bytes // (1024*1024)}MB per file (this is {'video' if is_video else 'image/doc'})")
     put_object(path, data, ct)
     rec = {
         "id": file_id, "storage_path": path, "filename": file.filename,
