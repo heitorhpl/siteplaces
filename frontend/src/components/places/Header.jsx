@@ -30,7 +30,7 @@ export default function Header({ onOpenCommand }) {
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "backdrop-blur-xl bg-white/75 border-b border-black/5" : "bg-transparent"}`}
       initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6 }}
     >
-      <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex items-center justify-between" style={{ height: scrolled ? 64 : 88 }}>
+      <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 flex items-center justify-between gap-4" style={{ height: scrolled ? 64 : 88 }}>
         <Link to="/" data-testid="nav-logo" className="font-display text-2xl tracking-tighter flex items-center">
           {branding.logo_url ? (
             <img src={branding.logo_url} alt={branding.brand_name || "Places"} style={{ height: branding.logo_height || 40 }} className="object-contain" />
@@ -39,32 +39,32 @@ export default function Header({ onOpenCommand }) {
           )}
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-9">
+        <nav className="hidden lg:flex items-center gap-6">
           {NAV.map((n) => (
-            <NavLink key={n.key} to={n.path} data-testid={`nav-${n.key}-link`} className={({ isActive }) => `text-sm font-medium link-underline ${isActive ? "text-black" : "text-neutral-700"}`}>
+            <NavLink key={n.key} to={n.path} data-testid={`nav-${n.key}-link`} className={({ isActive }) => `text-sm font-medium link-underline whitespace-nowrap ${isActive ? "text-black" : "text-neutral-700"}`}>
               {t.nav[n.key]}
             </NavLink>
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-3">
-          <button onClick={onOpenCommand} data-testid="search-trigger" aria-label="Buscar" className="flex items-center gap-2 px-3 py-2 border border-black/10 rounded-full text-xs text-neutral-600 hover:bg-black hover:text-white transition-colors">
-            <Search className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Buscar</span> <kbd className="text-[10px] bg-black/10 px-1.5 py-0.5 rounded">⌘K</kbd>
+        <div className="hidden lg:flex items-center gap-2">
+          <button onClick={onOpenCommand} data-testid="search-trigger" aria-label="Buscar" className="flex items-center gap-1.5 px-2.5 py-1.5 border border-black/10 rounded-full text-xs text-neutral-600 hover:bg-black hover:text-white transition-colors">
+            <Search className="w-3.5 h-3.5" /> <kbd className="text-[10px] bg-black/10 px-1.5 py-0.5 rounded">⌘K</kbd>
           </button>
-          <select value={lang} onChange={(e) => setLang(e.target.value)} data-testid="lang-selector" className="text-xs font-medium bg-transparent border border-black/10 rounded-full px-3 py-2 cursor-pointer">
+          <select value={lang} onChange={(e) => setLang(e.target.value)} data-testid="lang-selector" className="text-xs font-medium bg-transparent border border-black/10 rounded-full px-2 py-1.5 cursor-pointer">
             <option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option>
           </select>
-          <a href={whatsHref} target="_blank" rel="noopener noreferrer" data-testid="header-whatsapp" className="flex items-center gap-1.5 text-sm font-medium px-4 py-2.5 border border-black/10 rounded-full hover:bg-accent-green hover:border-transparent transition">
-            <MessageCircle className="w-4 h-4" /> WhatsApp
+          <a href={whatsHref} target="_blank" rel="noopener noreferrer" data-testid="header-whatsapp" className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 border border-black/10 rounded-full hover:bg-accent-green hover:border-transparent transition whitespace-nowrap">
+            <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
           </a>
-          <Link to="/contato?intent=client" data-testid="header-cta-client" className="bg-[#D4FF00] text-black text-sm font-semibold px-5 py-2.5 hover:bg-black hover:text-white transition rounded-full">
+          <Link to="/contato?intent=client" data-testid="header-cta-client" className="bg-[#D4FF00] text-black text-xs font-semibold px-3 py-1.5 hover:bg-black hover:text-white transition rounded-full whitespace-nowrap">
             {t.cta.client}
           </Link>
-          <Link to="/contato?intent=partner" data-testid="header-cta-partner" className="bg-black text-white text-sm font-semibold px-5 py-2.5 hover:bg-accent-orange transition rounded-full">
+          <Link to="/contato?intent=partner" data-testid="header-cta-partner" className="bg-black text-white text-xs font-semibold px-3 py-1.5 hover:bg-accent-orange transition rounded-full whitespace-nowrap">
             {t.cta.partner}
           </Link>
-          <Link to="/cliente" data-testid="header-cta-cliente" className="flex items-center gap-1.5 bg-accent-orange text-white text-sm font-semibold px-5 py-2.5 hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition rounded-full">
-            <UserCircle2 className="w-4 h-4" /> {t.cta.clientArea || "Área do Cliente"}
+          <Link to="/cliente" data-testid="header-cta-cliente" className="flex items-center gap-1 bg-accent-orange text-white text-xs font-semibold px-3 py-1.5 hover:bg-black hover:text-accent-orange border border-accent-orange transition rounded-full whitespace-nowrap">
+            <UserCircle2 className="w-3.5 h-3.5" /> {t.cta.clientArea || "Área do Cliente"}
           </Link>
         </div>
 

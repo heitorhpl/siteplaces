@@ -407,8 +407,9 @@ def register_client_routes(db: AsyncIOMotorDatabase):
     @router.post("/auth/login")
     async def client_login(payload: ClientLogin, request: Request, response: Response):
         email = payload.email.lower().strip()
-        # brute force check
-        ip = request.client.host if request.client else "-"
+        # brute force check — use X-Forwarded-For (first hop) so K8s ingress doesn't split attempts
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        ip = fwd or (request.client.host if request.client else "-")
         ident = f"{ip}:{email}"
         rec = await db.cms_client_login_attempts.find_one({"identifier": ident})
         if rec and rec.get("count", 0) >= 5:
@@ -596,12 +597,11 @@ def register_client_routes(db: AsyncIOMotorDatabase):
         # Cliente aprova/reprova ponto de validação. Payload: {approved: bool, notes: str}
         ev = await db.cms_client_timeline_events.find_one({"id": event_id}, {"_id": 0})
         if not ev:
-            raise HTTPException(404)
-        camp = await db.cms_client_timeline_events.find_one({"id": ev.get("campaign_id")})
+            raise HTTPException(404, "Evento não encontrado")
         # Confirm campaign belongs to this client
         c2 = await db.cms_client_campaigns.find_one({"id": ev.get("campaign_id"), "client_id": user["id"]})
         if not c2:
-            raise HTTPException(403)
+            raise HTTPException(403, "Evento não pertence ao cliente")
         approval = {
             "approval_status": "approved" if payload.get("approved") else "rejected",
             "approval_by": user["email"], "approval_at": _now_iso(),
