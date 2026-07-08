@@ -6,9 +6,10 @@ import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
 import VideoEmbed from "@/components/places/VideoEmbed";
+import BrazilRadarMap from "@/components/places/BrazilRadarMap";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
-import { Play, ExternalLink, Search, Linkedin } from "lucide-react";
+import { Play, ExternalLink, Search, Linkedin, MapPin, Compass, Lightbulb, Target, Rocket, Award } from "lucide-react";
 
 const SAFE_HTML_OPTS = {
   ALLOWED_TAGS: ["em", "strong", "span", "i", "b", "br"],
@@ -16,8 +17,14 @@ const SAFE_HTML_OPTS = {
 };
 const sanitize = (html) => DOMPurify.sanitize(html || "", SAFE_HTML_OPTS);
 
+function isoToFlag(iso2) {
+  if (!iso2 || iso2.length !== 2) return "🏳";
+  const A = 0x1F1E6;
+  return String.fromCodePoint(A + iso2.toUpperCase().charCodeAt(0) - 65, A + iso2.toUpperCase().charCodeAt(1) - 65);
+}
+
 export default function Sobre() {
-  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [] } = useContent();
+  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
   const { t } = useLang();
   const FOUNDERS = home_sections?.founders || [];
   const [year, setYear] = useState("2026");
@@ -108,16 +115,24 @@ export default function Sobre() {
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{SO.pillars_eyebrow || "Nosso Método"}</div><h2 className="font-display text-4xl md:text-6xl mb-16 max-w-3xl">{SO.pillars_title || "Quatro pilares da Construção de Valor do Lugar."}</h2></Reveal>
           <div className="grid md:grid-cols-2 gap-6">
-            {PILLARS.map((p, i) => (
+            {PILLARS.map((p, i) => {
+              const ICONS = { compass: Compass, lightbulb: Lightbulb, target: Target, rocket: Rocket, award: Award, mapPin: MapPin };
+              const iconKey = pillar_icons[String(p.n)] || ["compass", "lightbulb", "target", "rocket"][i] || "compass";
+              const IconComp = ICONS[iconKey] || Compass;
+              return (
               <Reveal key={p.n} delay={i * 0.08}>
                 <div className="border border-white/10 p-8 hover:border-accent-yellow transition group h-full" data-testid={`pillar-${i}`}>
                   <div className="flex items-start gap-5">
-                    <span className="font-display text-5xl" style={{ color: p.color }}>{p.n}</span>
+                    <div className="flex flex-col items-center gap-3">
+                      <IconComp className="w-10 h-10" style={{ color: p.color }} strokeWidth={1.2} data-testid={`pillar-icon-${i}`} />
+                      <span className="font-display text-5xl" style={{ color: p.color }}>{p.n}</span>
+                    </div>
                     <div><div className="font-display text-2xl">{p.title}</div><div className="text-sm text-neutral-400 mt-1">{p.subtitle}</div><p className="mt-4 text-sm text-neutral-300 leading-relaxed">{p.text}</p></div>
                   </div>
                 </div>
               </Reveal>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -195,6 +210,43 @@ export default function Sobre() {
             </table>
           </div>
           <div className="mt-8"><Link to="/cases" className="btn-sharp bg-black text-white rounded-full hover:bg-accent-yellow hover:text-black" data-testid="history-see-cases">Ver cases →</Link></div>
+        </div>
+      </section>
+
+      {/* BRAZIL MAP + INTERNATIONAL PRESENCE */}
+      <section className="theme-dark py-24 md:py-32 grain relative overflow-hidden" data-testid="section-presence">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-16">
+            {/* Brazil Radar Map */}
+            <Reveal>
+              <div className="text-xs uppercase tracking-widest text-accent-orange mb-3">Presença Nacional</div>
+              <h2 className="font-display text-3xl md:text-5xl leading-tight mb-2">{brazil_states_map.title || "Onde já estivemos no Brasil"}</h2>
+              <p className="text-neutral-400 mb-8 max-w-md">{brazil_states_map.subtitle || "Mais de 300 lançamentos em 17 estados."}</p>
+              <BrazilRadarMap states={brazil_states_map.states || {}} />
+            </Reveal>
+
+            {/* International */}
+            <Reveal delay={0.2}>
+              <div className="text-xs uppercase tracking-widest text-accent-orange mb-3">Atuação Internacional</div>
+              <h2 className="font-display text-3xl md:text-5xl leading-tight mb-2">{international_presence.title || "Além das fronteiras."}</h2>
+              <p className="text-neutral-400 mb-8 max-w-md">{international_presence.subtitle || "Projetos que atravessam continentes."}</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3" data-testid="intl-grid">
+                {((international_presence.countries && international_presence.countries.length > 0) ? international_presence.countries : [
+                  { name: "Portugal", iso: "PT", projects: 3 },
+                  { name: "Argentina", iso: "AR", projects: 2 },
+                  { name: "Paraguai", iso: "PY", projects: 1 },
+                  { name: "Uruguai", iso: "UY", projects: 1 },
+                ]).map((c, i) => (
+                  <div key={c.iso || c.name || i} className="relative border-2 border-white/15 rounded-lg p-4 hover:border-accent-orange transition-colors group" data-testid={`intl-country-${c.iso || i}`}>
+                    <div className="absolute top-2 right-2 text-2xl leading-none opacity-90">{isoToFlag(c.iso)}</div>
+                    <div className="font-display text-xl mt-8">{c.name}</div>
+                    <div className="text-[11px] text-neutral-500 mt-1">{c.projects || 0} projeto(s)</div>
+                    <div className="text-[10px] font-mono text-neutral-500 mt-1 opacity-60">{c.iso}</div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          </div>
         </div>
       </section>
 

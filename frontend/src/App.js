@@ -17,6 +17,7 @@ import Contato from "@/pages/Contato";
 import Privacidade from "@/pages/Privacidade";
 import NotFound from "@/pages/NotFound";
 import AdminApp from "@/admin/AdminApp";
+import ClienteApp from "@/cliente/ClienteApp";
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
           <LangProvider>
             <Routes>
               <Route path="/admin/*" element={<AdminApp />} />
+              <Route path="/cliente/*" element={<ClienteApp />} />
               <Route element={<Layout />}>
                 <Route path="/" element={<Home />} />
                 <Route path="/sobre" element={<Sobre />} />

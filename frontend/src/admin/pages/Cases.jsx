@@ -1,15 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, API_BASE } from "../lib/api";
+import { api } from "../lib/api";
 import { toast } from "sonner";
 import DropZone from "../components/DropZone";
 import SortableImages from "../components/SortableImages";
-import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
+import ContentBlocksEditor from "../components/ContentBlocksEditor";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Plus, Edit, Trash2, Save, ArrowLeft, GripVertical, X } from "lucide-react";
 
 const EMPTY_CASE = {
   slug: "", title: "", concept: "", developer: "", director: "", type: "", year: new Date().getFullYear(),
-  city: "", state: "", typologies: "", sizes: "", period: "", categories: [], services: [], featured: false,
-  cover: "", gallery: [], video_url: "", situation: "", solution: "", strategy: "", deliveries: "", results: "",
+  city: "", state: "", country: "Brasil", typologies: "", sizes: "", period: "",
+  vgv_estimado: "",
+  categories: [], services: [], featured: false,
+  verticals: [], padrao: "",
+  main_team: [],
+  cover: "", cover_alt: "", gallery: [], video_url: "",
+  situation: "", solution: "", strategy: "", deliveries: "", results: "",
+  quote: { enabled: false, text: "", author: "", role: "", avatar: "" },
+  content_blocks: [],
   meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false,
 };
 
@@ -20,9 +31,36 @@ function resolveSrc(u) {
   return u;
 }
 
+/* ============ LIST WITH DRAG-REORDER ============ */
+
+function SortableCaseRow({ c, onEdit, onRemove }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  return (
+    <div ref={setNodeRef} style={style} className="flex items-center gap-4 border border-black/10 p-3 rounded-md bg-white hover:bg-black/[0.02]" data-testid={`case-row-${c.slug}`}>
+      <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-neutral-400 hover:text-black transition-colors" title="Arrastar para reordenar" data-testid={`case-drag-${c.slug}`}>
+        <GripVertical className="w-4 h-4" />
+      </button>
+      <div className="w-24 h-16 bg-neutral-200 overflow-hidden rounded">
+        {c.cover && <img src={resolveSrc(c.cover)} alt={c.cover_alt || ""} className="w-full h-full object-cover" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="font-semibold truncate">{c.title}</div>
+        <div className="text-xs text-neutral-500 truncate">
+          {c.developer} · {c.year} · {c.city}/{c.state} {c.featured && <span className="ml-2 text-accent-orange">★ destaque</span>}
+        </div>
+      </div>
+      <button onClick={onEdit} className="text-xs border border-black/15 px-3 py-1.5 rounded hover:bg-black/5 transition-colors" data-testid={`case-edit-${c.slug}`}><Edit className="w-3 h-3 inline" /> Editar</button>
+      <button onClick={onRemove} className="text-xs text-red-500 px-3 py-1.5 hover:bg-red-50 rounded transition-colors"><Trash2 className="w-3 h-3 inline" /></button>
+    </div>
+  );
+}
+
 export function CasesList() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const load = async () => { setLoading(true); const { data } = await api.get("/content/cases"); setItems(data); setLoading(false); };
   useEffect(() => { load(); }, []);
@@ -34,26 +72,106 @@ export function CasesList() {
     load();
   };
 
+  const handleReorder = async (e) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const oldIdx = items.findIndex((i) => i.id === active.id);
+    const newIdx = items.findIndex((i) => i.id === over.id);
+    const next = arrayMove(items, oldIdx, newIdx);
+    setItems(next);
+    try {
+      await api.post("/admin/cases/reorder", { ids: next.map((i) => i.id) });
+      toast.success("Ordem salva.");
+    } catch { toast.error("Erro ao salvar ordem."); load(); }
+  };
+
   return (
     <div>
       <div className="flex justify-between items-end mb-6">
-        <h1 className="font-display text-4xl">Cases</h1>
-        <Link to="/admin/cases/new" className="bg-accent-yellow text-black text-sm font-semibold px-4 py-2 rounded-full" data-testid="case-new"><Plus className="w-4 h-4 inline mr-1" /> Novo case</Link>
+        <div>
+          <h1 className="font-display text-4xl">Cases</h1>
+          <p className="text-xs text-neutral-500 mt-1">Arraste os cards pelo <b>ícone à esquerda</b> para reordenar. A ordem é salva automaticamente e reflete no site.</p>
+        </div>
+        <Link to="/admin/cases/new" className="bg-accent-yellow text-black text-sm font-semibold px-4 py-2 rounded-full hover:bg-black hover:text-white transition-colors" data-testid="case-new"><Plus className="w-4 h-4 inline mr-1" /> Novo case</Link>
       </div>
       {loading ? <div className="text-sm text-neutral-500">Carregando…</div> : (
-        <div className="space-y-2" data-testid="cases-list">
-          {items.map((c) => (
-            <div key={c.id} className="flex items-center gap-4 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
-              <div className="w-24 h-16 bg-neutral-200 overflow-hidden rounded">{c.cover && <img src={resolveSrc(c.cover)} alt="" className="w-full h-full object-cover" />}</div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold truncate">{c.title}</div>
-                <div className="text-xs text-neutral-500 truncate">{c.developer} · {c.year} · {c.city}/{c.state} {c.featured && <span className="ml-2 text-accent-orange">★ destaque</span>}</div>
-              </div>
-              <Link to={`/admin/cases/${c.id}`} data-testid={`case-edit-${c.slug}`} className="text-xs border border-black/15 px-3 py-1.5 rounded hover:bg-black/5"><Edit className="w-3 h-3 inline" /> Editar</Link>
-              <button onClick={() => remove(c.id)} className="text-xs text-red-500 px-3 py-1.5 hover:bg-red-50 rounded"><Trash2 className="w-3 h-3 inline" /></button>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleReorder}>
+          <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2" data-testid="cases-list">
+              {items.map((c) => (
+                <SortableCaseRow key={c.id} c={c} onEdit={() => navigate(`/admin/cases/${c.id}`)} onRemove={() => remove(c.id)} />
+              ))}
+              {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use &quot;Importar conteúdo inicial&quot; no dashboard.</div>}
             </div>
-          ))}
-          {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use &quot;Importar conteúdo inicial&quot; no dashboard.</div>}
+          </SortableContext>
+        </DndContext>
+      )}
+    </div>
+  );
+}
+
+/* ============ EDITOR ============ */
+
+function MultiCheckboxes({ options = [], value = [], onChange, testid }) {
+  const toggle = (opt) => {
+    const has = value.includes(opt);
+    onChange(has ? value.filter((v) => v !== opt) : [...value, opt]);
+  };
+  if (!options.length) return <div className="text-xs text-neutral-400">Nenhuma opção. Adicione em <a href="/admin/taxonomies" className="underline">Taxonomias</a>.</div>;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid={testid}>
+      {options.map((opt) => (
+        <label key={opt} className={`text-xs px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${value.includes(opt) ? "bg-accent-yellow border-black text-black font-semibold" : "border-black/15 hover:bg-black/5"}`}>
+          <input type="checkbox" checked={value.includes(opt)} onChange={() => toggle(opt)} className="sr-only" />
+          {opt}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function MainTeamEditor({ team = [], onChange, roleOptions = [] }) {
+  const upd = (i, k, v) => onChange(team.map((t, j) => j === i ? { ...t, [k]: v } : t));
+  const add = () => onChange([...team, { name: "", role: "" }]);
+  const remove = (i) => onChange(team.filter((_, j) => j !== i));
+  return (
+    <div className="space-y-2" data-testid="case-main-team">
+      {team.map((t, i) => (
+        <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2 items-center">
+          <input value={t.name || ""} onChange={(e) => upd(i, "name", e.target.value)} placeholder="Nome" className="border border-black/15 px-3 py-2 rounded text-sm" data-testid={`team-name-${i}`} />
+          <input list={`team-roles-list`} value={t.role || ""} onChange={(e) => upd(i, "role", e.target.value)} placeholder="Função (ex: Direção de Arte)" className="border border-black/15 px-3 py-2 rounded text-sm" data-testid={`team-role-${i}`} />
+          <button onClick={() => remove(i)} className="text-red-500 hover:text-red-700 transition-colors"><Trash2 className="w-4 h-4" /></button>
+        </div>
+      ))}
+      <datalist id="team-roles-list">
+        {roleOptions.map((r) => <option key={r} value={r} />)}
+      </datalist>
+      <button onClick={add} className="text-xs bg-accent-yellow px-3 py-1.5 rounded-full font-semibold hover:bg-black hover:text-white transition-colors" data-testid="team-add"><Plus className="w-3 h-3 inline" /> Adicionar pessoa</button>
+    </div>
+  );
+}
+
+function QuoteEditor({ quote = {}, onChange }) {
+  const upd = (patch) => onChange({ ...quote, ...patch });
+  return (
+    <div className="border border-accent-orange/30 bg-orange-50/30 rounded-md p-4" data-testid="case-quote-editor">
+      <label className="flex items-center gap-2 text-sm mb-3 font-semibold">
+        <input type="checkbox" checked={!!quote.enabled} onChange={(e) => upd({ enabled: e.target.checked })} data-testid="case-quote-enabled" />
+        Incluir citação do cliente nesta página
+      </label>
+      {quote.enabled && (
+        <div className="space-y-3">
+          <textarea value={quote.text || ""} onChange={(e) => upd({ text: e.target.value })} rows={3} placeholder="Depoimento do cliente sobre este case…" className="w-full border border-black/15 px-3 py-2 rounded text-sm" data-testid="case-quote-text" />
+          <div className="grid md:grid-cols-2 gap-3">
+            <input value={quote.author || ""} onChange={(e) => upd({ author: e.target.value })} placeholder="Nome do autor" className="border border-black/15 px-3 py-2 rounded text-sm" data-testid="case-quote-author" />
+            <input value={quote.role || ""} onChange={(e) => upd({ role: e.target.value })} placeholder="Cargo / empresa" className="border border-black/15 px-3 py-2 rounded text-sm" data-testid="case-quote-role" />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500">Avatar (foto redonda do autor)</label>
+            {quote.avatar && <img src={resolveSrc(quote.avatar)} alt="" className="w-12 h-12 rounded-full object-cover my-2" />}
+            <DropZone multiple={false} onUploaded={(f) => upd({ avatar: f.url })} />
+            <input value={quote.avatar || ""} onChange={(e) => upd({ avatar: e.target.value })} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-1" />
+          </div>
         </div>
       )}
     </div>
@@ -67,74 +185,132 @@ export function CaseEditor() {
   const [item, setItem] = useState(EMPTY_CASE);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  // Taxonomies from CMS KVs
+  const [tax, setTax] = useState({ projects: [], verticals: [], padroes: [], countries: [], team_roles: [] });
 
   useEffect(() => {
+    Promise.all([
+      api.get("/content/kv/case_projects").catch(() => ({})),
+      api.get("/content/kv/case_categories").catch(() => ({})), // legacy fallback
+      api.get("/content/kv/verticals").catch(() => ({})),
+      api.get("/content/kv/padroes").catch(() => ({})),
+      api.get("/content/kv/countries").catch(() => ({})),
+      api.get("/content/kv/team_roles").catch(() => ({})),
+    ]).then(([proj, legacy, verticals, padroes, countries, team_roles]) => {
+      const projects = Array.isArray(proj?.data) && proj.data.length ? proj.data : (Array.isArray(legacy?.data) ? legacy.data : []);
+      setTax({
+        projects,
+        verticals: Array.isArray(verticals?.data) ? verticals.data : [],
+        padroes: Array.isArray(padroes?.data) ? padroes.data : [],
+        countries: Array.isArray(countries?.data) ? countries.data : ["Brasil"],
+        team_roles: Array.isArray(team_roles?.data) ? team_roles.data : [],
+      });
+    });
     if (isNew) return;
-    api.get(`/content/cases/${id}`).then(({ data }) => setItem({ ...EMPTY_CASE, ...data })).finally(() => setLoading(false));
+    api.get(`/content/cases/${id}`).then(({ data }) => setItem({ ...EMPTY_CASE, ...data, quote: { ...EMPTY_CASE.quote, ...(data.quote || {}) } })).finally(() => setLoading(false));
   }, [id, isNew]);
 
-  const upd = (k, v) => setItem((s) => ({ ...s, [k]: v }));
+  const upd = (k, v) => setItem((cur) => ({ ...cur, [k]: v }));
 
   const save = async () => {
     setSaving(true);
     try {
       const data = { ...item };
-      // Normalize arrays
-      ["categories", "services", "secondary_keywords"].forEach(k => { if (typeof data[k] === "string") data[k] = data[k].split(",").map(s => s.trim()).filter(Boolean); });
+      ["categories", "services", "secondary_keywords", "verticals"].forEach(k => { if (typeof data[k] === "string") data[k] = data[k].split(",").map(s => s.trim()).filter(Boolean); });
       data.year = Number(data.year);
       data.slug = data.slug || data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      if (isNew) {
-        const { data: created } = await api.post("/admin/cases", data);
-        toast.success("Case criado.");
-        navigate(`/admin/cases/${created.id}`);
-      } else {
-        await api.put(`/admin/cases/${id}`, data);
-        toast.success("Salvo. Versão anterior preservada.");
-      }
-    } catch (e) {
-      toast.error("Erro ao salvar.");
-    } finally { setSaving(false); }
+      if (isNew) { await api.post("/admin/cases", data); toast.success("Case criado."); }
+      else { await api.put(`/admin/cases/${id}`, data); toast.success("Case atualizado."); }
+      navigate("/admin/cases");
+    } catch (e) { toast.error("Erro ao salvar."); }
+    finally { setSaving(false); }
   };
 
   if (loading) return <div className="text-sm text-neutral-500">Carregando…</div>;
 
   return (
     <div>
-      <div className="flex justify-between items-end mb-6">
+      <div className="flex justify-between items-end mb-6 flex-wrap gap-3">
         <div>
-          <Link to="/admin/cases" className="text-xs text-neutral-500 hover:text-black flex items-center gap-1"><ArrowLeft className="w-3 h-3" /> Voltar</Link>
-          <h1 className="font-display text-3xl mt-1">{isNew ? "Novo case" : item.title || "Editar"}</h1>
+          <Link to="/admin/cases" className="text-xs text-neutral-500 hover:text-black transition-colors"><ArrowLeft className="w-3 h-3 inline" /> Voltar</Link>
+          <h1 className="font-display text-4xl mt-1">{isNew ? "Novo case" : item.title || "Editando case"}</h1>
         </div>
-        <div className="flex gap-2">
-          {!isNew && item.slug && (<a href={`/cases/${item.slug}`} target="_blank" rel="noopener noreferrer" data-testid="case-preview" className="text-sm border border-black/15 px-4 py-2.5 rounded-full hover:bg-black/5">Pré-visualizar ↗</a>)}
-          <button onClick={save} disabled={saving} data-testid="case-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}</button>
-        </div>
+        <button onClick={save} disabled={saving} data-testid="case-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange transition-colors disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}</button>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_320px] gap-8">
+        <div className="space-y-4">
           <Field label="Título" v={item.title} on={(v) => upd("title", v)} testid="case-title" />
-          <Field label="Slug (URL)" v={item.slug} on={(v) => upd("slug", v)} placeholder="auto-gerado se vazio" testid="case-slug" />
-          <Field label="Conceito/headline" v={item.concept} on={(v) => upd("concept", v)} />
-          <div className="grid grid-cols-2 gap-3">
+          <Field label="Slug (opcional — gerado a partir do título)" v={item.slug} on={(v) => upd("slug", v)} testid="case-slug" />
+          <Area label="Conceito / lead" v={item.concept} on={(v) => upd("concept", v)} />
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Field label="Incorporadora" v={item.developer} on={(v) => upd("developer", v)} />
-            <Field label="Direção (nome de quem dirigiu)" v={item.director} on={(v) => upd("director", v)} testid="case-director" />
-            <Field label="Tipo" v={item.type} on={(v) => upd("type", v)} />
+            <Field label="Direção (Direção geral do projeto)" v={item.director} on={(v) => upd("director", v)} />
             <Field label="Cidade" v={item.city} on={(v) => upd("city", v)} />
             <Field label="Estado (UF)" v={item.state} on={(v) => upd("state", v)} />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <label className="text-xs text-neutral-500">País</label>
+              <select value={item.country || "Brasil"} onChange={(e) => upd("country", e.target.value)} className="w-full border border-black/15 px-3 py-2 rounded text-sm bg-white" data-testid="case-country">
+                {(tax.countries.length ? tax.countries : ["Brasil"]).map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
             <Field label="Ano" type="number" v={item.year} on={(v) => upd("year", v)} />
-            <Field label="Período" v={item.period} on={(v) => upd("period", v)} />
             <Field label="Tipologias" v={item.typologies} on={(v) => upd("typologies", v)} />
             <Field label="Metragens" v={item.sizes} on={(v) => upd("sizes", v)} />
           </div>
-          <Field label="Categorias (vírgulas)" v={Array.isArray(item.categories) ? item.categories.join(", ") : item.categories} on={(v) => upd("categories", v)} testid="case-categories" />
-          <Field label="Serviços (vírgulas)" v={Array.isArray(item.services) ? item.services.join(", ") : item.services} on={(v) => upd("services", v)} />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Field label="Período" v={item.period} on={(v) => upd("period", v)} />
+            <Field label="VGV Estimado (ex: R$ 250M)" v={item.vgv_estimado} on={(v) => upd("vgv_estimado", v)} testid="case-vgv" />
+            <div>
+              <label className="text-xs text-neutral-500">Padrão</label>
+              <select value={item.padrao || ""} onChange={(e) => upd("padrao", e.target.value)} className="w-full border border-black/15 px-3 py-2 rounded text-sm bg-white" data-testid="case-padrao">
+                <option value="">— selecione —</option>
+                {tax.padroes.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Vertical</label>
+              <select value={(item.verticals && item.verticals[0]) || ""} onChange={(e) => upd("verticals", e.target.value ? [e.target.value] : [])} className="w-full border border-black/15 px-3 py-2 rounded text-sm bg-white" data-testid="case-vertical">
+                <option value="">— selecione —</option>
+                {tax.verticals.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-neutral-500 block mb-2">Projeto (marque um ou mais — ex: Branding + Lançamento)</label>
+            <MultiCheckboxes options={tax.projects} value={item.categories || []} onChange={(v) => upd("categories", v)} testid="case-projects" />
+          </div>
+
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.featured} onChange={(e) => upd("featured", e.target.checked)} data-testid="case-featured" /> Marcar como case em destaque na Home</label>
+
+          <hr className="my-2" />
+          <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700">Ficha do produto</div>
           <Area label="Situação" v={item.situation} on={(v) => upd("situation", v)} />
           <Area label="Solução" v={item.solution} on={(v) => upd("solution", v)} />
           <Area label="Estratégia" v={item.strategy} on={(v) => upd("strategy", v)} />
           <Area label="Entregas" v={item.deliveries} on={(v) => upd("deliveries", v)} />
           <Area label="Resultados" v={item.results} on={(v) => upd("results", v)} />
+
+          {/* Equipe principal */}
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Equipe Principal (aparece na ficha, abaixo de Direção)</label>
+            <MainTeamEditor team={item.main_team || []} onChange={(v) => upd("main_team", v)} roleOptions={tax.team_roles} />
+          </div>
+
+          {/* Citação do cliente */}
+          <QuoteEditor quote={item.quote || {}} onChange={(v) => upd("quote", v)} />
+
+          {/* Content Blocks — o coração da página */}
+          <hr className="my-2" />
+          <div>
+            <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-2">Conteúdo visual do case</div>
+            <p className="text-xs text-neutral-500 mb-4">Adicione blocos de <b>imagem</b>, <b>vídeo</b>, <b>dupla</b> (2 mídias lado a lado) ou <b>galeria</b> (múltiplas em grid). Arraste pelo ícone à esquerda para reordenar. Cada bloco tem um controle de <b>espaço abaixo</b> em pixels.</p>
+            <ContentBlocksEditor blocks={item.content_blocks || []} onChange={(v) => upd("content_blocks", v)} testidPrefix="case-content-blocks" />
+          </div>
 
           {/* ============ SEO (Advanced) ============ */}
           <div className="border border-accent-orange/30 bg-orange-50/40 rounded-md p-4 mt-4" data-testid="case-seo-section">
@@ -145,25 +321,25 @@ export function CaseEditor() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-neutral-500 flex justify-between"><span>Meta title (50-60 caracteres)</span><span className="font-mono">{(item.meta_title || "").length}/60</span></label>
-                <input value={item.meta_title || ""} onChange={(e) => upd("meta_title", e.target.value)} data-testid="case-meta-title" placeholder="Ex: Reserva Jardins — 87% vendido em 90 dias | Case Places" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                <input value={item.meta_title || ""} onChange={(e) => upd("meta_title", e.target.value)} data-testid="case-meta-title" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
               </div>
               <div>
                 <label className="text-xs text-neutral-500 flex justify-between"><span>Meta description (155-160 caracteres)</span><span className="font-mono">{(item.meta_description || "").length}/160</span></label>
-                <textarea value={item.meta_description || ""} onChange={(e) => upd("meta_description", e.target.value)} rows={2} data-testid="case-meta-desc" placeholder="Resumo persuasivo — números + resultado." className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                <textarea value={item.meta_description || ""} onChange={(e) => upd("meta_description", e.target.value)} rows={2} data-testid="case-meta-desc" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
               </div>
               <div className="grid md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-neutral-500">Palavra-chave principal</label>
-                  <input value={item.main_keyword || ""} onChange={(e) => upd("main_keyword", e.target.value)} data-testid="case-main-kw" placeholder="ex: lançamento residencial goiânia" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                  <input value={item.main_keyword || ""} onChange={(e) => upd("main_keyword", e.target.value)} data-testid="case-main-kw" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
                 </div>
                 <div>
                   <label className="text-xs text-neutral-500">Palavras-chave secundárias (vírgulas)</label>
-                  <input value={Array.isArray(item.secondary_keywords) ? item.secondary_keywords.join(", ") : (item.secondary_keywords || "")} onChange={(e) => upd("secondary_keywords", e.target.value)} data-testid="case-secondary-kw" placeholder="alto padrão, VGV, apartamento" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                  <input value={Array.isArray(item.secondary_keywords) ? item.secondary_keywords.join(", ") : (item.secondary_keywords || "")} onChange={(e) => upd("secondary_keywords", e.target.value)} data-testid="case-secondary-kw" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
                 </div>
               </div>
               <div>
-                <label className="text-xs text-neutral-500">Imagem OG específica (URL 1200×630 — usa a Capa se vazio)</label>
-                <input value={item.og_image || ""} onChange={(e) => upd("og_image", e.target.value)} data-testid="case-og-image" placeholder="URL customizada opcional" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                <label className="text-xs text-neutral-500">Imagem OG (URL 1200×630 — usa a Capa se vazio)</label>
+                <input value={item.og_image || ""} onChange={(e) => upd("og_image", e.target.value)} data-testid="case-og-image" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
               </div>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!item.noindex} onChange={(e) => upd("noindex", e.target.checked)} data-testid="case-noindex" /> Marcar este case como <code>noindex</code></label>
             </div>
@@ -173,19 +349,22 @@ export function CaseEditor() {
         <aside className="space-y-6">
           <div>
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Capa</div>
-            {item.cover && <img src={resolveSrc(item.cover)} alt="" className="w-full aspect-video object-cover rounded mb-2" />}
+            {item.cover && <img src={resolveSrc(item.cover)} alt={item.cover_alt || ""} className="w-full aspect-video object-cover rounded mb-2" />}
             <DropZone multiple={false} onUploaded={(f) => upd("cover", f.url)} />
-            <input value={item.cover || ""} onChange={(e) => upd("cover", e.target.value)} placeholder="ou cole uma URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-2" data-testid="case-cover-url" />
+            <input value={item.cover || ""} onChange={(e) => upd("cover", e.target.value)} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-2" data-testid="case-cover-url" />
+            <label className="text-[10px] text-neutral-500 block mt-2">Alt da capa (acessibilidade + SEO)</label>
+            <input value={item.cover_alt || ""} onChange={(e) => upd("cover_alt", e.target.value)} placeholder="Descrição da imagem" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded" data-testid="case-cover-alt" />
           </div>
           <div>
-            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2 flex justify-between items-center"><span>Galeria · arraste para reordenar</span><span className="text-[10px] text-neutral-400">{(item.gallery || []).length} fotos</span></div>
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2 flex justify-between items-center"><span>Galeria legada · ordenável</span><span className="text-[10px] text-neutral-400">{(item.gallery || []).length} fotos</span></div>
+            <p className="text-[10px] text-neutral-400 mb-2">Legada — hoje a galeria vive dentro dos <b>blocos de conteúdo</b>. Este campo continua funcionando para cases antigos.</p>
             <SortableImages items={item.gallery || []} onChange={(arr) => upd("gallery", arr)} />
             <div className="mt-3"><DropZone multiple onUploaded={(arr) => upd("gallery", [...(item.gallery || []), ...arr.map((a) => a.url)])} /></div>
           </div>
           <div>
-            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Vídeo do case</div>
-            <p className="text-[10px] text-neutral-400 mb-2">Cole a URL do YouTube (ex: https://youtu.be/XXXX) OU faça upload de MP4/WebM abaixo. O vídeo aparece no topo da página, mesma proporção 16:9 da capa.</p>
-            <input value={item.video_url || ""} onChange={(e) => upd("video_url", e.target.value)} placeholder="URL do YouTube, Vimeo ou vídeo direto" data-testid="case-video-url" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mb-2 font-mono" />
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">Vídeo Principal</div>
+            <p className="text-[10px] text-neutral-400 mb-2">Aparece no topo da página do case (16:9). Aceita YouTube, Vimeo ou upload direto.</p>
+            <input value={item.video_url || ""} onChange={(e) => upd("video_url", e.target.value)} placeholder="URL YouTube/Vimeo ou vídeo direto" data-testid="case-video-url" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mb-2 font-mono" />
             <DropZone multiple={false} accept={{ "video/*": [".mp4", ".webm", ".mov", ".m4v"] }} hint="Vídeos · até 100MB" onUploaded={(f) => upd("video_url", f.url)} />
           </div>
         </aside>

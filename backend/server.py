@@ -176,7 +176,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons"]
 
 
 @api_router.get("/content/public-config")
@@ -804,7 +804,22 @@ async def get_status_checks():
     return items
 
 
+# ============ CLIENT AREA (Portal do Cliente) ============
+# Register client-facing routes (/api/client/*) and admin-side management routes.
+from client_area import router as client_router, register_client_routes, register_admin_client_routes  # noqa
+from fastapi import APIRouter as _APIRouter
+_client_admin_router = _APIRouter(prefix="/api/admin")
+register_client_routes(db)
+register_admin_client_routes(_client_admin_router, db, get_current_admin)
+
+
+# Extend KV_KEYS whitelist with client-area keys
+KV_KEYS.extend(["client_briefing_config", "client_integrations", "client_area_config"])
+
+
+app.include_router(_client_admin_router)
 app.include_router(api_router)
+app.include_router(client_router)
 
 
 # ============ SEO — sitemap.xml & robots.txt ============

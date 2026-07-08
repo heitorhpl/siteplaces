@@ -22,6 +22,8 @@ const EMPTY_POPUP = {
   title: "",
   body: "",
   image: "",
+  video_url: "",
+  media_type: "image", // "image" | "video"
   cta_label: "",
   cta_url: "",
   cta_bg: "#D4FF00",
@@ -138,10 +140,31 @@ export default function PopupsEditor() {
                 <F label="Título" v={p.title} on={(v) => upd(i, "title", v)} testid={`popup-title-${i}`} />
                 <T label="Corpo (parágrafo)" v={p.body} on={(v) => upd(i, "body", v)} rows={3} testid={`popup-body-${i}`} />
                 <div>
-                  <label className="text-xs text-neutral-500">Imagem (meio do popup, aspect 16:9)</label>
-                  {p.image && <img src={resolveSrc(p.image)} alt="" className="w-full aspect-video object-cover rounded my-2 border border-black/10" />}
-                  <DropZone multiple={false} onUploaded={(f) => upd(i, "image", f.url)} />
-                  <input value={p.image || ""} onChange={(e) => upd(i, "image", e.target.value)} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-1" data-testid={`popup-image-${i}`} />
+                  <label className="text-xs text-neutral-500">Mídia (meio do popup, 16:9)</label>
+                  <div className="flex gap-2 mt-1 mb-2">
+                    {["image", "video"].map((mt) => (
+                      <button key={mt} type="button" onClick={() => upd(i, "media_type", mt)}
+                        className={`text-[11px] px-3 py-1 rounded-full transition ${(p.media_type || "image") === mt ? "bg-black text-white" : "border border-black/15 hover:bg-black/5"}`}
+                        data-testid={`popup-media-type-${i}-${mt}`}>
+                        {mt === "image" ? "Imagem" : "Vídeo"}
+                      </button>
+                    ))}
+                  </div>
+                  {(p.media_type || "image") === "image" ? (
+                    <>
+                      {p.image && <img src={resolveSrc(p.image)} alt="" className="w-full aspect-video object-cover rounded my-2 border border-black/10" />}
+                      <DropZone multiple={false} onUploaded={(f) => upd(i, "image", f.url)} />
+                      <input value={p.image || ""} onChange={(e) => upd(i, "image", e.target.value)} placeholder="ou URL" className="w-full text-xs border border-black/15 px-2 py-1.5 rounded mt-1" data-testid={`popup-image-${i}`} />
+                    </>
+                  ) : (
+                    <>
+                      <input value={p.video_url || ""} onChange={(e) => upd(i, "video_url", e.target.value)} placeholder="URL do YouTube ou upload"
+                        className="w-full text-xs border border-black/15 px-2 py-1.5 rounded" data-testid={`popup-video-url-${i}`} />
+                      <div className="my-2 text-[11px] text-neutral-500">Ou faça upload direto (MP4/WebM até 100MB):</div>
+                      <DropZone multiple={false} onUploaded={(f) => upd(i, "video_url", f.url)} />
+                      <div className="mt-1 text-[10px] text-neutral-400">Suporta: YouTube, Vimeo, ou vídeo próprio</div>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="space-y-3">

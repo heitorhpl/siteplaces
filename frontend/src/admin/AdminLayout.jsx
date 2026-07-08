@@ -1,7 +1,7 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle, LayoutGrid, ShieldCheck, DollarSign, FolderKanban, Send, Zap, Plug, Flag, Map } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
@@ -10,7 +10,11 @@ const NAV_ITEMS = [
   { to: "/admin/analytics", label: "Analytics & Pixels", icon: LineChart },
   { to: "/admin/seo", label: "SEO Global", icon: Search },
   { to: "/admin/popups", label: "Popups por tempo", icon: BellRing },
+  { to: "/admin/hero-cases", label: "Hero & Cases Layout", icon: LayoutGrid },
+  { to: "/admin/brazil-map", label: "Mapa do Brasil", icon: Map },
+  { to: "/admin/international", label: "Atuação Internacional", icon: Flag },
   { to: "/admin/mordomo", label: "Mordomo — Perguntas", icon: HelpCircle },
+  { to: "/admin/taxonomies", label: "Taxonomias", icon: Layers },
   { to: "/admin/contact", label: "Contato & Presença", icon: Phone },
   { to: "/admin/contact-extras", label: "Mapa & Fachada", icon: MapPin },
   { to: "/admin/footer", label: "Rodapé", icon: Anchor },
@@ -32,6 +36,15 @@ const NAV_ITEMS = [
   { to: "/admin/clients", label: "Clientes", icon: Building2 },
   { to: "/admin/history", label: "Histórico", icon: History },
   { to: "/admin/concierge", label: "Mordomo — Leads", icon: Sparkles, group: "Engajamento" },
+  { to: "/admin/clients-auth", label: "Clientes (Login)", icon: ShieldCheck, group: "Área do Cliente" },
+  { to: "/admin/client-products", label: "Produtos Imobiliários", icon: Building2 },
+  { to: "/admin/client-campaigns", label: "Campanhas por Produto", icon: FolderKanban },
+  { to: "/admin/client-documents", label: "Repositório Docs", icon: FileText },
+  { to: "/admin/client-financials", label: "Financeiro", icon: DollarSign },
+  { to: "/admin/client-timeline", label: "Linhas do Tempo", icon: CalendarRange },
+  { to: "/admin/client-demands", label: "Demandas Recebidas", icon: Send },
+  { to: "/admin/client-briefing", label: "Config Briefing", icon: Zap },
+  { to: "/admin/client-integrations", label: "Integrações Externas", icon: Plug },
   { to: "/admin/media", label: "Mídia", icon: Image, group: "Sistema" },
   { to: "/admin/versions", label: "Versões", icon: GitBranch },
   { to: "/admin/users", label: "Usuários", icon: UserCog },

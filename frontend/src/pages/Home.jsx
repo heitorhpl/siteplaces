@@ -8,6 +8,7 @@ import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import TestimonialsMarquee from "@/components/places/TestimonialsMarquee";
 import SEO from "@/components/places/SEO";
+import RotatingHero from "@/components/places/RotatingHero";
 import { useLang } from "@/lib/lang";
 import { useContent } from "@/lib/content";
 
@@ -32,10 +33,14 @@ export default function Home() {
             <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-neutral-500 mb-6">
               <span className="w-8 h-px bg-black/30" /> The Real Estate Legacy <span className="px-2 py-0.5 bg-black text-white text-[10px]">Google Partner</span>
             </div>
-            <h1 className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-8xl leading-[0.95] max-w-5xl">
-              Seu empreendimento com <span className="text-accent-orange">narrativa potente</span> e solução <em className="not-italic">completa</em> para ganhar o mercado.
-            </h1>
-            <p className="mt-8 max-w-2xl text-base md:text-lg text-neutral-700 leading-relaxed">{t.hero.subheadline}</p>
+            <RotatingHero
+              items={home_sections?.hero_rotation || []}
+              intervalSeconds={Number(home_sections?.hero_rotation_seconds) || 6}
+              fallback={{
+                title_html: "Seu empreendimento com <span class=\"text-accent-orange\">narrativa potente</span> e solução <em class=\"not-italic\">completa</em> para ganhar o mercado.",
+                subtitle: t.hero.subheadline,
+              }}
+            />
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <Link to="/sobre" data-testid="hero-cta-approach" className="btn-sharp bg-black text-white hover:bg-accent-yellow hover:text-black rounded-full">{t.cta.approach} <ArrowRight className="w-4 h-4" /></Link>
               <Link to="/cases" data-testid="hero-cta-legacy" className="btn-sharp border border-black/20 hover:bg-black hover:text-white rounded-full">{t.cta.legacy}</Link>

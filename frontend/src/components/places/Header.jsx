@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, MessageCircle, Search } from "lucide-react";
+import { Menu, X, MessageCircle, Search, UserCircle2 } from "lucide-react";
 import { useContent } from "@/lib/content";
 import { SITE as SITE_DEFAULT, NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
@@ -63,6 +63,9 @@ export default function Header({ onOpenCommand }) {
           <Link to="/contato?intent=partner" data-testid="header-cta-partner" className="bg-black text-white text-sm font-semibold px-5 py-2.5 hover:bg-accent-orange transition rounded-full">
             {t.cta.partner}
           </Link>
+          <Link to="/cliente" data-testid="header-cta-cliente" className="flex items-center gap-1.5 bg-accent-orange text-white text-sm font-semibold px-5 py-2.5 hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition rounded-full">
+            <UserCircle2 className="w-4 h-4" /> {t.cta.clientArea || "Área do Cliente"}
+          </Link>
         </div>
 
         <button className="lg:hidden p-2" onClick={() => setMobileOpen(true)} data-testid="mobile-menu-trigger" aria-label="Menu">
@@ -92,6 +95,7 @@ export default function Header({ onOpenCommand }) {
               <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-yellow transition-colors">WhatsApp</a>
               <Link to="/contato?intent=client" className="bg-accent-yellow text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-white transition-colors">{t.cta.client}</Link>
               <Link to="/contato?intent=partner" className="bg-white text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-orange hover:text-white transition-colors">{t.cta.partner}</Link>
+              <Link to="/cliente" className="bg-accent-orange text-white px-5 py-3 text-center font-semibold rounded-full hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition-colors">{t.cta.clientArea || "Área do Cliente"}</Link>
               <div className="flex gap-2 mt-2 justify-center">
                 {["pt","en","es"].map((l) => (
                   <button key={l} onClick={() => setLang(l)} className={`px-3 py-1 text-xs rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>

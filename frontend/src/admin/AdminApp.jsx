@@ -30,6 +30,19 @@ import TimelineEditor from "./pages/TimelineEditor";
 import SEOEditor from "./pages/SEOEditor";
 import PopupsEditor from "./pages/PopupsEditor";
 import ConciergeEditor from "./pages/ConciergeEditor";
+import TaxonomiesEditor from "./pages/TaxonomiesEditor";
+import HeroCasesEditor from "./pages/HeroCasesEditor";
+import ClientsAuthEditor from "./pages/ClientsAuthEditor";
+import ClientProductsEditor from "./pages/ClientProductsEditor";
+import ClientCampaignsEditor from "./pages/ClientCampaignsEditor";
+import ClientDocumentsEditor from "./pages/ClientDocumentsEditor";
+import ClientFinancialsEditor from "./pages/ClientFinancialsEditor";
+import ClientTimelineEditor from "./pages/ClientTimelineEditor";
+import ClientDemandsView from "./pages/ClientDemandsView";
+import ClientBriefingConfigEditor from "./pages/ClientBriefingConfigEditor";
+import ClientIntegrationsEditor from "./pages/ClientIntegrationsEditor";
+import BrazilMapEditor from "./pages/BrazilMapEditor";
+import InternationalPresenceEditor from "./pages/InternationalPresenceEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -70,6 +83,19 @@ export default function AdminApp() {
           <Route path="seo" element={<SEOEditor />} />
           <Route path="popups" element={<PopupsEditor />} />
           <Route path="mordomo" element={<ConciergeEditor />} />
+          <Route path="taxonomies" element={<TaxonomiesEditor />} />
+          <Route path="hero-cases" element={<HeroCasesEditor />} />
+          <Route path="brazil-map" element={<BrazilMapEditor />} />
+          <Route path="international" element={<InternationalPresenceEditor />} />
+          <Route path="clients-auth" element={<ClientsAuthEditor />} />
+          <Route path="client-products" element={<ClientProductsEditor />} />
+          <Route path="client-campaigns" element={<ClientCampaignsEditor />} />
+          <Route path="client-documents" element={<ClientDocumentsEditor />} />
+          <Route path="client-financials" element={<ClientFinancialsEditor />} />
+          <Route path="client-timeline" element={<ClientTimelineEditor />} />
+          <Route path="client-demands" element={<ClientDemandsView />} />
+          <Route path="client-briefing" element={<ClientBriefingConfigEditor />} />
+          <Route path="client-integrations" element={<ClientIntegrationsEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />

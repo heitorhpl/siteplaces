@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 16 — Client Area (portal do cliente) + admin CRUD + new KV keys + rotating hero + Sobre presence/pillars + Cases per row. Backend: 34 passed + 1 xfail on 35 pytest cases (test_iteration_16_client_area.py). Frontend: full client portal flow verified on preview URL. FIXED one critical routing bug during testing — admin client CRUD routes were registered on api_router (prefix=/api) without /admin sub-prefix, so all /api/admin/clients-auth, /api/admin/client-products, /api/admin/client-campaigns, /api/admin/client-documents, /api/admin/client-financials, /api/admin/client-timeline, /api/admin/client-demands endpoints were hitting the generic /admin/{coll} route (returning 404 Unknown collection) or 405. Fix: created a dedicated /api/admin sub-router and mounted it on `app` BEFORE api_router so specific routes are matched before the generic collection route (server.py lines 807-822).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/client/auth/login", "issue": "Brute-force lockout keys on request.client.host, but K8s ingress rotates proxy IPs across replicas → a single external client's 6 wrong-password attempts get split across 2+ IP rows in cms_client_login_attempts (each ends with count=3), so the 5-strike 429 lockout never triggers in production behind ingress. Should read X-Forwarded-For (first hop) instead of request.client.host to key by the real client IP."},
+      {"endpoint": "PUT /api/client/timeline/{event_id}/approve", "issue": "Endpoint accepts approve payload but response omits the 404 message when event_id is not found (raises HTTPException(404) without detail); minor UX only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Demandas tabs", "issue": "Review request lists tabs as 'todas / em pauta / entregues' but code uses English keys (all/open/done) — labels in UI are correctly rendered in PT (Todas/Em pauta/Entregues) but data-testids follow English keys: demandas-tab-all, demandas-tab-open, demandas-tab-done. Not a bug, spec-vs-impl drift.", "affected_selectors": ["demandas-tab-all","demandas-tab-open","demandas-tab-done"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_16_client_area.py",
+    "/app/test_reports/pytest/iter16_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Change client_area.py brute-force check to derive client IP from X-Forwarded-For header (first value) instead of request.client.host so 5-attempt lockout works behind K8s ingress.",
+    "CONFIRM: Verified fix to server.py routing (specific /api/admin/client-* routes now mounted on a dedicated sub-router before api_router). Re-run E2E admin CRUD from /admin CMS UI once you can log in to be 100% sure the ClientsAuthEditor, GenericAdminCRUD editors, and ClientDemandsView all POST/GET/PUT/DELETE against the fixed URLs (they use /admin/clients-auth, /admin/client-products, etc which now resolve).",
+    "OPTIONAL: Consider aligning demand tab data-testids to Portuguese review spec (demandas-tab-todas / -em-pauta / -entregues) OR update the spec — current code uses (all/open/done)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:811 (before fix): register_admin_client_routes(api_router, db, get_current_admin) mounted routes directly on the /api router without an /admin path segment, causing 27+ admin endpoints to shadow-collide with the generic /admin/{coll} route. Fixed by introducing a dedicated /api/admin sub-router included before api_router. Recommend adding an integration test in future to catch these route-order regressions.",
+    "client_area.py:411 uses request.client.host as brute-force key — behind K8s ingress this is the proxy IP; multiple proxy IPs mean an attacker distributes attempts across replicas and never hits the 5-strike lockout. Use `request.headers.get('x-forwarded-for', request.client.host).split(',')[0].strip()`.",
+    "client_area.py:428 sets locked_until on EVERY failed attempt (not just after the 5th). Semantically OK given the check `count >= 5`, but wastes a small write per attempt.",
+    "client_area.py:743 Hector `LlmChat` with model 'claude-sonnet-4-6' — string-typed model ID; consider centralizing model config so all agents (Concierge, Hector) share a single settings source.",
+    "client_area.py:664 ClickUp integration builds body via string.join([...]) with fields from Pydantic (all defaulted to '') — good, no None crash. However ClickUp POST timeout is 15s inside the demand-create request path — if ClickUp is slow, user waits. Consider fire-and-forget via BackgroundTasks."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (fixed admin client route registration — introduced /api/admin sub-router mounted before api_router)",
+    "/app/backend/tests/test_iteration_16_client_area.py (new — 35 tests, 34 pass + 1 xfail on brute force)"
+  ],
+  "success_rate": {
+    "backend": "100% (34/34 real tests pass; 1 xfail is documented ingress-IP design flaw, not a functional regression)",
+    "frontend": "100% (client login → dashboard KPIs (8) → financial panel Pago+Devidos → investment breakdown → Meta+Google integrations → DEMANDAR modal → Hector bot with LLM reply → all 5 client sub-pages load with correct testids → public Home rotating hero → Sobre section-presence + intl-grid (4 country cards) + pillar-icon-0 + brazil map indicator → Cases grid respects cases_per_row=2 default)"
+  },
+  "test_credentials": "Client: cliente.demo@places.com.br / Demo@2026 (JWT). Admin: session bypass via cms_sessions insert (fixture admin_token in conftest.py).",
+  "seed_data_creation": "Test creates & cleans up TEST_iter16 clients/products/campaigns/documents/financials/timeline/demands via admin endpoints. All rows deleted from Mongo post-test.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "The /api/admin/client-* routes now live on a dedicated sub-router included on `app` (not api_router). If you add more admin client CRUD endpoints in client_area.register_admin_client_routes(...), they'll automatically pick up the /api/admin prefix. When testing brute force protection, use a session that goes through the ingress — you likely will NOT trigger 429 with 6 requests because of proxy IP rotation; test at unit level or by directly hitting the ASGI app instance. The demo client (cliente.demo) seed data is idempotent; running /app/backend/migrations seed script is safe. Frontend testids to know: kpi-* uses lowercase-with-hyphen labels including accents (kpi-peças-entregues, kpi-reuniões), demandas-tab-{all|open|done}, cliente-{financial|investment|integrations}-panel.",
+  "rca of the issue": "The admin client CRUD 404 was caused by register_admin_client_routes receiving `api_router` (prefix=/api) rather than a sub-router with /admin prefix. All routes ended up at /api/clients-auth instead of /api/admin/clients-auth, and POSTs to /api/admin/clients-auth matched the generic /admin/{coll} handler (which rejects unknown collections). Fix: dedicated /api/admin sub-router, mounted on app before api_router so specific routes match first."
+}

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useContent } from "@/lib/content";
 import { useLocation } from "react-router-dom";
+import VideoEmbed from "@/components/places/VideoEmbed";
 
 /**
  * Time-based popups configured via CMS (cms_kv.popups). Each popup has:
@@ -125,7 +126,11 @@ export default function Popups() {
               <X className="w-4 h-4" />
             </button>
 
-            {visible.image && (
+            {visible.media_type === "video" && visible.video_url ? (
+              <div className="w-full aspect-[16/9] overflow-hidden bg-neutral-100" data-testid="popup-video">
+                <VideoEmbed src={visible.video_url} title={visible.title || "popup"} aspect="aspect-video" autoplay muted controls />
+              </div>
+            ) : visible.image && (
               <div className="w-full aspect-[16/9] overflow-hidden bg-neutral-100">
                 <img src={resolveSrc(visible.image)} alt="" className="w-full h-full object-cover" />
               </div>

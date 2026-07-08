@@ -8,27 +8,43 @@ import SEO from "@/components/places/SEO";
 import { Search, X } from "lucide-react";
 
 export default function Cases() {
-  const { cases: CASES, case_categories: CASE_CATEGORIES } = useContent();
+  const { cases: CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
+  const casesPerRow = Number(home_sections.cases_per_row) || 2;
+  const gridCls = casesPerRow === 4 ? "md:grid-cols-2 lg:grid-cols-4" : casesPerRow === 3 ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2";
   const { t } = useLang();
   const P = t.pages || {};
-  const [type, setType] = useState("");
+  const [project, setProject] = useState("");
+  const [vertical, setVertical] = useState("");
+  const [padrao, setPadrao] = useState("");
+  const [country, setCountry] = useState("");
+  const [state_, setState] = useState("");
+  const [city, setCity] = useState("");
   const [developer, setDeveloper] = useState("");
   const [year, setYear] = useState("");
   const [kw, setKw] = useState("");
   const [visible, setVisible] = useState(6);
 
-  const developers = [...new Set(CASES.map((c) => c.developer))];
+  const projectOpts = (PROJECTS && PROJECTS.length ? PROJECTS : (LEGACY_CATS || []));
+  const developers = [...new Set(CASES.map((c) => c.developer).filter(Boolean))];
   const years = [...new Set(CASES.map((c) => c.year))].sort((a, b) => b - a);
+  const cities = [...new Set(CASES.map((c) => c.city).filter(Boolean))].sort();
+  const states = [...new Set(CASES.map((c) => c.state).filter(Boolean))].sort();
+  const countries = COUNTRIES.length ? COUNTRIES : [...new Set(CASES.map((c) => c.country).filter(Boolean))];
 
   const filtered = useMemo(() => CASES.filter((c) => {
-    if (type && !(c.categories || []).includes(type)) return false;
+    if (project && !(c.categories || []).includes(project)) return false;
+    if (vertical && !(c.verticals || []).includes(vertical)) return false;
+    if (padrao && c.padrao !== padrao) return false;
+    if (country && (c.country || "Brasil") !== country) return false;
+    if (state_ && c.state !== state_) return false;
+    if (city && c.city !== city) return false;
     if (developer && c.developer !== developer) return false;
     if (year && String(c.year) !== year) return false;
     if (kw && !`${c.title} ${c.developer} ${c.city} ${c.concept}`.toLowerCase().includes(kw.toLowerCase())) return false;
     return true;
-  }), [type, developer, year, kw]);
+  }), [CASES, project, vertical, padrao, country, state_, city, developer, year, kw]);
 
-  const clear = () => { setType(""); setDeveloper(""); setYear(""); setKw(""); };
+  const clear = () => { setProject(""); setVertical(""); setPadrao(""); setCountry(""); setState(""); setCity(""); setDeveloper(""); setYear(""); setKw(""); };
   const first = filtered[0];
   const rest = filtered.slice(1, visible);
 
@@ -54,11 +70,16 @@ export default function Cases() {
       <section className="theme-light pb-24">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="border border-black/10 p-4 md:p-5 mb-10 flex flex-wrap items-center gap-3" data-testid="cases-filters">
-            <select value={type} onChange={(e) => setType(e.target.value)} data-testid="filter-type" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Tipo</option>{CASE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={developer} onChange={(e) => setDeveloper(e.target.value)} data-testid="filter-developer" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Incorporadora</option>{developers.map((d) => <option key={d}>{d}</option>)}</select>
-            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="filter-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
+            <select value={project} onChange={(e) => setProject(e.target.value)} data-testid="filter-project" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Projeto</option>{projectOpts.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={vertical} onChange={(e) => setVertical(e.target.value)} data-testid="filter-vertical" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Vertical</option>{VERTICALS.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={padrao} onChange={(e) => setPadrao(e.target.value)} data-testid="filter-padrao" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Padrão</option>{PADROES.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={country} onChange={(e) => setCountry(e.target.value)} data-testid="filter-country" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">País</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={state_} onChange={(e) => setState(e.target.value)} data-testid="filter-state" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Estado</option>{states.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={city} onChange={(e) => setCity(e.target.value)} data-testid="filter-city" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Cidade</option>{cities.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={developer} onChange={(e) => setDeveloper(e.target.value)} data-testid="filter-developer" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Incorporadora</option>{developers.map((d) => <option key={d}>{d}</option>)}</select>
+            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="filter-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
             <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 flex-1 min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="filter-kw" /></div>
-            <button onClick={clear} data-testid="filter-clear" className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md"><X className="w-3 h-3" /> Limpar</button>
+            <button onClick={clear} data-testid="filter-clear" className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md transition-colors"><X className="w-3 h-3" /> Limpar</button>
             <span className="text-xs text-neutral-500 ml-auto">{filtered.length} cases</span>
           </div>
 
@@ -72,7 +93,7 @@ export default function Cases() {
             </Reveal>
           )}
 
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className={`grid gap-6 ${gridCls}`} data-testid="cases-grid">
             {rest.map((c, i) => (
               <Reveal key={c.slug} delay={i * 0.05}>
                 <Link to={`/cases/${c.slug}`} className="group block" data-testid={`case-${c.slug}`}>

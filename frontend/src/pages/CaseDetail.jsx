@@ -6,7 +6,8 @@ import Reveal from "@/components/places/Reveal";
 import CaseAudioPlayer from "@/components/places/CaseAudioPlayer";
 import SEO from "@/components/places/SEO";
 import VideoEmbed from "@/components/places/VideoEmbed";
-import { Sparkles, ChevronRight, Loader2 } from "lucide-react";
+import ContentBlocks from "@/components/places/ContentBlocks";
+import { Sparkles, ChevronRight, Loader2, Quote as QuoteIcon } from "lucide-react";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -90,7 +91,7 @@ export default function CaseDetail() {
             {c.video_url ? (
               <div className="mb-8"><VideoEmbed src={c.video_url} poster={c.cover} title={c.title} aspect="aspect-[16/9]" /></div>
             ) : (
-              <div className="aspect-[16/9] overflow-hidden mb-8"><img src={c.cover} alt={c.title} className="w-full h-full object-cover" /></div>
+              <div className="aspect-[16/9] overflow-hidden mb-8"><img src={c.cover} alt={c.cover_alt || c.title} className="w-full h-full object-cover" /></div>
             )}
           </Reveal>
         </div>
@@ -105,12 +106,27 @@ export default function CaseDetail() {
                 <div><dt className="text-neutral-500 text-xs">{L.empr}</dt><dd className="font-semibold">{c.title}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">{L.inc}</dt><dd>{c.developer}</dd></div>
                 {c.director && <div data-testid="case-director"><dt className="text-neutral-500 text-xs">{L.direction}</dt><dd>{c.director}</dd></div>}
-                <div><dt className="text-neutral-500 text-xs">{L.type}</dt><dd>{c.type}</dd></div>
-                <div><dt className="text-neutral-500 text-xs">{L.cat}</dt><dd>{(c.categories || []).join(", ")}</dd></div>
-                <div><dt className="text-neutral-500 text-xs">{L.loc}</dt><dd>{c.city}/{c.state}</dd></div>
+                {(c.main_team || []).length > 0 && (
+                  <div data-testid="case-main-team">
+                    <dt className="text-neutral-500 text-xs">{L.team || "Equipe Principal"}</dt>
+                    <dd>
+                      <ul className="space-y-0.5 mt-1">
+                        {c.main_team.map((p, i) => (
+                          <li key={`${p.name}-${i}`} className="text-[13px]"><span className="font-medium">{p.name}</span>{p.role && <span className="text-neutral-500"> — {p.role}</span>}</li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+                {c.type && <div><dt className="text-neutral-500 text-xs">{L.type}</dt><dd>{c.type}</dd></div>}
+                <div><dt className="text-neutral-500 text-xs">{L.cat || "Projeto"}</dt><dd>{(c.categories || []).join(", ")}</dd></div>
+                {(c.verticals || []).length > 0 && <div><dt className="text-neutral-500 text-xs">Vertical</dt><dd>{(c.verticals || []).join(", ")}</dd></div>}
+                {c.padrao && <div data-testid="case-padrao"><dt className="text-neutral-500 text-xs">Padrão</dt><dd>{c.padrao}</dd></div>}
+                <div><dt className="text-neutral-500 text-xs">{L.loc}</dt><dd>{c.city}/{c.state}{c.country && c.country !== "Brasil" ? ` · ${c.country}` : ""}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">{L.typologies}</dt><dd>{c.typologies}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">{L.sizes}</dt><dd>{c.sizes || "—"}</dd></div>
                 <div><dt className="text-neutral-500 text-xs">{L.period}</dt><dd>{c.period}</dd></div>
+                {c.vgv_estimado && <div data-testid="case-vgv"><dt className="text-neutral-500 text-xs">VGV Estimado</dt><dd className="font-semibold text-accent-orange">{c.vgv_estimado}</dd></div>}
                 <div><dt className="text-neutral-500 text-xs">{L.services}</dt><dd className="flex flex-wrap gap-1 mt-1">{(c.services || []).map((s) => <span key={s} className="text-[10px] bg-black text-white px-2 py-0.5">{s}</span>)}</dd></div>
               </dl>
               <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs hover:bg-accent-yellow hover:text-black transition-colors">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> {L.summarize}</>}</button>
@@ -128,9 +144,33 @@ export default function CaseDetail() {
         </div>
       </section>
 
-      {c.gallery?.length > 0 && (
+      {/* Client quote block */}
+      {c.quote?.enabled && c.quote?.text && (
+        <section className="theme-light py-16" data-testid="case-quote">
+          <div className="max-w-3xl mx-auto px-6 md:px-12 text-center">
+            <QuoteIcon className="w-16 h-16 text-accent-orange mx-auto mb-6 opacity-80" strokeWidth={1.5} />
+            <blockquote className="font-display text-2xl md:text-3xl leading-tight text-black">&ldquo;{c.quote.text}&rdquo;</blockquote>
+            <div className="mt-8 flex items-center justify-center gap-4">
+              {c.quote.avatar && <img src={c.quote.avatar.startsWith("/api/media/") ? `${process.env.REACT_APP_BACKEND_URL}${c.quote.avatar}` : c.quote.avatar} alt={c.quote.author || ""} className="w-14 h-14 rounded-full object-cover border-2 border-accent-orange" />}
+              <div className="text-left">
+                <div className="font-semibold text-sm">{c.quote.author}</div>
+                {c.quote.role && <div className="text-xs text-neutral-500">{c.quote.role}</div>}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Visual content — new ContentBlocks system (preferred). Falls back to legacy gallery. */}
+      {(c.content_blocks || []).length > 0 ? (
+        <section className="theme-light py-8">
+          <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+            <ContentBlocks blocks={c.content_blocks} />
+          </div>
+        </section>
+      ) : c.gallery?.length > 0 && (
         <section className="theme-light py-16 space-y-8">
-          {(c.gallery || []).map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt="" loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
+          {(c.gallery || []).map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt={c.cover_alt || c.title} loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
         </section>
       )}
 
