@@ -19,7 +19,7 @@ export default function ClientDemandsView() {
     const params = statusFilter ? { status: statusFilter } : {};
     api.get("/admin/client-demands", { params }).then(({ data }) => setList(data));
   };
-  useEffect(load, [statusFilter]);
+  useEffect(() => { load(); }, [statusFilter]);
 
   const setStatus = async (d, s) => {
     await api.put(`/admin/client-demands/${d.id}`, { status: s });

@@ -21,7 +21,7 @@ export default function Demandas() {
     clientApi.get("/demands", { params }).then(({ data }) => setDemands(data));
   };
 
-  useEffect(load, [tab]);
+  useEffect(() => { load(); }, [tab]);
 
   return (
     <div className="space-y-6" data-testid="cliente-demandas-page">

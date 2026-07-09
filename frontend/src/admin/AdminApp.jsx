@@ -41,6 +41,9 @@ import ClientTimelineEditor from "./pages/ClientTimelineEditor";
 import ClientDemandsView from "./pages/ClientDemandsView";
 import ClientBriefingConfigEditor from "./pages/ClientBriefingConfigEditor";
 import ClientIntegrationsEditor from "./pages/ClientIntegrationsEditor";
+import ClientNPSEditor from "./pages/ClientNPSEditor";
+import ClientTalkieEditor from "./pages/ClientTalkieEditor";
+import ClientArchiveEditor from "./pages/ClientArchiveEditor";
 import BrazilMapEditor from "./pages/BrazilMapEditor";
 import InternationalPresenceEditor from "./pages/InternationalPresenceEditor";
 import { Toaster } from "sonner";
@@ -96,6 +99,9 @@ export default function AdminApp() {
           <Route path="client-demands" element={<ClientDemandsView />} />
           <Route path="client-briefing" element={<ClientBriefingConfigEditor />} />
           <Route path="client-integrations" element={<ClientIntegrationsEditor />} />
+          <Route path="client-nps" element={<ClientNPSEditor />} />
+          <Route path="client-talkie" element={<ClientTalkieEditor />} />
+          <Route path="client-archive" element={<ClientArchiveEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />

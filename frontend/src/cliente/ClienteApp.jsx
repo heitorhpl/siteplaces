@@ -11,6 +11,11 @@ import Documentos from "./pages/Documentos";
 import Financeiro from "./pages/Financeiro";
 import Acompanhamento from "./pages/Acompanhamento";
 import Demandas from "./pages/Demandas";
+import RadarOrulo from "./pages/RadarOrulo";
+import RadarFipeZap from "./pages/RadarFipeZap";
+import IBGE from "./pages/IBGE";
+import Arquivo from "./pages/Arquivo";
+import Talkie from "./pages/Talkie";
 
 export default function ClienteApp() {
   const location = useLocation();
@@ -31,6 +36,11 @@ export default function ClienteApp() {
           <Route path="financeiro" element={<Financeiro />} />
           <Route path="acompanhamento" element={<Acompanhamento />} />
           <Route path="demandas" element={<Demandas />} />
+          <Route path="arquivo" element={<Arquivo />} />
+          <Route path="radar-orulo" element={<RadarOrulo />} />
+          <Route path="radar-fipezap" element={<RadarFipeZap />} />
+          <Route path="ibge" element={<IBGE />} />
+          <Route path="talkie" element={<Talkie />} />
         </Route>
         <Route path="*" element={<Navigate to="/cliente" replace />} />
       </Routes>

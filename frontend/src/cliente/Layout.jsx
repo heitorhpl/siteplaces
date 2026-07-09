@@ -1,15 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { NavLink, Outlet, Navigate, Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, FolderKanban, FileText, TrendingUp, GitBranch, Send,
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
+  Radar, LineChart, MapPin, MessageCircle, FolderArchive,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
+import { clientApi } from "./lib/api";
 import HectorBot from "./components/HectorBot";
 import DemandModal from "./components/DemandModal";
 
-const NAV = [
+const BASE_NAV = [
   { to: "/cliente", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
   { to: "/cliente/projetos", label: "Projetos & Campanhas", icon: FolderKanban, testid: "cliente-nav-projetos" },
   { to: "/cliente/documentos", label: "Documentos", icon: FileText, testid: "cliente-nav-documentos" },
@@ -18,12 +20,30 @@ const NAV = [
   { to: "/cliente/demandas", label: "Demandas", icon: Send, testid: "cliente-nav-demandas" },
 ];
 
+const FEATURE_NAV = [
+  { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
+  { key: "orulo", to: "/cliente/radar-orulo", label: "Radar Órulo", icon: Radar, testid: "cliente-nav-orulo" },
+  { key: "fipezap", to: "/cliente/radar-fipezap", label: "Radar FipeZap", icon: LineChart, testid: "cliente-nav-fipezap" },
+  { key: "ibge", to: "/cliente/ibge", label: "IBGE Demográfico", icon: MapPin, testid: "cliente-nav-ibge" },
+  { key: "talkie", to: "/cliente/talkie", label: "Pesquisas Talkie", icon: MessageCircle, testid: "cliente-nav-talkie" },
+];
+
 export default function ClientLayout() {
   const { user, loading, logout } = useClientAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [demandOpen, setDemandOpen] = useState(false);
   const [hectorOpen, setHectorOpen] = useState(false);
+  const [features, setFeatures] = useState({});
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (user) clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
+  }, [user]);
+
+  const NAV = [
+    ...BASE_NAV,
+    ...FEATURE_NAV.filter((n) => features[n.key]),
+  ];
 
   if (loading) return <div className="min-h-screen theme-dark flex items-center justify-center text-neutral-400">Carregando…</div>;
   if (!user) return <Navigate to="/cliente/login" replace />;
@@ -107,6 +127,15 @@ export default function ClientLayout() {
       <main className="lg:ml-64 p-4 md:p-8 max-w-[1400px]">
         <Outlet />
       </main>
+
+      {/* Floating DEMANDAR button (always visible on all sizes) */}
+      <button
+        onClick={() => setDemandOpen(true)}
+        data-testid="floating-demandar"
+        className="fixed bottom-6 left-6 z-50 flex items-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-5 py-3 rounded-full text-sm transition-all shadow-2xl hover:scale-105"
+      >
+        <Send className="w-4 h-4" /> DEMANDAR
+      </button>
 
       {/* Floating Hector button */}
       <button

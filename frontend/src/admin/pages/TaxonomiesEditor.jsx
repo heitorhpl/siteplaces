@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, Plus, Trash2 } from "lucide-react";
+import ReorderList from "../components/ReorderList";
 
 const TAXONOMIES = [
   { key: "case_projects", label: "Projetos", hint: "Aparece como checkboxes no editor de Case. Ex: Branding, Lançamento, Rebrand…" },
@@ -59,17 +60,17 @@ export default function TaxonomiesEditor() {
                 <Save className="w-3 h-3 inline mr-1" /> {saving[t.key] ? "…" : "Salvar"}
               </button>
             </div>
-            <div className="space-y-2">
-              {(data[t.key] || []).map((val, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input value={val || ""} onChange={(e) => upd(t.key, i, e.target.value)} className="flex-1 border border-black/15 px-3 py-1.5 rounded text-sm" data-testid={`tax-${t.key}-${i}`} />
-                  <button onClick={() => remove(t.key, i)} className="text-red-500 hover:text-red-700 transition-colors"><Trash2 className="w-3 h-3" /></button>
-                </div>
-              ))}
-              <button onClick={() => add(t.key)} className="text-xs bg-accent-yellow px-3 py-1.5 rounded-full font-semibold hover:bg-black hover:text-white transition-colors" data-testid={`tax-add-${t.key}`}>
-                <Plus className="w-3 h-3 inline" /> Adicionar
-              </button>
-            </div>
+            <ReorderList
+              items={data[t.key] || []}
+              onChange={(arr) => setData(d => ({ ...d, [t.key]: arr }))}
+              getKey={(_v, i) => `${t.key}-${i}`}
+              renderItem={(val, i) => (
+                <input value={val || ""} onChange={(e) => upd(t.key, i, e.target.value)} className="w-full border border-black/15 px-3 py-1.5 rounded text-sm" data-testid={`tax-${t.key}-${i}`} />
+              )}
+            />
+            <button onClick={() => add(t.key)} className="mt-3 text-xs bg-accent-yellow px-3 py-1.5 rounded-full font-semibold hover:bg-black hover:text-white transition-colors" data-testid={`tax-add-${t.key}`}>
+              <Plus className="w-3 h-3 inline" /> Adicionar
+            </button>
           </section>
         ))}
       </div>

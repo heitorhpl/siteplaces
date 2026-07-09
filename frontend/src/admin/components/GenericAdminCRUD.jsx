@@ -37,7 +37,7 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
     api.get("/admin/client-products").then(({ data }) => setProducts(data));
     api.get("/admin/client-campaigns").then(({ data }) => setCampaigns(data));
   }, []);
-  useEffect(load, [filterClient, filterProduct]);
+  useEffect(() => { load(); }, [filterClient, filterProduct]);
 
   const submit = async () => {
     try {

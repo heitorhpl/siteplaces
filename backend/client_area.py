@@ -134,6 +134,7 @@ class ClientUpdate(BaseModel):
     client_since: Optional[str] = None
     is_active: Optional[bool] = None
     new_password: Optional[str] = None
+    features: Optional[Dict[str, bool]] = None
 
 
 class GoogleSessionRequest(BaseModel):
@@ -397,6 +398,101 @@ def register_admin_client_routes(admin_router: APIRouter, db: AsyncIOMotorDataba
             raise HTTPException(404)
         return await db.cms_client_demands.find_one({"id": did}, {"_id": 0})
 
+    # ===================================================================
+    # NPS Surveys
+    # ===================================================================
+    @admin_router.get("/client-nps")
+    async def list_nps(client_id: Optional[str] = None, user: Dict = Depends(get_current_admin)):
+        q = {"is_deleted": {"$ne": True}}
+        if client_id: q["client_id"] = client_id
+        return await db.cms_client_nps.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+    @admin_router.post("/client-nps")
+    async def create_nps(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload["id"] = payload.get("id") or f"nps_{uuid.uuid4().hex[:12]}"
+        payload["created_at"] = _now_iso()
+        payload["is_deleted"] = False
+        payload["status"] = payload.get("status") or "open"  # open|closed
+        await db.cms_client_nps.insert_one(payload)
+        payload.pop("_id", None)
+        return payload
+
+    @admin_router.put("/client-nps/{nid}")
+    async def update_nps(nid: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload.pop("_id", None)
+        payload["updated_at"] = _now_iso()
+        r = await db.cms_client_nps.update_one({"id": nid}, {"$set": payload})
+        if not r.matched_count:
+            raise HTTPException(404)
+        return await db.cms_client_nps.find_one({"id": nid}, {"_id": 0})
+
+    @admin_router.delete("/client-nps/{nid}")
+    async def delete_nps(nid: str, user: Dict = Depends(get_current_admin)):
+        await db.cms_client_nps.update_one({"id": nid}, {"$set": {"is_deleted": True}})
+        return {"ok": True}
+
+    # ===================================================================
+    # Talkie surveys — imported into cms_client_talkie
+    # ===================================================================
+    @admin_router.get("/client-talkie")
+    async def list_talkie(client_id: Optional[str] = None, user: Dict = Depends(get_current_admin)):
+        q = {"is_deleted": {"$ne": True}}
+        if client_id: q["client_id"] = client_id
+        return await db.cms_client_talkie.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+    @admin_router.post("/client-talkie")
+    async def create_talkie(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload["id"] = payload.get("id") or f"tk_{uuid.uuid4().hex[:12]}"
+        payload["created_at"] = _now_iso()
+        payload["is_deleted"] = False
+        await db.cms_client_talkie.insert_one(payload)
+        payload.pop("_id", None)
+        return payload
+
+    @admin_router.put("/client-talkie/{tid}")
+    async def update_talkie(tid: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload.pop("_id", None)
+        payload["updated_at"] = _now_iso()
+        r = await db.cms_client_talkie.update_one({"id": tid}, {"$set": payload})
+        if not r.matched_count:
+            raise HTTPException(404)
+        return await db.cms_client_talkie.find_one({"id": tid}, {"_id": 0})
+
+    @admin_router.delete("/client-talkie/{tid}")
+    async def delete_talkie(tid: str, user: Dict = Depends(get_current_admin)):
+        await db.cms_client_talkie.update_one({"id": tid}, {"$set": {"is_deleted": True}})
+        return {"ok": True}
+
+    # Delivery Archive folders
+    @admin_router.get("/client-archive")
+    async def list_archive(client_id: Optional[str] = None, user: Dict = Depends(get_current_admin)):
+        q = {"is_deleted": {"$ne": True}}
+        if client_id: q["client_id"] = client_id
+        return await db.cms_client_archive.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+    @admin_router.post("/client-archive")
+    async def create_archive(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload["id"] = payload.get("id") or f"arc_{uuid.uuid4().hex[:12]}"
+        payload["created_at"] = _now_iso()
+        payload["is_deleted"] = False
+        await db.cms_client_archive.insert_one(payload)
+        payload.pop("_id", None)
+        return payload
+
+    @admin_router.put("/client-archive/{aid}")
+    async def update_archive(aid: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        payload.pop("_id", None)
+        payload["updated_at"] = _now_iso()
+        r = await db.cms_client_archive.update_one({"id": aid}, {"$set": payload})
+        if not r.matched_count:
+            raise HTTPException(404)
+        return await db.cms_client_archive.find_one({"id": aid}, {"_id": 0})
+
+    @admin_router.delete("/client-archive/{aid}")
+    async def delete_archive(aid: str, user: Dict = Depends(get_current_admin)):
+        await db.cms_client_archive.update_one({"id": aid}, {"$set": {"is_deleted": True}})
+        return {"ok": True}
+
 
 # ================ CLIENT ROUTES ================
 def register_client_routes(db: AsyncIOMotorDatabase):
@@ -519,7 +615,7 @@ def register_client_routes(db: AsyncIOMotorDatabase):
                 if (f.get("kind") or "").lower() != kind.lower(): continue
                 if sub and (f.get("subcategory") or "").lower() != sub.lower(): continue
                 try: total += float(f.get("amount") or 0)
-                except: pass
+                except (ValueError, TypeError): pass
             return total
 
         demands = await db.cms_client_demands.find({**base_q}, {"_id": 0}).to_list(2000)
@@ -737,6 +833,135 @@ def register_client_routes(db: AsyncIOMotorDatabase):
         # Fallback to demands
         demands = await db.cms_client_demands.find({"client_id": user["id"], "is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(50)
         return {"source": "local", "tasks": [{"id": d["id"], "name": f"{d.get('piece_type')} - {d.get('department')}", "status": d.get("status", "open"), "url": None, "date_created": d.get("created_at")} for d in demands]}
+
+    # ---- Client features config ----
+    @router.get("/features")
+    async def client_features(user: Dict = Depends(dep)):
+        """Return which optional sections are enabled for this client."""
+        default = {"orulo": False, "talkie": False, "archive": True, "ibge": True, "fipezap": True, "hector": True, "nps": True}
+        return { **default, **(user.get("features") or {}) }
+
+    # ---- Radar de Mercado Órulo ----
+    @router.get("/orulo")
+    async def orulo_data(user: Dict = Depends(dep), city: Optional[str] = None):
+        features = user.get("features") or {}
+        if not features.get("orulo"):
+            raise HTTPException(403, "Órulo não habilitado para esta conta")
+        integ = await db.cms_kv.find_one({"key": "client_integrations"}, {"_id": 0})
+        cfg = ((integ or {}).get("value") or {}).get("orulo") or {}
+        if cfg.get("api_key") and city:
+            try:
+                r = requests.get(
+                    "https://api.orulo.com.br/v2/buildings",
+                    headers={"Authorization": f"Bearer {cfg['api_key']}"},
+                    params={"city": city, "limit": 20},
+                    timeout=15,
+                )
+                if r.ok:
+                    return {"source": "orulo", "data": r.json()}
+            except Exception as e:
+                logger.warning(f"Orulo fetch failed: {e}")
+        demo = ((integ or {}).get("value") or {}).get("orulo_demo") or {
+            "city": city or "Goiânia/GO",
+            "buildings_launched_12m": 87,
+            "avg_price_per_sqm": 9450,
+            "avg_absorption_rate": 68,
+            "top_developers": [
+                {"name": "MRV Engenharia", "buildings": 12},
+                {"name": "Cyrela", "buildings": 8},
+                {"name": "EZTEC", "buildings": 5},
+            ],
+            "market_temperature": "aquecido",
+        }
+        return {"source": "demo", "data": demo}
+
+    # ---- Radar FipeZap ----
+    @router.get("/fipezap")
+    async def fipezap_data(user: Dict = Depends(dep), city: Optional[str] = None):
+        features = user.get("features") or {}
+        if not features.get("fipezap", True):
+            raise HTTPException(403, "FipeZap não habilitado para esta conta")
+        integ = await db.cms_kv.find_one({"key": "client_integrations"}, {"_id": 0})
+        demo = ((integ or {}).get("value") or {}).get("fipezap_demo") or {
+            "city": city or "Goiânia/GO",
+            "index_current": 128.4,
+            "variation_month": 0.85,
+            "variation_12m": 6.4,
+            "variation_5y": 42.8,
+            "avg_price_sqm_venda": 8790,
+            "avg_price_sqm_aluguel": 38.20,
+            "top_neighborhoods": [
+                {"name": "Setor Oeste", "sqm": 12400, "variation": 1.2},
+                {"name": "Marista", "sqm": 11200, "variation": 0.9},
+                {"name": "Bueno", "sqm": 9800, "variation": 0.7},
+            ],
+        }
+        return {"source": "demo", "data": demo}
+
+    # ---- IBGE Demográfico ----
+    @router.get("/ibge")
+    async def ibge_data(user: Dict = Depends(dep), uf: Optional[str] = None, municipio: Optional[str] = None):
+        features = user.get("features") or {}
+        if not features.get("ibge", True):
+            raise HTTPException(403, "IBGE não habilitado")
+        try:
+            if uf:
+                r = requests.get(f"https://servicodosdados.ibge.gov.br/api/v1/localidades/estados/{uf}/municipios", timeout=10)
+                if r.ok:
+                    munis = r.json()
+                    return {"source": "ibge", "uf": uf, "municipios_count": len(munis), "municipios": munis[:50]}
+        except Exception as e:
+            logger.warning(f"IBGE fetch failed: {e}")
+        demo = {
+            "cidade": municipio or "Goiânia", "uf": uf or "GO",
+            "populacao_estimada": 1555626, "densidade_hab_km2": 1776.7, "idh": 0.799,
+            "renda_media_domicilios": 1876.55,
+            "faixa_etaria": {"0-14": 19.2, "15-29": 24.1, "30-59": 43.5, "60+": 13.2},
+            "escolaridade_superior_pct": 21.8,
+        }
+        return {"source": "demo", "data": demo}
+
+    # ---- Talkie surveys ----
+    @router.get("/talkie")
+    async def talkie_surveys(user: Dict = Depends(dep)):
+        features = user.get("features") or {}
+        if not features.get("talkie"):
+            raise HTTPException(403, "Talkie não habilitado")
+        return await db.cms_client_talkie.find({"client_id": user["id"], "is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(100)
+
+    # ---- Arquivo de Entregas ----
+    @router.get("/archive")
+    async def archive_folders(user: Dict = Depends(dep)):
+        features = user.get("features") or {}
+        if not features.get("archive", True):
+            raise HTTPException(403, "Arquivo não habilitado")
+        return await db.cms_client_archive.find({"client_id": user["id"], "is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(200)
+
+    # ---- NPS ----
+    @router.get("/nps")
+    async def client_nps_list(user: Dict = Depends(dep)):
+        return await db.cms_client_nps.find({"client_id": user["id"], "is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(200)
+
+    @router.post("/nps/{nid}/respond")
+    async def respond_nps(nid: str, payload: Dict[str, Any], user: Dict = Depends(dep)):
+        nps = await db.cms_client_nps.find_one({"id": nid, "client_id": user["id"]})
+        if not nps:
+            raise HTTPException(404, "Pesquisa não encontrada")
+        if nps.get("responded"):
+            raise HTTPException(400, "Pesquisa já respondida")
+        try: score = int(payload.get("score"))
+        except (TypeError, ValueError): raise HTTPException(400, "Nota (0-10) obrigatória")
+        if not (0 <= score <= 10):
+            raise HTTPException(400, "Nota deve estar entre 0 e 10")
+        await db.cms_client_nps.update_one({"id": nid}, {"$set": {
+            "responded": True, "score": score,
+            "comment": payload.get("comment", ""),
+            "responded_at": _now_iso(),
+            "responded_by": user["email"],
+            "status": "closed",
+        }})
+        return {"ok": True}
+
 
     # ---- Hector Bot (Claude) ----
     @router.post("/hector")

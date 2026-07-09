@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, Plus, Trash2 } from "lucide-react";
 import DropZone from "../components/DropZone";
+import ReorderList from "../components/ReorderList";
 
 function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
@@ -46,13 +47,13 @@ export default function CertificationsEditor() {
           <div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Selos cadastrados ({items.length})</div>
           <button onClick={add} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold" data-testid="certification-add"><Plus className="w-3 h-3 inline" /> Adicionar</button>
         </div>
-        <div className="grid md:grid-cols-2 gap-4">
-          {items.map((c, i) => (
-            <div key={i} className="border border-black/10 p-4 rounded space-y-2" data-testid={`certification-${i}`}>
-              <div className="flex justify-between items-center">
-                <div className="text-xs font-semibold text-neutral-500">Selo {i + 1}</div>
-                <button onClick={() => remove(i)} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
-              </div>
+        <ReorderList
+          items={items}
+          onChange={setItems}
+          getKey={(_c, i) => `cert-${i}`}
+          renderItem={(c, i) => (
+            <div className="border border-black/10 p-4 rounded space-y-2" data-testid={`certification-${i}`}>
+              <div className="text-xs font-semibold text-neutral-500">Selo {i + 1}</div>
               <select value={c.category || "certificacao"} onChange={(e) => upd(i, "category", e.target.value)} className="w-full border border-black/15 px-2 py-1.5 rounded text-sm bg-white" data-testid={`certification-cat-${i}`}>
                 {CAT_OPTS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
               </select>
@@ -63,8 +64,8 @@ export default function CertificationsEditor() {
               <input value={c.description || ""} onChange={(e) => upd(i, "description", e.target.value)} placeholder="Descrição curta" className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
               <input value={c.url || ""} onChange={(e) => upd(i, "url", e.target.value)} placeholder="URL (opcional, abre em nova aba)" className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
             </div>
-          ))}
-        </div>
+          )}
+        />
       </section>
     </div>
   );

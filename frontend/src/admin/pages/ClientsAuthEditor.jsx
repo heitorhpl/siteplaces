@@ -9,7 +9,7 @@ export default function ClientsAuthEditor() {
   const [editing, setEditing] = useState(null);
 
   const load = () => api.get("/admin/clients-auth").then(({ data }) => setList(data));
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const submit = async () => {
     if (!form.email) { toast.error("Email obrigatório"); return; }
@@ -64,6 +64,29 @@ export default function ClientsAuthEditor() {
               <option value="1">Sim</option><option value="0">Pausado</option>
             </select>
           </F>
+        </div>
+        <div className="mt-4 pt-4 border-t border-black/10">
+          <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Seções habilitadas no portal deste cliente</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            {[
+              { key: "archive", label: "Arquivo de Entregas", default: true },
+              { key: "orulo", label: "Radar Órulo", default: false },
+              { key: "fipezap", label: "Radar FipeZap", default: true },
+              { key: "ibge", label: "IBGE Demográfico", default: true },
+              { key: "talkie", label: "Pesquisas Talkie", default: false },
+              { key: "hector", label: "Bot Hector", default: true },
+              { key: "nps", label: "Pesquisas NPS", default: true },
+            ].map((f) => {
+              const current = (form.features || {})[f.key];
+              const enabled = current === undefined ? f.default : current;
+              return (
+                <label key={f.key} className="flex items-center gap-2 border border-black/10 rounded p-2 cursor-pointer hover:bg-black/5" data-testid={`client-feature-${f.key}`}>
+                  <input type="checkbox" checked={!!enabled} onChange={(e) => setForm({ ...form, features: { ...(form.features || {}), [f.key]: e.target.checked } })} />
+                  <span className="text-sm">{f.label}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
         <div className="mt-4 flex gap-2">
           <button onClick={submit} data-testid="client-form-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange"><Save className="w-3 h-3 inline mr-1" /> {editing ? "Atualizar" : "Criar cliente"}</button>

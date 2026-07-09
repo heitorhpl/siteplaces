@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, Plus, Trash2 } from "lucide-react";
+import ReorderList from "../components/ReorderList";
 
 const DEFAULT = {
   departments: ["Atendimento", "Branding", "Estratégia", "Mídia", "Tráfego Pago", "Conteúdo/Rede Social", "Produção"],
@@ -51,8 +52,8 @@ export default function ClientBriefingConfigEditor() {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6 mb-6">
-        <ListEditor label="Departamentos" items={cfg.departments || []} onAdd={() => addStr("departments")} onChange={(i, v) => updList("departments", i, v)} onRemove={(i) => removeIdx("departments", i)} testid="departments" />
-        <ListEditor label="Frentes de Trabalho" items={cfg.work_fronts || []} onAdd={() => addStr("work_fronts")} onChange={(i, v) => updList("work_fronts", i, v)} onRemove={(i) => removeIdx("work_fronts", i)} testid="workfronts" />
+        <ListEditor label="Departamentos" items={cfg.departments || []} onAdd={() => addStr("departments")} onChange={(arr) => upd("departments", arr)} testid="departments" />
+        <ListEditor label="Frentes de Trabalho" items={cfg.work_fronts || []} onAdd={() => addStr("work_fronts")} onChange={(arr) => upd("work_fronts", arr)} testid="workfronts" />
       </div>
 
       <section className="border border-black/10 rounded-md p-5 mb-6">
@@ -63,32 +64,37 @@ export default function ClientBriefingConfigEditor() {
           </div>
           <button onClick={addPiece} className="text-xs bg-black text-white px-3 py-2 rounded-full hover:bg-accent-orange"><Plus className="w-3 h-3 inline mr-1" /> Novo Tipo</button>
         </div>
-        <div className="space-y-3">
-          {(cfg.piece_types || []).map((p, i) => (
-            <div key={i} className="border border-black/10 rounded p-4">
-              <div className="flex gap-3 mb-3">
-                <div className="flex-1">
-                  <label className="text-[11px] text-neutral-500">Chave (interna, sem espaços)</label>
-                  <input value={p.key} onChange={(e) => updPiece(i, { key: e.target.value.replace(/[^a-z0-9_]/gi, "_").toLowerCase() })} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+        <div>
+          {(cfg.piece_types || []).length === 0 && <div className="text-sm text-neutral-500 border border-dashed border-black/15 rounded p-4 text-center">Nenhum tipo cadastrado.</div>}
+          <ReorderList
+            items={cfg.piece_types || []}
+            onChange={(arr) => upd("piece_types", arr)}
+            getKey={(p, i) => p.key || i}
+            renderItem={(p, i) => (
+              <div className="border border-black/10 rounded p-4">
+                <div className="flex gap-3 mb-3">
+                  <div className="flex-1">
+                    <label className="text-[11px] text-neutral-500">Chave (interna, sem espaços)</label>
+                    <input value={p.key} onChange={(e) => updPiece(i, { key: e.target.value.replace(/[^a-z0-9_]/gi, "_").toLowerCase() })} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-[11px] text-neutral-500">Nome (visível)</label>
+                    <input value={p.label} onChange={(e) => updPiece(i, { label: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <label className="text-[11px] text-neutral-500">Nome (visível)</label>
-                  <input value={p.label} onChange={(e) => updPiece(i, { label: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] text-neutral-500">Carência (dias)</label>
+                    <input type="number" min={0} value={p.carencia_days ?? 2} onChange={(e) => updPiece(i, { carencia_days: Number(e.target.value) })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-neutral-500">Prazo Estimado (dias)</label>
+                    <input type="number" min={0} value={p.prazo_days ?? 5} onChange={(e) => updPiece(i, { prazo_days: Number(e.target.value) })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                  </div>
                 </div>
-                <button onClick={() => removePiece(i)} className="text-red-500 hover:text-red-700 self-end pb-2"><Trash2 className="w-4 h-4" /></button>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] text-neutral-500">Carência (dias)</label>
-                  <input type="number" min={0} value={p.carencia_days ?? 2} onChange={(e) => updPiece(i, { carencia_days: Number(e.target.value) })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
-                </div>
-                <div>
-                  <label className="text-[11px] text-neutral-500">Prazo Estimado (dias)</label>
-                  <input type="number" min={0} value={p.prazo_days ?? 5} onChange={(e) => updPiece(i, { prazo_days: Number(e.target.value) })} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
-                </div>
-              </div>
-            </div>
-          ))}
+            )}
+          />
         </div>
       </section>
 
@@ -100,21 +106,21 @@ export default function ClientBriefingConfigEditor() {
   );
 }
 
-function ListEditor({ label, items, onAdd, onChange, onRemove, testid }) {
+function ListEditor({ label, items, onAdd, onChange, testid }) {
   return (
     <section className="border border-black/10 rounded-md p-5">
       <div className="flex justify-between items-center mb-3">
         <div className="font-display text-xl">{label}</div>
         <button onClick={onAdd} className="text-xs bg-black text-white px-3 py-1.5 rounded-full hover:bg-accent-orange" data-testid={`briefing-add-${testid}`}><Plus className="w-3 h-3 inline" /></button>
       </div>
-      <div className="space-y-2">
-        {items.map((it, i) => (
-          <div key={i} className="flex gap-2">
-            <input value={it} onChange={(e) => onChange(i, e.target.value)} className="flex-1 border border-black/15 px-3 py-2 rounded text-sm" data-testid={`briefing-${testid}-${i}`} />
-            <button onClick={() => onRemove(i)} className="text-red-500 hover:text-red-700"><Trash2 className="w-4 h-4" /></button>
-          </div>
-        ))}
-      </div>
+      <ReorderList
+        items={items}
+        onChange={onChange}
+        getKey={(it, i) => `${testid}-${i}`}
+        renderItem={(it, i) => (
+          <input value={it} onChange={(e) => { const a = [...items]; a[i] = e.target.value; onChange(a); }} className="w-full border border-black/15 px-3 py-2 rounded text-sm" data-testid={`briefing-${testid}-${i}`} />
+        )}
+      />
     </section>
   );
 }
