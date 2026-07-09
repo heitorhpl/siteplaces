@@ -72,7 +72,19 @@ export default function InternationalPresenceEditor() {
             <div className="space-y-2">
               <input value={c.name} onChange={(e) => upd(i, { name: e.target.value })} placeholder="País" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
               <input value={c.iso} onChange={(e) => upd(i, { iso: e.target.value.toUpperCase().slice(0, 2) })} placeholder="ISO 2 (ex: PT)" className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono uppercase" maxLength={2} data-testid={`intl-iso-${i}`} />
-              <input type="number" min={0} value={c.projects ?? 0} onChange={(e) => upd(i, { projects: Number(e.target.value) })} placeholder="Projetos" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              <input type="number" min={0} value={c.projects ?? 0} onChange={(e) => upd(i, { projects: Number(e.target.value) })} placeholder="Nº total de projetos" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              <div>
+                <label className="text-[11px] text-neutral-500">Produtos trabalhados (1 por linha)</label>
+                <textarea
+                  value={(c.products || []).join("\n")}
+                  onChange={(e) => upd(i, { products: e.target.value.split("\n") })}
+                  rows={4}
+                  placeholder="Ex:&#10;Vale do Lima Residências&#10;Porto Living&#10;Ericeira Vista"
+                  className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono text-xs"
+                  data-testid={`intl-products-${i}`}
+                />
+                <div className="text-[10px] text-neutral-400 mt-1">Aparece ao expandir a caixinha do país (site público).</div>
+              </div>
             </div>
           </div>
         ))}

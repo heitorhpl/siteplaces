@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import DOMPurify from "dompurify";
 import Reveal from "@/components/places/Reveal";
@@ -9,7 +10,7 @@ import VideoEmbed from "@/components/places/VideoEmbed";
 import BrazilRadarMap from "@/components/places/BrazilRadarMap";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
-import { Play, ExternalLink, Search, Linkedin, MapPin, Compass, Lightbulb, Target, Rocket, Award } from "lucide-react";
+import { Play, ExternalLink, Search, Linkedin, MapPin, Compass, Lightbulb, Target, Rocket, Award, ChevronDown } from "lucide-react";
 
 const SAFE_HTML_OPTS = {
   ALLOWED_TAGS: ["em", "strong", "span", "i", "b", "br"],
@@ -24,7 +25,24 @@ function isoToFlag(iso2) {
 }
 
 export default function Sobre() {
+  // Auto-compute Brazil map state counts from HISTORY (city format: "Cidade/UF")
   const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
+  const computedStates = useMemo(() => {
+    const counts = {};
+    for (const h of (HISTORY || [])) {
+      const m = /\/([A-Z]{2})\s*$/.exec((h.city || "").trim());
+      if (m) counts[m[1]] = (counts[m[1]] || 0) + 1;
+    }
+    const cfg = brazil_states_map.states || {};
+    const out = {};
+    for (const uf of Object.keys(counts)) {
+      out[uf] = { active: true, count: counts[uf], color: cfg[uf]?.color || (counts[uf] >= 10 ? "#FF5E00" : "#D4FF00") };
+    }
+    for (const [uf, st] of Object.entries(cfg)) {
+      if (st.active && !out[uf]) out[uf] = st;
+    }
+    return out;
+  }, [HISTORY, brazil_states_map.states]);
   const { t } = useLang();
   const FOUNDERS = home_sections?.founders || [];
   const [year, setYear] = useState("2026");
@@ -222,7 +240,7 @@ export default function Sobre() {
               <div className="text-xs uppercase tracking-widest text-accent-orange mb-3">Presença Nacional</div>
               <h2 className="font-display text-3xl md:text-5xl leading-tight mb-2">{brazil_states_map.title || "Onde já estivemos no Brasil"}</h2>
               <p className="text-neutral-400 mb-8 max-w-md">{brazil_states_map.subtitle || "Mais de 300 lançamentos em 17 estados."}</p>
-              <BrazilRadarMap states={brazil_states_map.states || {}} />
+              <BrazilRadarMap states={computedStates} />
             </Reveal>
 
             {/* International */}
@@ -230,19 +248,14 @@ export default function Sobre() {
               <div className="text-xs uppercase tracking-widest text-accent-orange mb-3">Atuação Internacional</div>
               <h2 className="font-display text-3xl md:text-5xl leading-tight mb-2">{international_presence.title || "Além das fronteiras."}</h2>
               <p className="text-neutral-400 mb-8 max-w-md">{international_presence.subtitle || "Projetos que atravessam continentes."}</p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3" data-testid="intl-grid">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3" data-testid="intl-grid">
                 {((international_presence.countries && international_presence.countries.length > 0) ? international_presence.countries : [
-                  { name: "Portugal", iso: "PT", projects: 3 },
-                  { name: "Argentina", iso: "AR", projects: 2 },
-                  { name: "Paraguai", iso: "PY", projects: 1 },
-                  { name: "Uruguai", iso: "UY", projects: 1 },
+                  { name: "Portugal", iso: "PT", projects: 3, products: ["Vale do Lima Residências", "Porto Living", "Ericeira Vista"] },
+                  { name: "Argentina", iso: "AR", projects: 2, products: ["Puerto Madero Riverside", "Palermo Urban"] },
+                  { name: "Paraguai", iso: "PY", projects: 1, products: ["Asunción Prime Tower"] },
+                  { name: "Uruguai", iso: "UY", projects: 1, products: ["Punta del Este Ocean View"] },
                 ]).map((c, i) => (
-                  <div key={c.iso || c.name || i} className="relative border-2 border-white/15 rounded-lg p-4 hover:border-accent-orange transition-colors group" data-testid={`intl-country-${c.iso || i}`}>
-                    <div className="absolute top-2 right-2 text-2xl leading-none opacity-90">{isoToFlag(c.iso)}</div>
-                    <div className="font-display text-xl mt-8">{c.name}</div>
-                    <div className="text-[11px] text-neutral-500 mt-1">{c.projects || 0} projeto(s)</div>
-                    <div className="text-[10px] font-mono text-neutral-500 mt-1 opacity-60">{c.iso}</div>
-                  </div>
+                  <ExpandableCountryCard key={c.iso || i} country={c} index={i} />
                 ))}
               </div>
             </Reveal>
@@ -250,42 +263,105 @@ export default function Sobre() {
         </div>
       </section>
 
-      {/* CERTIFICATIONS */}
-      {certifications.length > 0 && (
-        <section className="theme-light py-20 md:py-28 border-t border-black/10 relative overflow-hidden">
-          <AnimatedBlob className="bg-accent-yellow -top-20 left-1/2 -translate-x-1/2 w-[500px] h-[500px] opacity-20" />
-          <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
-            <Reveal>
-              <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">{t.sections?.certificationsTitle || "Certificações"}</div>
-              <h2 className="font-display text-3xl md:text-5xl mb-12 leading-tight max-w-3xl">{t.sections?.certificationsSubtitle || "Reconhecimentos e parcerias oficiais."}</h2>
-            </Reveal>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
-              {certifications.slice(0, 4).map((cert, i) => {
-                const inner = (
-                  <div className="border border-black/10 p-6 md:p-8 flex flex-col items-center justify-between h-full hover:border-accent-orange hover:shadow-lg transition group bg-white" data-testid={`certification-${i}`}>
-                    <div className="flex-1 flex items-center justify-center min-h-[100px] md:min-h-[120px] w-full">
-                      {cert.logo ? (
-                        <img src={cert.logo.startsWith("http") ? cert.logo : `${process.env.REACT_APP_BACKEND_URL}${cert.logo}`} alt={cert.name} loading="lazy" className="max-h-16 md:max-h-20 max-w-full object-contain group-hover:scale-105 transition-transform" />
+      {/* RECONHECIMENTOS · PARCERIAS · CERTIFICAÇÕES (3 seções) */}
+      {certifications.length > 0 && (() => {
+        const groups = [
+          { key: "reconhecimento", title: t.sections?.recognitionsTitle || "Reconhecimentos", subtitle: t.sections?.recognitionsSubtitle || "Prêmios e destaques recebidos.", items: certifications.filter((c) => (c.category || "certificacao") === "reconhecimento") },
+          { key: "parceria", title: t.sections?.partnershipsTitle || "Parcerias Oficiais", subtitle: t.sections?.partnershipsSubtitle || "Marcas com quem operamos de forma oficial.", items: certifications.filter((c) => c.category === "parceria") },
+          { key: "certificacao", title: t.sections?.certificationsTitle || "Certificações", subtitle: t.sections?.certificationsSubtitle || "Selos que atestam nosso padrão de qualidade.", items: certifications.filter((c) => (c.category || "certificacao") === "certificacao") },
+        ].filter((g) => g.items.length > 0);
+        return (
+          <section className="theme-light py-20 md:py-28 border-t border-black/10 relative overflow-hidden" data-testid="section-recognitions">
+            <AnimatedBlob className="bg-accent-yellow -top-20 left-1/2 -translate-x-1/2 w-[500px] h-[500px] opacity-20" />
+            <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative space-y-16">
+              {groups.map((g) => (
+                <div key={g.key} data-testid={`section-${g.key}`}>
+                  <Reveal>
+                    <div className="text-xs uppercase tracking-widest text-accent-orange mb-3 font-bold">{g.title}</div>
+                    <h2 className="font-display text-2xl md:text-4xl mb-10 leading-tight max-w-3xl">{g.subtitle}</h2>
+                  </Reveal>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                    {g.items.map((cert, i) => {
+                      const inner = (
+                        <div className="border border-black/10 p-6 md:p-7 flex flex-col items-center justify-between h-full hover:border-accent-orange hover:shadow-lg transition group bg-white" data-testid={`${g.key}-cert-${i}`}>
+                          <div className="flex-1 flex items-center justify-center min-h-[80px] md:min-h-[100px] w-full">
+                            {cert.logo ? (
+                              <img src={cert.logo.startsWith("http") ? cert.logo : `${process.env.REACT_APP_BACKEND_URL}${cert.logo}`} alt={cert.name} loading="lazy" className="max-h-14 md:max-h-16 max-w-full object-contain group-hover:scale-105 transition-transform" />
+                            ) : (
+                              <span className="font-display text-xl text-neutral-400">{cert.name}</span>
+                            )}
+                          </div>
+                          <div className="mt-4 text-center">
+                            <div className="font-semibold text-sm">{cert.name}</div>
+                            {cert.description && <div className="text-xs text-neutral-500 mt-1">{cert.description}</div>}
+                          </div>
+                        </div>
+                      );
+                      return cert.url ? (
+                        <a key={`${g.key}-${cert.name}-${i}`} href={cert.url} target="_blank" rel="noopener noreferrer" className="block">{inner}</a>
                       ) : (
-                        <span className="font-display text-2xl text-neutral-400">{cert.name}</span>
-                      )}
-                    </div>
-                    <div className="mt-4 text-center">
-                      <div className="font-semibold text-sm">{cert.name}</div>
-                      {cert.description && <div className="text-xs text-neutral-500 mt-1">{cert.description}</div>}
-                    </div>
+                        <div key={`${g.key}-${cert.name}-${i}`}>{inner}</div>
+                      );
+                    })}
                   </div>
-                );
-                return cert.url ? (
-                  <a key={cert.name} href={cert.url} target="_blank" rel="noopener noreferrer" className="block">{inner}</a>
-                ) : (
-                  <div key={cert.name}>{inner}</div>
-                );
-              })}
+                </div>
+              ))}
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
     </>
+  );
+}
+
+function ExpandableCountryCard({ country: c, index }) {
+  const [open, setOpen] = useState(false);
+  const products = Array.isArray(c.products) ? c.products.filter(Boolean) : [];
+  const hasProducts = products.length > 0;
+  return (
+    <div className="relative border-2 border-white/15 rounded-lg overflow-hidden hover:border-accent-orange transition-colors group" data-testid={`intl-country-${c.iso || index}`}>
+      <button
+        onClick={() => hasProducts && setOpen((s) => !s)}
+        className="w-full text-left p-4 relative"
+        disabled={!hasProducts}
+        aria-expanded={open}
+        data-testid={`intl-country-toggle-${c.iso || index}`}
+      >
+        <div className="absolute top-3 right-3 text-2xl leading-none opacity-90">{isoToFlag(c.iso)}</div>
+        <div className="font-display text-xl mt-8 pr-8">{c.name}</div>
+        <div className="text-[11px] text-neutral-500 mt-1">{c.projects || products.length || 0} projeto(s)</div>
+        <div className="flex justify-between items-center mt-2">
+          <div className="text-[10px] font-mono text-neutral-500 opacity-60">{c.iso}</div>
+          {hasProducts && (
+            <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.3 }} className="text-accent-orange">
+              <ChevronDown className="w-4 h-4" />
+            </motion.div>
+          )}
+        </div>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && hasProducts && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="border-t border-white/10 overflow-hidden"
+          >
+            <div className="p-4 pt-3 bg-white/[0.03]">
+              <div className="text-[10px] uppercase tracking-widest text-accent-orange mb-2 font-bold">Projetos</div>
+              <ul className="space-y-1.5">
+                {products.map((p, i) => (
+                  <li key={i} className="text-xs text-neutral-300 flex items-start gap-2" data-testid={`intl-country-product-${c.iso || index}-${i}`}>
+                    <span className="text-accent-yellow mt-1">▸</span>
+                    <span>{p}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

@@ -74,15 +74,16 @@ export default function Servicos() {
                       {Array.isArray(s.remuneration) && s.remuneration.length > 0 && (
                         <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.remunerationOptions || "Opções de Remuneração"}</div><div className="flex flex-wrap gap-1.5">{s.remuneration.map((r) => <span key={r} className="text-[11px] bg-accent-yellow/30 text-black px-2 py-0.5 rounded-full font-medium">{r}</span>)}</div></div>
                       )}
-                      {s.ideal_for && (
-                        <div className="md:col-span-3" data-testid={`service-ideal-${s.slug}`}>
-                          <div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.idealFor || "Ideal Para"}</div>
-                          <div className="text-[13px] text-neutral-700 leading-relaxed border-l-2 border-accent-orange pl-3">{s.ideal_for}</div>
-                        </div>
-                      )}
                     </div>
                   </div>
-                  <div className="md:col-span-4 flex flex-col gap-4 md:items-end md:text-right"><span className="bg-accent-yellow text-black px-3 py-2 text-xs font-bold tracking-wider self-start md:self-end">{s.benefit.toUpperCase()}</span><Link to={`/contato?intent=client&service=${encodeURIComponent(s.title)}`} className="btn-sharp bg-black text-white rounded-full hover:bg-accent-orange w-fit md:ml-auto" data-testid={`service-cta-${s.slug}`}>Quero saber mais <ArrowRight className="w-4 h-4" /></Link></div>
+                  <div className="md:col-span-4 flex flex-col gap-4 md:items-end md:text-right"><span className="bg-accent-yellow text-black px-3 py-2 text-xs font-bold tracking-wider self-start md:self-end">{s.benefit.toUpperCase()}</span><Link to={`/contato?intent=client&service=${encodeURIComponent(s.title)}`} className="btn-sharp bg-black text-white rounded-full hover:bg-accent-orange w-fit md:ml-auto" data-testid={`service-cta-${s.slug}`}>Quero saber mais <ArrowRight className="w-4 h-4" /></Link>
+                    {s.ideal_for && (
+                      <div className="mt-2 md:text-left w-full" data-testid={`service-ideal-${s.slug}`}>
+                        <div className="text-xs uppercase tracking-widest text-accent-orange font-bold mb-2">{s.ideal_for_label || S.idealFor || "Ideal para quem:"}</div>
+                        <div className="text-[13px] text-neutral-700 leading-relaxed border-l-2 border-accent-orange pl-3">{s.ideal_for}</div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </Reveal>
             ))}

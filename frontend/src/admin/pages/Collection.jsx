@@ -25,6 +25,7 @@ const SCHEMAS = {
     { k: "options", label: "Opções de Prazo (vírgulas) — ex: 6 meses, 12 meses, 24 meses", arr: true },
     { k: "remuneration", label: "Opções de Remuneração (vírgulas) — ex: Preço Fixo, Fixo + variável, Variável", arr: true },
     { k: "ideal_for", label: "Ideal Para — texto curto (ex: Incorporadoras médias e grandes que querem escalar lançamentos)", area: true },
+    { k: "ideal_for_label", label: "Rótulo do 'Ideal Para' (padrão: 'Ideal para quem:')", area: false },
   ]},
   team: { title: "Equipe", fields: [
     { k: "name", label: "Nome" }, { k: "role", label: "Cargo" },

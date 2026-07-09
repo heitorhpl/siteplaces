@@ -31,7 +31,7 @@ export default function BrazilMapEditor() {
       <div className="flex justify-between items-end mb-6 gap-3 flex-wrap">
         <div>
           <h1 className="font-display text-4xl">Mapa do Brasil (radar dots)</h1>
-          <p className="text-sm text-neutral-500 mt-1 max-w-2xl">Ative estados onde a Places atua e informe quantos projetos por estado. Os pontos aparecem com efeito radar animado.</p>
+          <p className="text-sm text-neutral-500 mt-1 max-w-2xl">Os números dos estados agora vêm automaticamente do "Histórico de projetos" (calculado pela UF da coluna Cidade). Aqui você pode ativar estados manualmente (mesmo sem projeto ainda) e personalizar cores.</p>
         </div>
         <button onClick={save} disabled={busy} data-testid="brazilmap-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> Salvar</button>
       </div>
