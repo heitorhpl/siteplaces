@@ -10,6 +10,7 @@ import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
 import HectorBot from "./components/HectorBot";
 import DemandModal from "./components/DemandModal";
+import NPSModal from "./components/NPSModal";
 
 const BASE_NAV = [
   { to: "/cliente", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
@@ -34,16 +35,25 @@ export default function ClientLayout() {
   const [demandOpen, setDemandOpen] = useState(false);
   const [hectorOpen, setHectorOpen] = useState(false);
   const [features, setFeatures] = useState({});
+  const [pendingNps, setPendingNps] = useState([]);
+  const [npsOpen, setNpsOpen] = useState(false);
   const { pathname } = useLocation();
 
+  const loadNps = () => clientApi.get("/nps").then(({ data }) => setPendingNps((data || []).filter((n) => !n.responded && n.status !== "closed"))).catch(() => {});
+
   useEffect(() => {
-    if (user) clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
+    if (user) {
+      clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
+      loadNps();
+    }
   }, [user]);
 
   const NAV = [
     ...BASE_NAV,
     ...FEATURE_NAV.filter((n) => features[n.key]),
   ];
+
+  const hasPendingNps = pendingNps.length > 0;
 
   if (loading) return <div className="min-h-screen theme-dark flex items-center justify-center text-neutral-400">Carregando…</div>;
   if (!user) return <Navigate to="/cliente/login" replace />;
@@ -69,10 +79,28 @@ export default function ClientLayout() {
           <button
             onClick={() => setDemandOpen(true)}
             data-testid="cliente-nav-demandar"
-            className="mt-4 w-full flex items-center justify-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-3 py-3 rounded-full text-sm transition-all shadow-lg"
+            className="mt-4 w-full flex items-center justify-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-3 py-3.5 rounded-full text-sm transition-all shadow-2xl shadow-accent-orange/40 hover:scale-[1.02]"
           >
             <Send className="w-4 h-4" /> DEMANDAR
           </button>
+
+          {hasPendingNps && (
+            <motion.button
+              onClick={() => setNpsOpen(true)}
+              data-testid="cliente-nav-nps"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: [1, 0.55, 1] }}
+              transition={{ opacity: { duration: 1.4, repeat: Infinity, ease: "easeInOut" } }}
+              className="mt-2 w-full relative flex items-center justify-center gap-2 bg-accent-yellow text-black font-bold px-3 py-3 rounded-full text-[11px] transition-all shadow-2xl shadow-accent-yellow/50 border-2 border-accent-yellow"
+            >
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-white" />
+              </span>
+              <Bell className="w-3.5 h-3.5" /> RESPONDER PESQUISA
+              {pendingNps.length > 1 && <span className="ml-1 bg-black text-accent-yellow text-[9px] rounded-full px-1.5 py-0.5">{pendingNps.length}</span>}
+            </motion.button>
+          )}
         </nav>
         <div className="p-3 border-t border-white/5">
           <div className="flex items-center gap-2 px-2 py-2">
@@ -95,10 +123,18 @@ export default function ClientLayout() {
       </aside>
 
       {/* MOBILE HEADER */}
-      <header className="lg:hidden sticky top-0 z-20 bg-black/90 backdrop-blur-md border-b border-white/5 px-4 py-3 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-20 bg-black/90 backdrop-blur-md border-b border-white/5 px-4 py-3 flex items-center justify-between gap-2">
         <button onClick={() => setMobileOpen(true)} data-testid="cliente-mobile-menu" className="p-2"><Menu className="w-5 h-5" /></button>
         <Link to="/" className="font-display text-xl">places<span className="text-accent-orange">.</span></Link>
-        <button onClick={() => setDemandOpen(true)} className="bg-accent-orange text-black font-bold text-[11px] px-3 py-1.5 rounded-full">DEMANDAR</button>
+        <div className="flex items-center gap-1.5">
+          {hasPendingNps && (
+            <motion.button onClick={() => setNpsOpen(true)} animate={{ opacity: [1, 0.55, 1] }} transition={{ duration: 1.4, repeat: Infinity }} className="relative bg-accent-yellow text-black font-bold text-[10px] px-2.5 py-1.5 rounded-full">
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white" /><span className="relative inline-flex rounded-full h-2 w-2 bg-white" /></span>
+              NPS
+            </motion.button>
+          )}
+          <button onClick={() => setDemandOpen(true)} className="bg-accent-orange text-black font-bold text-[11px] px-3 py-1.5 rounded-full">DEMANDAR</button>
+        </div>
       </header>
 
       <AnimatePresence>
@@ -153,6 +189,16 @@ export default function ClientLayout() {
 
       <AnimatePresence>
         {demandOpen && <DemandModal onClose={() => setDemandOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {npsOpen && (
+          <NPSModal
+            surveys={pendingNps}
+            onClose={() => setNpsOpen(false)}
+            onDone={loadNps}
+          />
+        )}
       </AnimatePresence>
     </div>
   );
