@@ -7,6 +7,7 @@ import CaseAudioPlayer from "@/components/places/CaseAudioPlayer";
 import SEO from "@/components/places/SEO";
 import VideoEmbed from "@/components/places/VideoEmbed";
 import ContentBlocks from "@/components/places/ContentBlocks";
+import ClassicBadge from "@/components/places/ClassicBadge";
 import { Sparkles, ChevronRight, Loader2, Quote as QuoteIcon } from "lucide-react";
 import axios from "axios";
 
@@ -27,7 +28,7 @@ const FICHA = {
 
 export default function CaseDetail() {
   const { slug } = useParams();
-  const { cases: CASES } = useContent();
+  const { cases: CASES, cases_config = {} } = useContent();
   const { lang } = useLang();
   const L = FICHA[lang] || FICHA.pt;
   const BL = BLOCK_LABELS[lang] || BLOCK_LABELS.pt;
@@ -43,7 +44,20 @@ export default function CaseDetail() {
     c.results && { t: BL.results, v: c.results },
   ].filter(Boolean) : [], [c, BL]);
 
+  // "Próximos projetos" — next 4 cases in the sequence, wrapping to start if at the end
+  const nextProjects = useMemo(() => {
+    if (!c || !CASES.length) return [];
+    const idx = CASES.findIndex((x) => x.slug === c.slug);
+    if (idx < 0) return CASES.slice(0, 4);
+    const ordered = [...CASES.slice(idx + 1), ...CASES.slice(0, idx)];
+    return ordered.filter((x) => x.slug !== c.slug).slice(0, 4);
+  }, [c, CASES]);
+
   if (!c) return <Navigate to="/cases" replace />;
+
+  // Background applied to the "body" content of the case (below the audio player / hero)
+  const detailBg = c.background_color || cases_config.detail_bg || "";
+  const contentStyle = detailBg ? { backgroundColor: detailBg } : undefined;
 
   const generateSummary = async () => {
     setLoading(true);
@@ -97,7 +111,7 @@ export default function CaseDetail() {
         </div>
       </section>
 
-      <section className="theme-light py-16">
+      <section className="theme-light py-16" style={contentStyle} data-testid="case-body">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-12">
           <aside className="md:col-span-4 md:sticky md:top-32 md:self-start space-y-4">
             <div className="border border-black/10 p-6" data-testid="case-ficha">
@@ -146,7 +160,7 @@ export default function CaseDetail() {
 
       {/* Client quote block */}
       {c.quote?.enabled && c.quote?.text && (
-        <section className="theme-light py-16" data-testid="case-quote">
+        <section className="theme-light py-16" style={contentStyle} data-testid="case-quote">
           <div className="max-w-3xl mx-auto px-6 md:px-12 text-center">
             <QuoteIcon className="w-16 h-16 text-accent-orange mx-auto mb-6 opacity-80" strokeWidth={1.5} />
             <blockquote className="font-display text-2xl md:text-3xl leading-tight text-black">&ldquo;{c.quote.text}&rdquo;</blockquote>
@@ -163,13 +177,13 @@ export default function CaseDetail() {
 
       {/* Visual content — new ContentBlocks system (preferred). Falls back to legacy gallery. */}
       {(c.content_blocks || []).length > 0 ? (
-        <section className="theme-light py-8">
+        <section className="theme-light py-8" style={contentStyle}>
           <div className="max-w-[1440px] mx-auto px-6 md:px-12">
             <ContentBlocks blocks={c.content_blocks} />
           </div>
         </section>
       ) : c.gallery?.length > 0 && (
-        <section className="theme-light py-16 space-y-8">
+        <section className="theme-light py-16 space-y-8" style={contentStyle}>
           {(c.gallery || []).map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt={c.cover_alt || c.title} loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
         </section>
       )}
@@ -177,6 +191,38 @@ export default function CaseDetail() {
       <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <Reveal><div className="font-display text-4xl md:text-6xl mb-8">{L.quero}</div><div className="flex flex-wrap justify-center gap-3"><Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full hover:bg-white transition-colors" data-testid="case-cta-client">{L.client}</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black transition-colors">{L.seeAll}</Link></div></Reveal>
       </div></section>
+
+      {/* Próximos projetos — mantém a sequência da grid principal */}
+      {nextProjects.length > 0 && (
+        <section className="theme-light py-20 border-t border-black/10" data-testid="case-next-projects">
+          <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+            <div className="flex items-center justify-between mb-10 flex-wrap gap-4">
+              <div>
+                <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">Próximos projetos</div>
+                <h2 className="font-display text-3xl md:text-5xl leading-tight">Continue a jornada.</h2>
+              </div>
+              <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full">Ver todos os cases</Link>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+              {nextProjects.map((n, i) => (
+                <Reveal key={n.slug} delay={i * 0.05}>
+                  <Link to={`/cases/${n.slug}`} className="group block" data-testid={`next-case-${n.slug}`}>
+                    <div className="aspect-[4/5] overflow-hidden bg-neutral-200 relative">
+                      <ClassicBadge show={!!n.is_classic} size="sm" />
+                      <img src={n.cover} alt={n.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                    </div>
+                    <div className="pt-3">
+                      <div className="text-[10px] uppercase tracking-widest text-neutral-500">{n.developer}</div>
+                      <div className="font-display text-lg md:text-xl leading-tight mt-1">{n.title}</div>
+                      <div className="text-[11px] text-neutral-500 mt-0.5">{n.city}/{n.state} · {n.year}</div>
+                    </div>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }

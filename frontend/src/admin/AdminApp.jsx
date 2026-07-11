@@ -46,6 +46,7 @@ import ClientTalkieEditor from "./pages/ClientTalkieEditor";
 import ClientArchiveEditor from "./pages/ClientArchiveEditor";
 import BrazilMapEditor from "./pages/BrazilMapEditor";
 import InternationalPresenceEditor from "./pages/InternationalPresenceEditor";
+import Timeline38Editor from "./pages/Timeline38Editor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -90,6 +91,7 @@ export default function AdminApp() {
           <Route path="hero-cases" element={<HeroCasesEditor />} />
           <Route path="brazil-map" element={<BrazilMapEditor />} />
           <Route path="international" element={<InternationalPresenceEditor />} />
+          <Route path="timeline-38" element={<Timeline38Editor />} />
           <Route path="clients-auth" element={<ClientsAuthEditor />} />
           <Route path="client-products" element={<ClientProductsEditor />} />
           <Route path="client-campaigns" element={<ClientCampaignsEditor />} />

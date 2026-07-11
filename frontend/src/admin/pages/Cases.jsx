@@ -286,6 +286,16 @@ export function CaseEditor() {
           </div>
 
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.featured} onChange={(e) => upd("featured", e.target.checked)} data-testid="case-featured" /> Marcar como case em destaque na Home</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_classic} onChange={(e) => upd("is_classic", e.target.checked)} data-testid="case-classic" /> <span className="inline-flex items-center gap-1"><span className="text-accent-yellow">👑</span> Clássicos Places (mostra coroa no thumb)</span></label>
+
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Cor de fundo do detalhe (opcional)</label>
+            <div className="flex items-center gap-2">
+              <input type="color" value={item.background_color || "#ffffff"} onChange={(e) => upd("background_color", e.target.value)} data-testid="case-bg-color" className="w-12 h-9 border border-black/15 rounded cursor-pointer" />
+              <input type="text" value={item.background_color || ""} onChange={(e) => upd("background_color", e.target.value)} placeholder="#ffffff ou vazio" className="flex-1 border border-black/15 rounded px-3 py-2 text-sm font-mono" />
+              {item.background_color && <button onClick={() => upd("background_color", "")} className="text-xs text-red-500 hover:text-red-700">Limpar</button>}
+            </div>
+          </div>
 
           <hr className="my-2" />
           <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700">Ficha do produto</div>

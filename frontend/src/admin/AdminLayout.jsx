@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { to: "/admin/i18n", label: "Traduções", icon: Globe },
   { to: "/admin/kv/stats", label: "Números / Stats", icon: BarChart3 },
   { to: "/admin/timeline", label: "Linha do Tempo", icon: CalendarRange },
+  { to: "/admin/timeline-38", label: "Timeline 38 Anos (IA)", icon: Sparkles },
   { to: "/admin/kv/home_sections", label: "Textos da Home", icon: Layers },
   { to: "/admin/we-are", label: "Thumbs We Are PLACES", icon: GalleryHorizontal },
   { to: "/admin/testimonials", label: "Depoimentos", icon: MessageSquare },

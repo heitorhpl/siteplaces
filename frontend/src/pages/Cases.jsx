@@ -5,17 +5,27 @@ import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
+import ClassicBadge from "@/components/places/ClassicBadge";
 import { Search, X, Grid2x2, Grid3x3, LayoutGrid, LayoutList } from "lucide-react";
 
 const PER_ROW_OPTIONS = [2, 3, 4, 5, 6];
 const PER_PAGE_OPTIONS = [6, 12, 24, 48, 96, 192];
+const CASES_STATE_KEY = "places:cases:state";
+
+const loadState = () => {
+  try {
+    const raw = sessionStorage.getItem(CASES_STATE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+};
 
 export default function Cases() {
   const { cases: CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
   const defaultPerRow = Number(home_sections.cases_per_row) || 2;
   const defaultPerPage = Number(home_sections.cases_per_page) || 6;
-  const [perRow, setPerRow] = useState(defaultPerRow);
-  const [perPage, setPerPage] = useState(defaultPerPage);
+  const saved = loadState();
+  const [perRow, setPerRow] = useState(saved.perRow || defaultPerRow);
+  const [perPage, setPerPage] = useState(saved.perPage || defaultPerPage);
   const gridCls = perRow >= 6 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
     : perRow === 5 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
     : perRow === 4 ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
@@ -23,17 +33,35 @@ export default function Cases() {
     : "grid-cols-1 md:grid-cols-2";
   const { t } = useLang();
   const P = t.pages || {};
-  const [project, setProject] = useState("");
-  const [vertical, setVertical] = useState("");
-  const [padrao, setPadrao] = useState("");
-  const [country, setCountry] = useState("");
-  const [state_, setState] = useState("");
-  const [city, setCity] = useState("");
-  const [developer, setDeveloper] = useState("");
-  const [year, setYear] = useState("");
-  const [kw, setKw] = useState("");
-  const [visible, setVisible] = useState(perPage);
+  const [project, setProject] = useState(saved.project || "");
+  const [vertical, setVertical] = useState(saved.vertical || "");
+  const [padrao, setPadrao] = useState(saved.padrao || "");
+  const [country, setCountry] = useState(saved.country || "");
+  const [state_, setState] = useState(saved.state_ || "");
+  const [city, setCity] = useState(saved.city || "");
+  const [developer, setDeveloper] = useState(saved.developer || "");
+  const [year, setYear] = useState(saved.year || "");
+  const [kw, setKw] = useState(saved.kw || "");
+  const [visible, setVisible] = useState(saved.visible || perPage);
   useEffect(() => { setVisible(perPage); }, [perPage]);
+
+  // Persist state so returning from CaseDetail restores view
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CASES_STATE_KEY, JSON.stringify({
+        perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible,
+      }));
+    } catch { /* ignore */ }
+  }, [perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible]);
+
+  // Restore scroll position after returning from a case detail
+  useEffect(() => {
+    const y = Number(sessionStorage.getItem("places:cases:scrollY") || 0);
+    if (y > 0) {
+      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
+      sessionStorage.removeItem("places:cases:scrollY");
+    }
+  }, []);
 
   const projectOpts = (PROJECTS && PROJECTS.length ? PROJECTS : (LEGACY_CATS || []));
   const developers = [...new Set(CASES.map((c) => c.developer).filter(Boolean))];
@@ -55,7 +83,8 @@ export default function Cases() {
     return true;
   }), [CASES, project, vertical, padrao, country, state_, city, developer, year, kw]);
 
-  const clear = () => { setProject(""); setVertical(""); setPadrao(""); setCountry(""); setState(""); setCity(""); setDeveloper(""); setYear(""); setKw(""); };
+  const clear = () => { setProject(""); setVertical(""); setPadrao(""); setCountry(""); setState(""); setCity(""); setDeveloper(""); setYear(""); setKw(""); try { sessionStorage.removeItem(CASES_STATE_KEY); } catch { /* ignore */ } };
+  const saveScrollAndGo = () => { try { sessionStorage.setItem("places:cases:scrollY", String(window.scrollY || 0)); } catch { /* ignore */ } };
   const first = filtered[0];
   const rest = filtered.slice(1, visible);
 
@@ -118,7 +147,8 @@ export default function Cases() {
 
           {first && (
             <Reveal>
-              <Link to={`/cases/${first.slug}`} className="group block relative aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
+              <Link to={`/cases/${first.slug}`} onClick={saveScrollAndGo} className="group block relative aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
+                <ClassicBadge show={!!first.is_classic} size="lg" />
                 <img src={first.cover} alt={first.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                 <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl"><div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{(first.categories || []).join(" · ")}</div><div className="font-display text-3xl md:text-5xl">{first.title}</div><div className="text-sm opacity-80 mt-1">{first.developer} · {first.city}/{first.state} · {first.year}</div></div>
@@ -129,8 +159,11 @@ export default function Cases() {
           <div className={`grid gap-6 ${gridCls}`} data-testid="cases-grid">
             {rest.map((c, i) => (
               <Reveal key={c.slug} delay={i * 0.05}>
-                <Link to={`/cases/${c.slug}`} className="group block" data-testid={`case-${c.slug}`}>
-                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" /></div>
+                <Link to={`/cases/${c.slug}`} onClick={saveScrollAndGo} className="group block" data-testid={`case-${c.slug}`}>
+                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
+                    <ClassicBadge show={!!c.is_classic} size="sm" />
+                    <img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                  </div>
                   <div className="pt-4 flex flex-wrap gap-2"><span className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</span><span className="text-xs text-neutral-400">· {c.year} · {c.city}/{c.state}</span></div>
                   <div className="font-display text-2xl mt-1">{c.title}</div>
                   <div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")}</div>

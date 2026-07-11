@@ -9,6 +9,7 @@ import AnimatedBlob from "@/components/places/AnimatedBlob";
 import TestimonialsMarquee from "@/components/places/TestimonialsMarquee";
 import SEO from "@/components/places/SEO";
 import RotatingHero from "@/components/places/RotatingHero";
+import ClassicBadge from "@/components/places/ClassicBadge";
 import { useLang } from "@/lib/lang";
 import { useContent } from "@/lib/content";
 
@@ -117,6 +118,7 @@ export default function Home() {
           <div className="flex flex-wrap items-end justify-between gap-4 mb-12"><h2 className="font-display text-4xl md:text-6xl">{t.sections.cases}</h2><Link to="/cases" className="link-underline text-sm font-semibold" data-testid="home-all-cases">{t.cta.allCases} →</Link></div>
           <Reveal>
             <Link to={`/cases/${featured.slug}`} className="group block relative aspect-[16/9] overflow-hidden mb-6" data-testid={`featured-case-${featured.slug}`}>
+              <ClassicBadge show={!!featured.is_classic} size="lg" />
               <img src={featured.cover} alt={featured.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl">
@@ -130,7 +132,10 @@ export default function Home() {
             {rest.map((c, i) => (
               <Reveal key={c.slug} delay={i * 0.07}>
                 <Link to={`/cases/${c.slug}`} className="group block" data-testid={`home-case-${c.slug}`}>
-                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200"><img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" /></div>
+                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
+                    <ClassicBadge show={!!c.is_classic} size="sm" />
+                    <img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                  </div>
                   <div className="pt-4"><div className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</div><div className="font-display text-2xl mt-1">{c.title}</div><div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")} · {c.year}</div></div>
                 </Link>
               </Reveal>

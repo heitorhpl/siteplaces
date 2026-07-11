@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 17 testing of Places Agency: Cases layout controls + sessionStorage persistence, Timeline38 on /contato, Classic badges, next projects on CaseDetail, apply flow, auth-gated endpoints, and Client Area login. Backend 12/12 pass; frontend flows all verified with no console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_17_places.py",
+    "/app/test_reports/pytest/iteration_17.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py getting long (>900 lines) — consider splitting content/admin/ai routers into modules.",
+    "AI icon generation endpoint (/api/ai/generate-icon) is auth-gated (good) but should also enforce a rate/quota to avoid unintended cost bursts."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_17_places.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Client Area: cliente.demo@places.com.br / Demo@2026 (works, login endpoint is POST /api/client/auth/login — NOT /api/client/login as originally referenced in review request).",
+  "seed_data_creation": "Used existing seeded data (timeline_38 with 5 events, 8 cases with 2 classics, home_sections.classic_label). Apply test submits a TEST_-prefixed candidate row.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Client login endpoint is /api/client/auth/login and /api/client/auth/me (the review request incorrectly listed /api/client/login and /api/client/me). Timeline38 and Classic badge testids: 'timeline-38', 'timeline-38-event-N', 'classic-badge', 'cases-layout-controls', 'cases-perrow-{2,3,4,5,6}', 'cases-perpage-{6,12,24,48,96,192}', 'case-next-projects', 'next-case-{slug}'. sessionStorage persistence for Cases works — perrow-4 and perpage-24 remained selected after browser back.",
+  "verified_flows": [
+    "GET /api/content/jobs, /content/careers-videos, /content/cases (8 cases, level-home-resort & vale-dos-guimaraes is_classic=true), /content/cases/level-home-resort",
+    "GET /api/content/kv/timeline_38 → 5 events 1988/1998/2008/2018/2026, enabled",
+    "GET /api/content/kv/home_sections → classic_label='Clássicos Places'",
+    "POST /api/content/apply → {ok:true,id}",
+    "PUT /api/content/kv/timeline_38, /api/content/kv/home_sections, POST /api/ai/generate-icon → all gated (401/403 without token)",
+    "PUT /api/admin/applications/{aid} → 401/403 (no shadowing by /admin/{coll}/{id})",
+    "POST /api/client/auth/login + GET /api/client/auth/me → 200",
+    "Frontend /cases: layout controls render, perrow-4 + perpage-24 clicks work, 2 classic-badges visible, no JS errors",
+    "Frontend /cases → CaseDetail → back: sessionStorage restores perrow-4 & perpage-24 (both remained styled active)",
+    "Frontend CaseDetail level-home-resort: case-next-projects present, 4 next-case-* links",
+    "Frontend /contato: Timeline38 visible with all 5 event years",
+    "Frontend /carreiras: empty state with pessoas@agenciaplaces.com.br email link",
+    "Frontend /cliente: login screen renders (401s on /me are expected pre-login)"
+  ]
+}

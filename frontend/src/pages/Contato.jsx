@@ -6,6 +6,7 @@ import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import { MessageCircle, Send, MapPin } from "lucide-react";
+import Timeline38 from "@/components/places/Timeline38";
 
 const maskPhone = (v) => {
   const d = v.replace(/\D/g, "").slice(0, 11);
@@ -134,6 +135,7 @@ export default function Contato() {
           </div>
         </section>
       )}
+      <Timeline38 />
     </>
   );
 }

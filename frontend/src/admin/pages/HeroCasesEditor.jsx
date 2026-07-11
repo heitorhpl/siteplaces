@@ -9,6 +9,7 @@ export default function HeroCasesEditor() {
   const [rotation, setRotation] = useState([]);
   const [seconds, setSeconds] = useState(6);
   const [casesPerRow, setCasesPerRow] = useState(2);
+  const [classicLabel, setClassicLabel] = useState("");
   const [heroSubHome, setHeroSubHome] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -19,6 +20,7 @@ export default function HeroCasesEditor() {
         setRotation(Array.isArray(data.hero_rotation) ? data.hero_rotation : []);
         setSeconds(Number(data.hero_rotation_seconds) || 6);
         setCasesPerRow(Number(data.cases_per_row) || 2);
+        setClassicLabel(data.classic_label || "");
       }
     });
   }, []);
@@ -33,7 +35,7 @@ export default function HeroCasesEditor() {
   const save = async () => {
     setBusy(true);
     try {
-      await api.put("/content/kv/home_sections", { value: { ...heroSubHome, hero_rotation: rotation, hero_rotation_seconds: seconds, cases_per_row: casesPerRow } });
+      await api.put("/content/kv/home_sections", { value: { ...heroSubHome, hero_rotation: rotation, hero_rotation_seconds: seconds, cases_per_row: casesPerRow, classic_label: classicLabel } });
       toast.success("Configurações salvas.");
     } catch { toast.error("Erro ao salvar."); }
     finally { setBusy(false); }
@@ -104,7 +106,7 @@ export default function HeroCasesEditor() {
       <section className="border border-black/10 rounded-md p-5">
         <div className="text-xs uppercase tracking-widest text-accent-orange font-bold mb-2">Página /cases</div>
         <div className="font-display text-2xl mb-4">Layout de Cases</div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 mb-6">
           <LayoutGrid className="w-4 h-4 text-neutral-500" />
           <span className="text-sm text-neutral-500">Cases por linha:</span>
           {[2, 3, 4].map((n) => (
@@ -114,6 +116,20 @@ export default function HeroCasesEditor() {
               {n} colunas
             </button>
           ))}
+        </div>
+
+        <div className="border-t border-black/10 pt-4">
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1 flex items-center gap-1">
+            <span className="text-accent-yellow">👑</span> Rótulo da coroa "Clássicos Places"
+          </div>
+          <input
+            value={classicLabel}
+            onChange={(e) => setClassicLabel(e.target.value)}
+            placeholder="Clássicos Places"
+            data-testid="classic-label"
+            className="w-full max-w-md border border-black/15 px-3 py-2 rounded text-sm"
+          />
+          <div className="text-[11px] text-neutral-500 mt-1">Texto exibido no tooltip ao passar o mouse sobre a coroa nos thumbs de cases marcados como <b>Clássicos Places</b>.</div>
         </div>
       </section>
     </div>

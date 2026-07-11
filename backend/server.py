@@ -176,7 +176,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config"]
 
 
 @api_router.get("/content/public-config")
@@ -892,47 +892,42 @@ async def list_applications(user: Dict = Depends(get_current_admin)):
 # ============ AI PICTOGRAM (for 38 anos timeline) ============
 @api_router.post("/ai/generate-icon")
 async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_admin)):
-    """Generate a minimalist pictogram icon for a timeline event via Nano Banana."""
-    prompt = payload.get("prompt", "")
+    """Generate a minimalist pictogram icon for a timeline event via GPT Image 1 (Emergent LLM Key)."""
+    prompt = (payload.get("prompt") or "").strip()
     if not prompt:
         raise HTTPException(400, "prompt required")
     try:
-        from emergentintegrations.llm.chat import LlmChat, ImageContent, UserMessage  # noqa
-        from emergentintegrations.image_gen import ImageGeneration  # type: ignore
-        # We'll use the OpenAI image gen through emergent — simpler than nano banana for iconography
-        # Detailed prompt engineering: pictogram, minimalist, single color, transparent
+        from emergentintegrations.llm.openai.image_generation import OpenAIImageGeneration
         full_prompt = (
-            f"Minimalist single-color pictogram icon, flat design, thin lines, "
-            f"solid orange (#FF5E00) on transparent background, "
-            f"conceptual representation of: {prompt}. "
-            f"Style: editorial, geometric, professional. No text. "
-            f"Square 512x512, high contrast, elegant."
+            "Minimalist single-color pictogram icon, flat design, thin bold lines, "
+            "solid orange color (#FF5E00) on pure transparent background, "
+            f"conceptually representing: {prompt}. "
+            "Editorial, geometric, professional. No text, no letters, no words. "
+            "Centered composition, square, high contrast, elegant, iconographic."
         )
-        import openai
-        # Use Emergent's proxy via env
-        client_ai = openai.OpenAI(
-            api_key=os.environ.get("EMERGENT_LLM_KEY"),
-            base_url="https://integrations.emergentagent.com/llm/v1",
-        )
-        result = client_ai.images.generate(model="gpt-image-1", prompt=full_prompt, size="512x512", n=1)
-        url = result.data[0].url if hasattr(result.data[0], "url") else None
-        b64 = result.data[0].b64_json if hasattr(result.data[0], "b64_json") else None
-        if b64:
-            import base64
-            img_data = base64.b64decode(b64)
-            file_id = f"icon_{uuid.uuid4().hex[:12]}.png"
-            path = f"/tmp/{file_id}"
-            with open(path, "wb") as f:
-                f.write(img_data)
-            # Upload via storage
-            from emergentintegrations.storage import EmergentObjectStorage  # noqa
-            storage = EmergentObjectStorage()
-            with open(path, "rb") as f:
-                url = storage.upload(f, file_id, content_type="image/png")
-        return {"url": url}
+        api_key = os.environ.get("EMERGENT_LLM_KEY")
+        if not api_key:
+            raise HTTPException(500, "EMERGENT_LLM_KEY not configured")
+        gen = OpenAIImageGeneration(api_key=api_key)
+        images = await gen.generate_images(prompt=full_prompt, model="gpt-image-1", number_of_images=1, quality="low")
+        if not images:
+            raise HTTPException(500, "No image returned")
+        img_bytes = images[0]
+        file_id = str(uuid.uuid4())
+        path = f"{APP_NAME}/media/{file_id}.png"
+        put_object(path, img_bytes, "image/png")
+        rec = {
+            "id": file_id, "storage_path": path, "filename": f"ai_icon_{file_id[:8]}.png",
+            "content_type": "image/png", "size": len(img_bytes), "is_deleted": False,
+            "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.cms_media.insert_one(rec)
+        return {"url": f"/api/media/{file_id}", "id": file_id}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Icon gen failed: {e}")
-        raise HTTPException(500, f"Icon generation failed: {str(e)[:120]}")
+        raise HTTPException(500, f"Icon generation failed: {str(e)[:200]}")
 
 
 app.include_router(_client_admin_router)
