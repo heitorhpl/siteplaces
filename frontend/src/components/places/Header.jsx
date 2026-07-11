@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, MessageCircle, Search, UserCircle2 } from "lucide-react";
+import PlacesLogo from "@/components/places/PlacesLogo";
 import { useContent } from "@/lib/content";
 import { SITE as SITE_DEFAULT, NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
@@ -35,7 +36,7 @@ export default function Header({ onOpenCommand }) {
           {branding.logo_url ? (
             <img src={branding.logo_url} alt={branding.brand_name || "Places"} style={{ height: branding.logo_height || 40 }} className="object-contain" />
           ) : (
-            <>{branding.brand_name || "places"}<span style={{ color: branding.brand_accent_color || "#FF5E00" }}>{branding.brand_accent_char || "."}</span></>
+            <PlacesLogo colorMode="light" size="text-2xl" />
           )}
         </Link>
 
@@ -81,7 +82,7 @@ export default function Header({ onOpenCommand }) {
             data-testid="mobile-menu"
           >
             <div className="flex justify-between items-center mb-12">
-              <span className="font-display text-2xl">places<span className="text-accent-orange">.</span></span>
+              <PlacesLogo colorMode="dark" size="text-2xl" />
               <button onClick={() => setMobileOpen(false)} data-testid="mobile-menu-close"><X className="w-7 h-7" /></button>
             </div>
             <nav className="flex flex-col gap-6 text-4xl font-display">

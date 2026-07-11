@@ -4,6 +4,7 @@ import { useContent } from "@/lib/content";
 import { NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
 import AnimatedBlob from "./AnimatedBlob";
+import PlacesLogo from "./PlacesLogo";
 import { ArrowUpRight, MapPin } from "lucide-react";
 
 export default function Footer() {
@@ -21,7 +22,7 @@ export default function Footer() {
               {branding.logo_url_dark || branding.logo_url ? (
                 <img src={branding.logo_url_dark || branding.logo_url} alt={branding.brand_name || "Places"} style={{ height: (branding.logo_height || 40) * 1.5 }} className="object-contain" />
               ) : (
-                <>{branding.brand_name || "places"}<span style={{ color: branding.brand_accent_color || "#FF5E00" }}>{branding.brand_accent_char || "."}</span></>
+                <PlacesLogo colorMode="dark" size="text-5xl md:text-6xl" />
               )}
             </Link>
             <p className="mt-6 text-neutral-400 max-w-md text-sm leading-relaxed">{tagline}. Branding e marketing especializados em empreendimentos imobiliários há mais de 30 anos.</p>

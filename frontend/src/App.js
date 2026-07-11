@@ -12,6 +12,7 @@ import Servicos from "@/pages/Servicos";
 import Cases from "@/pages/Cases";
 import CaseDetail from "@/pages/CaseDetail";
 import Insights from "@/pages/Insights";
+import Carreiras from "@/pages/Carreiras";
 import InsightDetail from "@/pages/InsightDetail";
 import Contato from "@/pages/Contato";
 import Privacidade from "@/pages/Privacidade";
@@ -37,6 +38,7 @@ function App() {
                 <Route path="/cases/:slug" element={<CaseDetail />} />
                 <Route path="/insights" element={<Insights />} />
                 <Route path="/insights/:slug" element={<InsightDetail />} />
+                <Route path="/carreiras" element={<Carreiras />} />
                 <Route path="/contato" element={<Contato />} />
                 <Route path="/privacidade" element={<Privacidade />} />
                 <Route path="*" element={<NotFound />} />

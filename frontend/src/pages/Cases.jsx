@@ -1,16 +1,26 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
-import { Search, X } from "lucide-react";
+import { Search, X, Grid2x2, Grid3x3, LayoutGrid, LayoutList } from "lucide-react";
+
+const PER_ROW_OPTIONS = [2, 3, 4, 5, 6];
+const PER_PAGE_OPTIONS = [6, 12, 24, 48, 96, 192];
 
 export default function Cases() {
   const { cases: CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
-  const casesPerRow = Number(home_sections.cases_per_row) || 2;
-  const gridCls = casesPerRow === 4 ? "md:grid-cols-2 lg:grid-cols-4" : casesPerRow === 3 ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2";
+  const defaultPerRow = Number(home_sections.cases_per_row) || 2;
+  const defaultPerPage = Number(home_sections.cases_per_page) || 6;
+  const [perRow, setPerRow] = useState(defaultPerRow);
+  const [perPage, setPerPage] = useState(defaultPerPage);
+  const gridCls = perRow >= 6 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+    : perRow === 5 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+    : perRow === 4 ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+    : perRow === 3 ? "grid-cols-2 md:grid-cols-3"
+    : "grid-cols-1 md:grid-cols-2";
   const { t } = useLang();
   const P = t.pages || {};
   const [project, setProject] = useState("");
@@ -22,7 +32,8 @@ export default function Cases() {
   const [developer, setDeveloper] = useState("");
   const [year, setYear] = useState("");
   const [kw, setKw] = useState("");
-  const [visible, setVisible] = useState(6);
+  const [visible, setVisible] = useState(perPage);
+  useEffect(() => { setVisible(perPage); }, [perPage]);
 
   const projectOpts = (PROJECTS && PROJECTS.length ? PROJECTS : (LEGACY_CATS || []));
   const developers = [...new Set(CASES.map((c) => c.developer).filter(Boolean))];
@@ -81,6 +92,28 @@ export default function Cases() {
             <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 flex-1 min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="filter-kw" /></div>
             <button onClick={clear} data-testid="filter-clear" className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md transition-colors"><X className="w-3 h-3" /> Limpar</button>
             <span className="text-xs text-neutral-500 ml-auto">{filtered.length} cases</span>
+          </div>
+
+          {/* Layout controls */}
+          <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-black/5" data-testid="cases-layout-controls">
+            <div className="hidden md:flex items-center gap-1.5">
+              <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1"><LayoutGrid className="w-3 h-3" /> Por linha:</span>
+              {PER_ROW_OPTIONS.map((n) => (
+                <button key={n} onClick={() => setPerRow(n)} data-testid={`cases-perrow-${n}`}
+                  className={`w-8 h-8 flex items-center justify-center text-xs font-semibold rounded border transition ${perRow === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1"><LayoutList className="w-3 h-3" /> Na página:</span>
+              {PER_PAGE_OPTIONS.map((n) => (
+                <button key={n} onClick={() => setPerPage(n)} data-testid={`cases-perpage-${n}`}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded border transition ${perPage === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
 
           {first && (

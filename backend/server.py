@@ -218,11 +218,26 @@ async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_cur
 
 
 # ============ COLLECTIONS (cases, insights, services, team, clients, history) ============
-COLLECTIONS = {"cases", "insights", "services", "team", "clients", "history"}
+COLLECTIONS = {"cases", "insights", "services", "team", "clients", "history", "jobs", "careers_videos"}
 
 def _strip_id(d):
     d.pop("_id", None)
     return d
+
+# Literal content routes MUST come before parameterized /content/{coll}
+@api_router.get("/content/jobs")
+async def public_jobs():
+    return await db.cms_jobs.find(
+        {"is_open": True, "is_deleted": {"$ne": True}}, {"_id": 0}
+    ).sort("order", 1).to_list(200)
+
+
+@api_router.get("/content/careers-videos")
+async def public_careers_videos():
+    return await db.cms_careers_videos.find(
+        {"is_deleted": {"$ne": True}}, {"_id": 0}
+    ).sort("order", 1).to_list(200)
+
 
 @api_router.get("/content/{coll}")
 async def list_coll(coll: str):
@@ -476,6 +491,17 @@ async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(g
         payload["order"] = await db[f"cms_{coll}"].count_documents({})
     await db[f"cms_{coll}"].insert_one(payload)
     return _strip_id(payload)
+
+# Literal admin route MUST come before parameterized /admin/{coll}/{item_id}
+@api_router.put("/admin/applications/{aid}")
+async def update_application(aid: str, payload: Dict, user: Dict = Depends(get_current_admin)):
+    payload.pop("_id", None)
+    payload["updated_at"] = datetime.now(timezone.utc).isoformat()
+    r = await db.cms_applications.update_one({"id": aid}, {"$set": payload})
+    if not r.matched_count:
+        raise HTTPException(404)
+    return await db.cms_applications.find_one({"id": aid}, {"_id": 0})
+
 
 @api_router.put("/admin/{coll}/{item_id}")
 async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
@@ -814,7 +840,99 @@ register_admin_client_routes(_client_admin_router, db, get_current_admin)
 
 
 # Extend KV_KEYS whitelist with client-area keys
-KV_KEYS.extend(["client_briefing_config", "client_integrations", "client_area_config"])
+KV_KEYS.extend(["client_briefing_config", "client_integrations", "client_area_config", "careers_config", "history_timeline"])
+
+
+# ============ CAREERS / VAGAS ============
+class JobModel(BaseModel):
+    title: str
+    location: str = ""
+    department: str = ""
+    employment_type: str = "CLT"
+    overview: str = ""
+    responsibilities: List[str] = []
+    requirements: List[str] = []
+    extras: List[str] = []
+    is_open: bool = True
+    order: int = 0
+
+
+class ApplicationModel(BaseModel):
+    job_id: str
+    job_title: str
+    name: str
+    birthdate: Optional[str] = None
+    city_state: str = ""
+    email: str = ""
+    phone: str = ""
+    linkedin: str
+    portfolio: Optional[str] = ""
+    salary_expectation: Optional[str] = ""
+    availability: Optional[str] = ""
+    message: Optional[str] = ""
+
+
+@api_router.post("/content/apply")
+async def apply_job(payload: ApplicationModel):
+    doc = payload.model_dump()
+    doc["id"] = f"app_{uuid.uuid4().hex[:12]}"
+    doc["status"] = "received"
+    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    doc["is_deleted"] = False
+    await db.cms_applications.insert_one(doc)
+    doc.pop("_id", None)
+    return {"ok": True, "id": doc["id"]}
+
+
+@api_router.get("/admin/applications")
+async def list_applications(user: Dict = Depends(get_current_admin)):
+    return await db.cms_applications.find({"is_deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+
+# ============ AI PICTOGRAM (for 38 anos timeline) ============
+@api_router.post("/ai/generate-icon")
+async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_admin)):
+    """Generate a minimalist pictogram icon for a timeline event via Nano Banana."""
+    prompt = payload.get("prompt", "")
+    if not prompt:
+        raise HTTPException(400, "prompt required")
+    try:
+        from emergentintegrations.llm.chat import LlmChat, ImageContent, UserMessage  # noqa
+        from emergentintegrations.image_gen import ImageGeneration  # type: ignore
+        # We'll use the OpenAI image gen through emergent — simpler than nano banana for iconography
+        # Detailed prompt engineering: pictogram, minimalist, single color, transparent
+        full_prompt = (
+            f"Minimalist single-color pictogram icon, flat design, thin lines, "
+            f"solid orange (#FF5E00) on transparent background, "
+            f"conceptual representation of: {prompt}. "
+            f"Style: editorial, geometric, professional. No text. "
+            f"Square 512x512, high contrast, elegant."
+        )
+        import openai
+        # Use Emergent's proxy via env
+        client_ai = openai.OpenAI(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            base_url="https://integrations.emergentagent.com/llm/v1",
+        )
+        result = client_ai.images.generate(model="gpt-image-1", prompt=full_prompt, size="512x512", n=1)
+        url = result.data[0].url if hasattr(result.data[0], "url") else None
+        b64 = result.data[0].b64_json if hasattr(result.data[0], "b64_json") else None
+        if b64:
+            import base64
+            img_data = base64.b64decode(b64)
+            file_id = f"icon_{uuid.uuid4().hex[:12]}.png"
+            path = f"/tmp/{file_id}"
+            with open(path, "wb") as f:
+                f.write(img_data)
+            # Upload via storage
+            from emergentintegrations.storage import EmergentObjectStorage  # noqa
+            storage = EmergentObjectStorage()
+            with open(path, "rb") as f:
+                url = storage.upload(f, file_id, content_type="image/png")
+        return {"url": url}
+    except Exception as e:
+        logger.error(f"Icon gen failed: {e}")
+        raise HTTPException(500, f"Icon generation failed: {str(e)[:120]}")
 
 
 app.include_router(_client_admin_router)
