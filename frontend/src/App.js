@@ -15,6 +15,7 @@ import Insights from "@/pages/Insights";
 import Carreiras from "@/pages/Carreiras";
 import InsightDetail from "@/pages/InsightDetail";
 import Contato from "@/pages/Contato";
+import Timeline38Page from "@/pages/Timeline38Page";
 import Privacidade from "@/pages/Privacidade";
 import NotFound from "@/pages/NotFound";
 import AdminApp from "@/admin/AdminApp";
@@ -40,6 +41,7 @@ function App() {
                 <Route path="/insights/:slug" element={<InsightDetail />} />
                 <Route path="/carreiras" element={<Carreiras />} />
                 <Route path="/contato" element={<Contato />} />
+                <Route path="/38-anos" element={<Timeline38Page />} />
                 <Route path="/privacidade" element={<Privacidade />} />
                 <Route path="*" element={<NotFound />} />
               </Route>

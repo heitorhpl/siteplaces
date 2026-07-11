@@ -46,6 +46,14 @@ export default function Header({ onOpenCommand }) {
               {t.nav[n.key]}
             </NavLink>
           ))}
+          <NavLink
+            to="/38-anos"
+            data-testid="nav-38-anos-link"
+            className={({ isActive }) => `font-serif-italic text-base tracking-tight link-underline whitespace-nowrap ${isActive ? "text-accent-orange" : "text-accent-orange/85 hover:text-accent-orange"}`}
+            title="38 anos de história"
+          >
+            38 anos
+          </NavLink>
         </nav>
 
         <div className="hidden lg:flex items-center gap-2">
@@ -91,6 +99,9 @@ export default function Header({ onOpenCommand }) {
                   <Link to={n.path} data-testid={`mobile-nav-${n.key}`}>{t.nav[n.key]}</Link>
                 </motion.div>
               ))}
+              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * (NAV.length) }}>
+                <Link to="/38-anos" data-testid="mobile-nav-38-anos" className="font-serif-italic text-accent-orange text-3xl">38 anos</Link>
+              </motion.div>
             </nav>
             <div className="mt-auto flex flex-col gap-3">
               <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-yellow transition-colors">WhatsApp</a>

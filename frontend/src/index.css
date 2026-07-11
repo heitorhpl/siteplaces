@@ -1,5 +1,6 @@
 @import url('https://fonts.cdnfonts.com/css/cabinet-grotesk');
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,400;1,500;1,600;1,700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -56,6 +57,7 @@ body { overscroll-behavior: none; }
 
 .font-heading { font-family: 'Cabinet Grotesk', 'Poppins', sans-serif; letter-spacing: -0.025em; }
 .font-display { font-family: 'Cabinet Grotesk', 'Poppins', sans-serif; letter-spacing: -0.04em; font-weight: 800; }
+.font-serif-italic { font-family: 'Playfair Display', 'Georgia', serif; font-style: italic; font-weight: 500; letter-spacing: 0.005em; }
 
 .theme-dark { background: var(--bg-dark); color: var(--text-dark); }
 .theme-light { background: var(--bg-light); color: var(--text-light); }

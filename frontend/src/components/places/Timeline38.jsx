@@ -10,23 +10,25 @@ const withBackend = (u) => (u && u.startsWith("/api/media/") ? `${process.env.RE
  * central line. Each event has an AI-generated pictogram icon (via CMS) and a
  * year + description. Rendered from `timeline_38` KV.
  */
-export default function Timeline38() {
+export default function Timeline38({ hideTitle = false }) {
   const { timeline_38: t38 = {} } = useContent();
   const events = useMemo(() => (t38.events || []).slice().sort((a, b) => Number(a.year || 0) - Number(b.year || 0)), [t38.events]);
   if (!t38.enabled || events.length === 0) return null;
 
   return (
-    <section className="theme-light py-24 md:py-32 border-t border-black/10 relative overflow-hidden" data-testid="timeline-38">
+    <section className={`theme-light ${hideTitle ? "py-12 md:py-16" : "py-24 md:py-32 border-t border-black/10"} relative overflow-hidden`} data-testid="timeline-38">
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-        <div className="text-center mb-16 md:mb-20">
-          <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center justify-center gap-2">
-            <Sparkles className="w-3 h-3" /> {t38.eyebrow || "Linha do tempo"}
+        {!hideTitle && (
+          <div className="text-center mb-16 md:mb-20">
+            <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center justify-center gap-2">
+              <Sparkles className="w-3 h-3" /> {t38.eyebrow || "Linha do tempo"}
+            </div>
+            <h2 className="font-display text-4xl md:text-6xl lg:text-7xl leading-[0.95] max-w-4xl mx-auto">
+              {t38.title || "38 anos construindo o futuro do marketing imobiliário."}
+            </h2>
+            {t38.subtitle && <p className="mt-6 text-base md:text-lg text-neutral-600 max-w-2xl mx-auto">{t38.subtitle}</p>}
           </div>
-          <h2 className="font-display text-4xl md:text-6xl lg:text-7xl leading-[0.95] max-w-4xl mx-auto">
-            {t38.title || "38 anos construindo o futuro do marketing imobiliário."}
-          </h2>
-          {t38.subtitle && <p className="mt-6 text-base md:text-lg text-neutral-600 max-w-2xl mx-auto">{t38.subtitle}</p>}
-        </div>
+        )}
 
         <div className="relative max-w-5xl mx-auto">
           {/* Central vertical line */}

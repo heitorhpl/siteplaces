@@ -201,7 +201,7 @@ export default function CaseDetail() {
                 <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">Próximos projetos</div>
                 <h2 className="font-display text-3xl md:text-5xl leading-tight">Continue a jornada.</h2>
               </div>
-              <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full">Ver todos os cases</Link>
+              <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full">Ver tudo</Link>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               {nextProjects.map((n, i) => (
