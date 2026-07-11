@@ -60,7 +60,7 @@ export default function Insights() {
         </div>
       </section>
 
-      <section className="theme-light pb-24">
+      <section className="theme-light pb-24 pt-8 md:pt-0">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           {availableLangs.length > 1 && (
             <div className="flex items-center gap-2 mb-4 flex-wrap" data-testid="insight-lang-filter">

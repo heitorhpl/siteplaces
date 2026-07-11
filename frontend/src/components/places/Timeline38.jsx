@@ -47,8 +47,27 @@ export default function Timeline38({ hideTitle = false }) {
                   className={`relative flex flex-col md:flex-row md:items-center ${isLeft ? "md:justify-start" : "md:justify-end"}`}
                   data-testid={`timeline-38-event-${i}`}
                 >
-                  {/* Dot on the line */}
-                  <span className="absolute left-8 md:left-1/2 w-4 h-4 rounded-full bg-accent-orange md:-translate-x-1/2 -translate-y-1/2 top-8 md:top-1/2 ring-4 ring-white shadow-md shadow-accent-orange/30 z-10" aria-hidden />
+                  {/* Dot on the line — radar ripple effect (same style as Brazil map) */}
+                  <span className="absolute left-8 md:left-1/2 md:-translate-x-1/2 -translate-y-1/2 top-8 md:top-1/2 z-10 pointer-events-none" aria-hidden data-testid={`t38-radar-${i}`}>
+                    <span className="relative flex items-center justify-center w-4 h-4">
+                      {/* Outer ripple */}
+                      <motion.span
+                        className="absolute inset-0 rounded-full border-2 border-accent-orange"
+                        initial={{ scale: 1, opacity: 0.6 }}
+                        animate={{ scale: [1, 3.5], opacity: [0.6, 0] }}
+                        transition={{ duration: 2.5, repeat: Infinity, ease: "easeOut", delay: (i * 0.15) % 1.2 }}
+                      />
+                      {/* Inner ripple (offset) */}
+                      <motion.span
+                        className="absolute inset-0 rounded-full border border-accent-orange"
+                        initial={{ scale: 1, opacity: 0.4 }}
+                        animate={{ scale: [1, 5], opacity: [0.4, 0] }}
+                        transition={{ duration: 2.5, repeat: Infinity, ease: "easeOut", delay: ((i * 0.15) % 1.2) + 0.8 }}
+                      />
+                      {/* Solid dot */}
+                      <span className="relative w-4 h-4 rounded-full bg-accent-orange ring-4 ring-white shadow-md shadow-accent-orange/40" />
+                    </span>
+                  </span>
 
                   {/* Content card */}
                   <div className={`ml-16 md:ml-0 md:w-[calc(50%-3rem)] ${isLeft ? "md:pr-12 md:text-right" : "md:pl-12 md:text-left"}`}>

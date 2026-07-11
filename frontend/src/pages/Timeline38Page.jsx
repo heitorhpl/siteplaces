@@ -29,7 +29,7 @@ export default function Timeline38Page() {
           <Reveal>
             <div className="text-xs uppercase tracking-widest text-accent-orange mb-4">{t38.eyebrow || "Linha do tempo"}</div>
             <h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95] max-w-5xl">
-              <span className="font-serif-italic block text-4xl md:text-5xl lg:text-6xl text-accent-orange mb-4">38 anos</span>
+              <span className="font-serif-italic block text-4xl md:text-5xl lg:text-6xl text-accent-orange mb-8 md:mb-12">38 anos</span>
               {t38.title || "construindo o futuro do marketing imobiliário."}
             </h1>
             {t38.subtitle && <p className="mt-8 max-w-2xl text-base md:text-lg text-neutral-700 leading-relaxed">{t38.subtitle}</p>}

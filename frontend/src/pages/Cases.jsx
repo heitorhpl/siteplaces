@@ -112,20 +112,23 @@ export default function Cases() {
         </div>
       </section>
 
-      <section className="theme-light pb-24">
+      <section className="theme-light pb-24 pt-8 md:pt-0">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="border border-black/10 p-4 md:p-5 mb-10 flex flex-wrap items-center gap-3" data-testid="cases-filters">
-            <select value={project} onChange={(e) => setProject(e.target.value)} data-testid="filter-project" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Projeto</option>{projectOpts.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={vertical} onChange={(e) => setVertical(e.target.value)} data-testid="filter-vertical" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Vertical</option>{VERTICALS.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={padrao} onChange={(e) => setPadrao(e.target.value)} data-testid="filter-padrao" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Padrão</option>{PADROES.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={country} onChange={(e) => setCountry(e.target.value)} data-testid="filter-country" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">País</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={state_} onChange={(e) => setState(e.target.value)} data-testid="filter-state" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Estado</option>{states.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={city} onChange={(e) => setCity(e.target.value)} data-testid="filter-city" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Cidade</option>{cities.map((c) => <option key={c}>{c}</option>)}</select>
-            <select value={developer} onChange={(e) => setDeveloper(e.target.value)} data-testid="filter-developer" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Incorporadora</option>{developers.map((d) => <option key={d}>{d}</option>)}</select>
-            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="filter-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
-            <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 flex-1 min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="filter-kw" /></div>
-            <button onClick={clear} data-testid="filter-clear" className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md transition-colors"><X className="w-3 h-3" /> Limpar</button>
-            <span className="text-xs text-neutral-500 ml-auto">{filtered.length} cases</span>
+          {/* Filters — mobile grid: Projeto / Tipo de Produto / (Padrão+Ano) / (Estado+Cidade) / Empresa / Palavra-chave */}
+          <div className="border border-black/10 p-4 md:p-5 mb-10 grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-3" data-testid="cases-filters">
+            <select value={project} onChange={(e) => setProject(e.target.value)} data-testid="filter-project" className="col-span-2 md:col-auto text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Projeto</option>{projectOpts.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={vertical} onChange={(e) => setVertical(e.target.value)} data-testid="filter-vertical" className="col-span-2 md:col-auto text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Tipo de produto</option>{VERTICALS.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={padrao} onChange={(e) => setPadrao(e.target.value)} data-testid="filter-padrao" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Padrão</option>{PADROES.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="filter-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
+            <select value={state_} onChange={(e) => setState(e.target.value)} data-testid="filter-state" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Estado</option>{states.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={city} onChange={(e) => setCity(e.target.value)} data-testid="filter-city" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Cidade</option>{cities.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={country} onChange={(e) => setCountry(e.target.value)} data-testid="filter-country" className="hidden md:block text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors"><option value="">País</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={developer} onChange={(e) => setDeveloper(e.target.value)} data-testid="filter-developer" className="col-span-2 md:col-auto text-sm border border-black/15 px-3 py-2 rounded-md bg-white hover:bg-black/5 transition-colors w-full md:w-auto"><option value="">Empresa</option>{developers.map((d) => <option key={d}>{d}</option>)}</select>
+            <div className="col-span-2 md:col-auto flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 w-full md:flex-1 md:min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="filter-kw" /></div>
+            <div className="col-span-2 md:col-auto flex items-center gap-3 md:ml-auto justify-between">
+              <button onClick={clear} data-testid="filter-clear" className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md transition-colors"><X className="w-3 h-3" /> Limpar</button>
+              <span className="text-xs text-neutral-500">{filtered.length} cases</span>
+            </div>
           </div>
 
           {/* Layout controls */}
@@ -139,11 +142,11 @@ export default function Cases() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1"><LayoutList className="w-3 h-3" /> Na página:</span>
+            <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1 whitespace-nowrap"><LayoutList className="w-3 h-3" /> Na página:</span>
               {PER_PAGE_OPTIONS.map((n) => (
                 <button key={n} onClick={() => { setPerPage(n); bumpTouched(); }} data-testid={`cases-perpage-${n}`}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded border transition ${perPage === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
+                  className={`px-2 py-1 text-[11px] md:text-xs font-semibold rounded border transition ${perPage === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
                   {n}
                 </button>
               ))}

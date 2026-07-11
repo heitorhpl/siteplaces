@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 19: verified case-slug endpoint (primary bug fix), Timeline38 relocation, Cases filter renames/layout controls, mobile menu, /38-anos, /sobre certifications & Empresa header, Home 'Ver tudo' CTA, /servicos ideal cards, and client-area regression. Backend 13/13 pass. Frontend flows largely working; one mobile-grid spec deviation found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cases.jsx cases-grid", "issue": "Mobile default grid renders 'grid-cols-2' (2 per row) instead of the spec'd 'grid-cols-1'. Root cause: line 33 gridCls for perRow===4 is 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'; the base 'grid-cols-1' is only used for perRow<=2. Suggested fix: change base to 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4' (and similar for perRow 3/5/6 variants) so mobile default is 1 per row.", "selector": "[data-testid=cases-grid]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_flows": [
+    "Backend: GET /api/content/cases/level-home-resort → 200 (slug field matches). Primary bug fix confirmed.",
+    "Backend: GET /api/content/cases/nonexistent-slug → 404",
+    "Backend regressions: /content/{cases,insights,services,team,history,jobs}, /content/kv/{home_sections,timeline_38}, /client/auth/login + /me all 200",
+    "Desktop /cases: filter-vertical shows 'Tipo de produto'; filter-developer shows 'Empresa'; cases-layout-controls present; clicking cases-perrow-6 collapses featured hero ✓",
+    "Desktop /cases/level-home-resort: loads, case-next-projects present with 4 next-case-* items using aspect-[4/3] ✓",
+    "PRIMARY: Refresh on /cases/level-home-resort keeps URL and renders the case (no redirect to /cases) ✓",
+    "Desktop /cases/nonexistent-slug: redirects to /cases after loading ✓",
+    "Desktop /contato: Timeline38 NOT present ✓ ; /38-anos: Timeline38 with 5 events + span-based ripple markup ✓",
+    "Header nav-38-anos-link has classes: 'font-serif-italic text-base tracking-tight link-underline whitespace-nowrap text-accent-orange/85 hover:text-accent-orange' ✓",
+    "/sobre header uses 'Empresa' (not 'Incorporadora') ✓",
+    "Home has home-cases-see-all button ✓",
+    "Mobile /cases: featured case-feat-* rendered (1 count); filter grid layout matches spec (Projeto/Tipo/Padrão+Ano/Estado+Cidade/Empresa/keyword) ✓",
+    "Mobile menu: bg-black + overflow-hidden + mobile-nav-38-anos present; clicking mobile-nav-sobre closes menu and navigates ✓",
+    "Mobile /servicos: 13 service-ideal-* items rendered ✓",
+    "Mobile /38-anos: timeline-38 present ✓",
+    "Mobile /cliente login screen renders; /carreiras loads ✓"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_19_slug.py",
+    "/app/test_reports/pytest/iteration_19.xml"
+  ],
+  "action_items": [
+    "Fix Cases.jsx mobile default grid: change gridCls so perRow>=3 uses 'grid-cols-1 sm:grid-cols-2 ...' base to satisfy spec 'mobile 1 per row default'."
+  ],
+  "critical_code_review_comments": [
+    "Cases.jsx gridCls ternary chain hardcodes 'grid-cols-2' at the base for perRow 3/4/5/6 — this contradicts the mobile 1-per-row spec.",
+    "cert-{key}-{i} testids on /sobre are actually formatted as `${key}-cert-${i}` (e.g. `reconhecimento-cert-0`). Not a bug — noting for next agent's selectors.",
+    "server.py content route ordering: /content/cases/{slug} must precede any generic /content/{collection}/{id} — verified working via 200/404 tests."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_19_slug.py"],
+  "success_rate": {"backend": "100%", "frontend": "~95%"},
+  "test_credentials": "Client Area: cliente.demo@places.com.br / Demo@2026 (login endpoint /api/client/auth/login).",
+  "seed_data_creation": "None — used existing seeded data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Primary bug (case detail refresh) confirmed FIXED. Sobre cert testids follow pattern `{groupKey}-cert-{i}` (reconhecimento-cert-0, parceria-cert-0, certificacao-cert-0). Cases featured hero testid is `case-feat-{slug}` (not featured-case-hero). Filter testid for Padrão is `filter-padrao` (not filter-tier). Only remaining spec deviation is mobile default grid-cols on /cases (grid-cols-2 vs spec grid-cols-1)."
+}

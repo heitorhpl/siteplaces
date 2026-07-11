@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Trash2, Plus, Image as ImageIcon, Film, Columns, LayoutGrid, X } from "lucide-react";
+import { GripVertical, Trash2, Plus, Image as ImageIcon, Film, Columns, LayoutGrid, X, Type } from "lucide-react";
 import DropZone from "./DropZone";
 
 /**
@@ -56,6 +56,7 @@ function SortableBlock({ block, index, onChange, onRemove }) {
         {block.type === "video" && <VideoBlockEditor block={block} upd={upd} index={index} />}
         {block.type === "dual" && <DualBlockEditor block={block} upd={upd} index={index} />}
         {block.type === "gallery" && <GalleryBlockEditor block={block} upd={upd} index={index} />}
+        {block.type === "text" && <TextBlockEditor block={block} upd={upd} index={index} />}
       </div>
     </div>
   );
@@ -67,9 +68,10 @@ function BlockIcon({ type }) {
   if (type === "video") return <Film className={cls} />;
   if (type === "dual") return <Columns className={cls} />;
   if (type === "gallery") return <LayoutGrid className={cls} />;
+  if (type === "text") return <Type className={cls} />;
   return null;
 }
-const TYPE_LABEL = { image: "Imagem", video: "Vídeo", dual: "Dupla de vídeos/imagens", gallery: "Galeria" };
+const TYPE_LABEL = { image: "Imagem", video: "Vídeo", dual: "Dupla de vídeos/imagens", gallery: "Galeria", text: "Texto" };
 
 function MediaField({ value, onChange, accept, label, placeholder, testid }) {
   const isVideo = /\.(mp4|webm|mov)/i.test(value || "") || (value || "").startsWith("/api/media/");
@@ -191,6 +193,101 @@ function GalleryBlockEditor({ block, upd, index }) {
 }
 
 export default function ContentBlocksEditor({ blocks = [], onChange, testidPrefix = "content-blocks" }) {
+  return <ContentBlocksEditorImpl blocks={blocks} onChange={onChange} testidPrefix={testidPrefix} />;
+}
+
+const POPULAR_FONTS = [
+  "Playfair Display", "Cormorant Garamond", "Lora", "Merriweather", "Libre Baskerville",
+  "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Work Sans", "DM Sans",
+  "Fraunces", "EB Garamond", "Crimson Pro", "PT Serif", "Source Serif Pro",
+  "Bebas Neue", "Oswald", "Anton", "Cabin", "Nunito", "Rubik", "Space Grotesk",
+];
+const loadedAdminFonts = new Set();
+function loadAdminFont(family) {
+  if (!family || loadedAdminFonts.has(family)) return;
+  const id = `admin-gfont-${family.replace(/\s+/g, "-")}`;
+  if (document.getElementById(id)) { loadedAdminFonts.add(family); return; }
+  const link = document.createElement("link");
+  link.id = id;
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400;1,500;1,600;1,700&display=swap`;
+  document.head.appendChild(link);
+  loadedAdminFonts.add(family);
+}
+
+function TextBlockEditor({ block, upd }) {
+  React.useEffect(() => { if (block.font_family) loadAdminFont(block.font_family); }, [block.font_family]);
+  const preview = {
+    fontFamily: block.font_family ? `'${block.font_family}', serif` : undefined,
+    fontSize: block.font_size_px ? `${block.font_size_px}px` : undefined,
+    fontWeight: block.font_weight || undefined,
+    fontStyle: block.italic ? "italic" : undefined,
+    textAlign: block.align || undefined,
+    color: block.color || undefined,
+    lineHeight: block.line_height || 1.5,
+    letterSpacing: block.letter_spacing_em ? `${block.letter_spacing_em}em` : undefined,
+    textTransform: block.uppercase ? "uppercase" : undefined,
+    textDecoration: block.underline ? "underline" : undefined,
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+        <label className="col-span-2">
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Fonte (Google Fonts)</div>
+          <div className="flex gap-1">
+            <select value={block.font_family || ""} onChange={(e) => { loadAdminFont(e.target.value); upd({ font_family: e.target.value }); }} className="flex-1 border border-black/15 rounded px-2 py-1.5">
+              {POPULAR_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+            <input value={block.font_family || ""} onChange={(e) => upd({ font_family: e.target.value })} placeholder="Ou digite" onBlur={(e) => loadAdminFont(e.target.value)} className="w-28 border border-black/15 rounded px-2 py-1.5" />
+          </div>
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Tamanho (px)</div>
+          <input type="number" min={8} max={200} value={block.font_size_px || 20} onChange={(e) => upd({ font_size_px: Number(e.target.value) })} className="w-full border border-black/15 rounded px-2 py-1.5" />
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Peso</div>
+          <select value={block.font_weight || "400"} onChange={(e) => upd({ font_weight: e.target.value })} className="w-full border border-black/15 rounded px-2 py-1.5">
+            {["300","400","500","600","700","800","900"].map((w) => <option key={w} value={w}>{w}</option>)}
+          </select>
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Cor</div>
+          <input type="color" value={block.color || "#111111"} onChange={(e) => upd({ color: e.target.value })} className="w-full h-9 border border-black/15 rounded cursor-pointer" />
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Alinhamento</div>
+          <select value={block.align || "left"} onChange={(e) => upd({ align: e.target.value })} className="w-full border border-black/15 rounded px-2 py-1.5">
+            {["left","center","right","justify"].map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Line-height</div>
+          <input type="number" step="0.1" min={1} max={3} value={block.line_height || 1.5} onChange={(e) => upd({ line_height: Number(e.target.value) })} className="w-full border border-black/15 rounded px-2 py-1.5" />
+        </label>
+        <label>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Tracking (em)</div>
+          <input type="number" step="0.005" min={-0.05} max={0.3} value={block.letter_spacing_em || 0} onChange={(e) => upd({ letter_spacing_em: Number(e.target.value) })} className="w-full border border-black/15 rounded px-2 py-1.5" />
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-4 text-xs">
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={!!block.italic} onChange={(e) => upd({ italic: e.target.checked })} /> Itálico</label>
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={!!block.underline} onChange={(e) => upd({ underline: e.target.checked })} /> Sublinhado</label>
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={!!block.uppercase} onChange={(e) => upd({ uppercase: e.target.checked })} /> MAIÚSCULAS</label>
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Texto (permite HTML: &lt;b&gt;, &lt;i&gt;, &lt;a&gt;, &lt;br/&gt;)</div>
+        <textarea value={block.html ?? block.text ?? ""} onChange={(e) => upd({ html: e.target.value, text: e.target.value })} rows={5} className="w-full border border-black/15 rounded px-3 py-2 text-sm font-mono" placeholder="Escreva seu texto..." />
+      </div>
+      <div className="border border-dashed border-black/15 rounded p-4 bg-white">
+        <div className="text-[10px] uppercase tracking-widest text-neutral-400 mb-2">Prévia</div>
+        <div style={preview} className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: block.html || (block.text || "").replace(/\n/g, "<br/>") }} />
+      </div>
+    </div>
+  );
+}
+
+function ContentBlocksEditorImpl({ blocks = [], onChange, testidPrefix = "content-blocks" }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [defaultSpacing, setDefaultSpacing] = useState(24);
 
@@ -211,6 +308,12 @@ export default function ContentBlocksEditor({ blocks = [], onChange, testidPrefi
     if (type === "video") Object.assign(base, { src: "", poster: "", alt: "" });
     if (type === "dual") Object.assign(base, { left: { kind: "image", src: "", alt: "" }, right: { kind: "image", src: "", alt: "" } });
     if (type === "gallery") Object.assign(base, { items: [] });
+    if (type === "text") Object.assign(base, {
+      html: "", text: "Escreva seu texto aqui...",
+      font_family: "Playfair Display", font_size_px: 20, font_weight: "400",
+      italic: false, uppercase: false, underline: false,
+      align: "left", color: "#111111", line_height: 1.5, letter_spacing_em: 0,
+    });
     onChange([...blocks, base]);
   };
 
@@ -222,6 +325,7 @@ export default function ContentBlocksEditor({ blocks = [], onChange, testidPrefi
           <button onClick={() => add("video")} data-testid={`${testidPrefix}-add-video`} className="text-xs bg-accent-yellow text-black px-3 py-2 rounded-full font-semibold hover:bg-black hover:text-white transition-colors"><Film className="w-3 h-3 inline mr-1" /> Vídeo</button>
           <button onClick={() => add("dual")} data-testid={`${testidPrefix}-add-dual`} className="text-xs bg-accent-yellow text-black px-3 py-2 rounded-full font-semibold hover:bg-black hover:text-white transition-colors"><Columns className="w-3 h-3 inline mr-1" /> Dupla</button>
           <button onClick={() => add("gallery")} data-testid={`${testidPrefix}-add-gallery`} className="text-xs bg-accent-yellow text-black px-3 py-2 rounded-full font-semibold hover:bg-black hover:text-white transition-colors"><LayoutGrid className="w-3 h-3 inline mr-1" /> Galeria</button>
+          <button onClick={() => add("text")} data-testid={`${testidPrefix}-add-text`} className="text-xs bg-accent-orange text-white px-3 py-2 rounded-full font-semibold hover:bg-black transition-colors"><Type className="w-3 h-3 inline mr-1" /> Texto</button>
         </div>
         <label className="text-[10px] text-neutral-500 flex items-center gap-1">
           Padrão novo bloco:

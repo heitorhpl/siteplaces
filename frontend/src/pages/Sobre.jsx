@@ -166,15 +166,15 @@ export default function Sobre() {
       <section className="theme-light py-24 md:py-32">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal><h2 className="font-display text-4xl md:text-6xl mb-12">{SO.team_title || "O time."}</h2></Reveal>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {TEAM.map((m, i) => (
               <Reveal key={m.name} delay={i * 0.05}>
                 <div className="group" data-testid={`team-${i}`}>
                   <div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={m.photo} alt={m.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" /></div>
                   <div className="pt-4">
-                    <div className="font-semibold">{m.name}</div>
-                    <div className="text-xs text-neutral-500">{m.role}</div>
-                    <div className="text-xs text-neutral-600 mt-2 mb-3">{m.bio}</div>
+                    <div className="font-semibold text-sm md:text-base">{m.name}</div>
+                    <div className="text-[11px] md:text-xs text-neutral-500">{m.role}</div>
+                    <div className="text-[11px] md:text-xs text-neutral-600 mt-2 mb-3 leading-relaxed">{m.bio}</div>
                     {m.linkedin && (
                       <a href={m.linkedin} target="_blank" rel="noopener noreferrer" data-testid={`team-linkedin-${i}`} className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 border border-black/15 rounded-full hover:bg-[#0a66c2] hover:text-white hover:border-transparent transition">
                         <Linkedin className="w-3 h-3" /> LinkedIn
@@ -214,16 +214,39 @@ export default function Sobre() {
       <section id="historico" className="theme-light py-24 md:py-32">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal><h2 className="font-display text-4xl md:text-6xl mb-3">{SO.history_title || "Histórico de projetos."}</h2><p className="text-neutral-600 mb-10 max-w-2xl">{SO.history_subtitle || "Mais de 300 lançamentos em 17 estados. Filtre por ano ou busque por palavra-chave."}</p></Reveal>
-          <div className="flex flex-wrap gap-3 mb-6">
-            {["todos", ...availableYears.map(String), "anterior"].map((y) => (
-              <button key={y} onClick={() => setYear(y)} data-testid={`year-${y}`} className={`text-xs px-4 py-2 rounded-full border transition ${year===y?"bg-black text-white border-black":"border-black/15 hover:bg-black/5"}`}>{y === "todos" ? "Todos" : y === "anterior" ? "Anterior" : y}</button>
-            ))}
-            <div className="flex items-center gap-2 ml-auto border border-black/15 rounded-full px-3 py-1.5"><Search className="w-4 h-4 text-neutral-500" /><input data-testid="history-search" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Buscar..." className="bg-transparent outline-none text-sm" /></div>
+          <div className="flex flex-nowrap md:flex-wrap gap-1.5 md:gap-3 mb-6 overflow-x-auto md:overflow-visible -mx-6 md:mx-0 px-6 md:px-0 no-scrollbar items-center">
+            {["todos", ...availableYears.map(String), "anterior"].map((y) => {
+              const short = y === "todos" ? "Todos" : y === "anterior" ? "Ant." : String(y).slice(-2);
+              const full = y === "todos" ? "Todos" : y === "anterior" ? "Anterior" : y;
+              return (
+                <button key={y} onClick={() => setYear(y)} data-testid={`year-${y}`} className={`shrink-0 text-[11px] md:text-xs px-2.5 md:px-4 py-1.5 md:py-2 rounded-full border transition ${year===y?"bg-black text-white border-black":"border-black/15 hover:bg-black/5"}`}>
+                  <span className="md:hidden">{short}</span>
+                  <span className="hidden md:inline">{full}</span>
+                </button>
+              );
+            })}
+            <div className="shrink-0 flex items-center gap-2 md:ml-auto border border-black/15 rounded-full px-2.5 md:px-3 py-1 md:py-1.5"><Search className="w-3.5 h-3.5 md:w-4 md:h-4 text-neutral-500" /><input data-testid="history-search" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Buscar..." className="bg-transparent outline-none text-xs md:text-sm w-24 md:w-auto" /></div>
           </div>
-          <div className="border border-black/10 overflow-x-auto">
-            <table className="w-full text-sm" data-testid="history-table">
-              <thead className="bg-black text-white text-xs uppercase tracking-wider"><tr><th className="text-left p-4">Ano</th><th className="text-left p-4">Incorporadora</th><th className="text-left p-4">Empreendimento</th><th className="text-left p-4">Cidade</th><th className="text-left p-4">Tipo</th></tr></thead>
-              <tbody>{filtered.map((h) => (<tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02]"><td className="p-4 font-semibold">{h.year}</td><td className="p-4">{h.developer_url ? <a href={h.developer_url} target="_blank" rel="noopener noreferrer" className="link-underline" data-testid={`history-dev-link-${h.year}`}>{h.developer}</a> : h.developer}</td><td className="p-4">{h.project}</td><td className="p-4 text-neutral-600">{h.city}</td><td className="p-4 text-neutral-600">{h.type}</td></tr>))}
+          <div className="border border-black/10 overflow-hidden">
+            <table className="w-full text-[11px] md:text-sm table-fixed" data-testid="history-table">
+              <thead className="bg-black text-white text-[9px] md:text-xs uppercase tracking-wider">
+                <tr>
+                  <th className="text-left p-1.5 md:p-4 w-[42px] md:w-auto">Ano</th>
+                  <th className="text-left p-1.5 md:p-4">Empresa</th>
+                  <th className="text-left p-1.5 md:p-4">Empreend.</th>
+                  <th className="text-left p-1.5 md:p-4 hidden sm:table-cell">Cidade</th>
+                  <th className="text-left p-1.5 md:p-4 hidden md:table-cell">Tipo</th>
+                </tr>
+              </thead>
+              <tbody>{filtered.map((h) => (
+                <tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02] align-top">
+                  <td className="p-1.5 md:p-4 font-semibold whitespace-nowrap"><span className="md:hidden">{String(h.year).slice(-2)}</span><span className="hidden md:inline">{h.year}</span></td>
+                  <td className="p-1.5 md:p-4 break-words">{h.developer_url ? <a href={h.developer_url} target="_blank" rel="noopener noreferrer" className="link-underline" data-testid={`history-dev-link-${h.year}`}>{h.developer}</a> : h.developer}</td>
+                  <td className="p-1.5 md:p-4 break-words">{h.project}</td>
+                  <td className="p-1.5 md:p-4 text-neutral-600 hidden sm:table-cell break-words">{h.city}</td>
+                  <td className="p-1.5 md:p-4 text-neutral-600 hidden md:table-cell break-words">{h.type}</td>
+                </tr>
+              ))}
               {filtered.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-neutral-500">Nenhum projeto encontrado.</td></tr>}</tbody>
             </table>
           </div>

@@ -41,6 +41,22 @@ const SCHEMAS = {
     { k: "developer_url", label: "Site da Incorporadora (link no nome)" },
     { k: "project", label: "Empreendimento" }, { k: "city", label: "Cidade/UF" }, { k: "type", label: "Tipo" },
   ]},
+  jobs: { title: "Vagas Abertas", fields: [
+    { k: "title", label: "Título da vaga" },
+    { k: "location", label: "Local (ex: Goiânia/GO · Remoto · Híbrido)" },
+    { k: "department", label: "Departamento" },
+    { k: "employment_type", label: "Regime (CLT · PJ · Estágio)" },
+    { k: "is_open", label: "Aberta? (true/false)" },
+    { k: "overview", label: "Visão geral do cargo", area: true },
+    { k: "responsibilities", label: "Responsabilidades (uma por linha, separada por vírgula)", arr: true },
+    { k: "requirements", label: "Requisitos (uma por linha, separada por vírgula)", arr: true },
+    { k: "extras", label: "Informações adicionais (separadas por vírgula)", arr: true },
+  ]},
+  careers_videos: { title: "Vídeos: Como é trabalhar aqui", fields: [
+    { k: "title", label: "Título do card" },
+    { k: "subtitle", label: "Subtítulo (opcional)" },
+    { k: "url", label: "URL do vídeo (YouTube, Vimeo ou MP4 direto)" },
+  ]},
 };
 
 export default function CollectionAdmin() {

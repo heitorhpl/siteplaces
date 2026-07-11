@@ -63,7 +63,7 @@ export default function Contato() {
         </div>
       </section>
 
-      <section className="theme-light pb-16">
+      <section className="theme-light pb-16 pt-8 md:pt-0">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-2 gap-10">
           <Reveal>
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Onde estamos</div>

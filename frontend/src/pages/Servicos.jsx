@@ -68,7 +68,7 @@ export default function Servicos() {
                     <span className="inline-block text-xs px-2 py-1 bg-black text-white mb-3">{s.pillar}</span>
                     <h3 className="font-display text-3xl md:text-4xl mb-3">{s.title}</h3>
                     <p className="text-neutral-700 leading-relaxed">{s.desc}</p>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-6 text-sm">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mt-6 text-sm">
                       <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.departments || "Departamentos"}</div><div className="flex flex-wrap gap-1.5">{s.departments.map((d) => <span key={d} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{d}</span>)}</div></div>
                       <div><div className="text-xs uppercase tracking-widest text-neutral-500 mb-2">{S.termOptions || "Opções de Prazo"}</div><div className="flex flex-wrap gap-1.5">{s.options.map((o) => <span key={o} className="text-[11px] border border-black/10 px-2 py-0.5 rounded-full">{o}</span>)}</div></div>
                       {Array.isArray(s.remuneration) && s.remuneration.length > 0 && (

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
@@ -32,7 +32,28 @@ export default function CaseDetail() {
   const { lang } = useLang();
   const L = FICHA[lang] || FICHA.pt;
   const BL = BLOCK_LABELS[lang] || BLOCK_LABELS.pt;
-  const c = CASES.find((x) => x.slug === slug);
+
+  // Try the in-memory context first — if not found (deep link / refresh before
+  // ContentProvider finishes hydrating), fetch the case directly by slug.
+  const cCtx = CASES.find((x) => x.slug === slug);
+  const [fetched, setFetched] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const c = cCtx || fetched;
+
+  useEffect(() => {
+    if (cCtx || fetched) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await axios.get(`${API}/content/cases/${slug}`);
+        if (!cancelled) setFetched(data);
+      } catch (e) {
+        if (!cancelled && e?.response?.status === 404) setNotFound(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug, cCtx, fetched]);
+
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -53,7 +74,15 @@ export default function CaseDetail() {
     return ordered.filter((x) => x.slug !== c.slug).slice(0, 4);
   }, [c, CASES]);
 
-  if (!c) return <Navigate to="/cases" replace />;
+  // Only redirect if we've confirmed via API that the case doesn't exist.
+  if (notFound) return <Navigate to="/cases" replace />;
+  if (!c) {
+    return (
+      <section className="theme-light min-h-[60vh] pt-40 pb-20 flex items-center justify-center" data-testid="case-detail-loading">
+        <div className="animate-pulse text-sm uppercase tracking-widest text-neutral-500">Carregando case…</div>
+      </section>
+    );
+  }
 
   // Background applied to the "body" content of the case (below the audio player / hero)
   const detailBg = c.background_color || cases_config.detail_bg || "";
@@ -111,7 +140,7 @@ export default function CaseDetail() {
         </div>
       </section>
 
-      <section className="theme-light py-16" style={contentStyle} data-testid="case-body">
+      <section className="theme-light py-8 md:py-16" style={contentStyle} data-testid="case-body">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-12">
           <aside className="md:col-span-4 md:sticky md:top-32 md:self-start space-y-4">
             <div className="border border-black/10 p-6" data-testid="case-ficha">
@@ -203,13 +232,13 @@ export default function CaseDetail() {
               </div>
               <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full">Ver tudo</Link>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {nextProjects.map((n, i) => (
                 <Reveal key={n.slug} delay={i * 0.05}>
                   <Link to={`/cases/${n.slug}`} className="group block" data-testid={`next-case-${n.slug}`}>
-                    <div className="aspect-[4/5] overflow-hidden bg-neutral-200 relative">
+                    <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
                       <ClassicBadge show={!!n.is_classic} size="sm" />
-                      <img src={n.cover} alt={n.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                      <img src={n.cover} alt={n.title} title={n.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                     </div>
                     <div className="pt-3">
                       <div className="text-[10px] uppercase tracking-widest text-neutral-500">{n.developer}</div>

@@ -83,6 +83,11 @@ export default function VideoEmbed({
       rel: "0",
       modestbranding: "1",
       playsinline: "1",
+      iv_load_policy: "3",   // no annotations
+      cc_load_policy: "0",   // no captions by default
+      fs: "1",
+      disablekb: "1",
+      showinfo: "0",
     });
     if (autoplay) { params.set("autoplay", "1"); params.set("mute", "1"); }
     if (loop) { params.set("loop", "1"); params.set("playlist", ytId); }

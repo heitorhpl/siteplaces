@@ -42,14 +42,14 @@ export default function Header({ onOpenCommand }) {
 
         <nav className="hidden lg:flex items-center gap-6">
           {NAV.map((n) => (
-            <NavLink key={n.key} to={n.path} data-testid={`nav-${n.key}-link`} className={({ isActive }) => `text-sm font-medium link-underline whitespace-nowrap ${isActive ? "text-black" : "text-neutral-700"}`}>
+            <NavLink key={n.key} to={n.path} data-testid={`nav-${n.key}-link`} className={({ isActive }) => `text-sm font-medium link-underline whitespace-nowrap ${isActive ? "text-black underline underline-offset-8 decoration-accent-orange decoration-2" : "text-neutral-700"}`}>
               {t.nav[n.key]}
             </NavLink>
           ))}
           <NavLink
             to="/38-anos"
             data-testid="nav-38-anos-link"
-            className={({ isActive }) => `font-serif-italic text-base tracking-tight link-underline whitespace-nowrap ${isActive ? "text-accent-orange" : "text-accent-orange/85 hover:text-accent-orange"}`}
+            className={({ isActive }) => `font-serif-italic text-base tracking-tight link-underline whitespace-nowrap ${isActive ? "text-accent-orange underline underline-offset-8 decoration-accent-orange decoration-2" : "text-accent-orange/85 hover:text-accent-orange"}`}
             title="38 anos de história"
           >
             38 anos
@@ -86,31 +86,32 @@ export default function Header({ onOpenCommand }) {
         {mobileOpen && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] theme-dark p-6 flex flex-col"
+            className="fixed inset-0 z-[60] bg-black text-white p-5 flex flex-col overflow-hidden"
+            style={{ minHeight: "100vh", minHeight: "100dvh" }}
             data-testid="mobile-menu"
           >
-            <div className="flex justify-between items-center mb-12">
-              <PlacesLogo colorMode="dark" size="text-2xl" />
+            <div className="flex justify-between items-center mb-6 shrink-0">
+              <PlacesLogo colorMode="dark" size="text-xl" />
               <button onClick={() => setMobileOpen(false)} data-testid="mobile-menu-close"><X className="w-7 h-7" /></button>
             </div>
-            <nav className="flex flex-col gap-6 text-4xl font-display">
+            <nav className="flex flex-col gap-3 text-2xl font-display shrink-0">
               {NAV.map((n, i) => (
-                <motion.div key={n.key} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
-                  <Link to={n.path} data-testid={`mobile-nav-${n.key}`}>{t.nav[n.key]}</Link>
+                <motion.div key={n.key} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * i }}>
+                  <NavLink to={n.path} data-testid={`mobile-nav-${n.key}`} onClick={() => setMobileOpen(false)} className={({ isActive }) => `inline-block ${isActive ? "underline underline-offset-8 decoration-accent-orange decoration-2" : ""}`}>{t.nav[n.key]}</NavLink>
                 </motion.div>
               ))}
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * (NAV.length) }}>
-                <Link to="/38-anos" data-testid="mobile-nav-38-anos" className="font-serif-italic text-accent-orange text-3xl">38 anos</Link>
+              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * NAV.length }} className="pt-3 mt-1 border-t border-white/10">
+                <NavLink to="/38-anos" data-testid="mobile-nav-38-anos" onClick={() => setMobileOpen(false)} className={({ isActive }) => `inline-block font-serif-italic text-accent-orange text-xl ${isActive ? "underline underline-offset-8 decoration-accent-orange decoration-2" : ""}`}>38 anos</NavLink>
               </motion.div>
             </nav>
-            <div className="mt-auto flex flex-col gap-3">
-              <a href={whatsHref} className="bg-accent-green text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-yellow transition-colors">WhatsApp</a>
-              <Link to="/contato?intent=client" className="bg-accent-yellow text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-white transition-colors">{t.cta.client}</Link>
-              <Link to="/contato?intent=partner" className="bg-white text-black px-5 py-3 text-center font-semibold rounded-full hover:bg-accent-orange hover:text-white transition-colors">{t.cta.partner}</Link>
-              <Link to="/cliente" className="bg-accent-orange text-white px-5 py-3 text-center font-semibold rounded-full hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition-colors">{t.cta.clientArea || "Área do Cliente"}</Link>
-              <div className="flex gap-2 mt-2 justify-center">
+            <div className="mt-4 flex flex-col gap-2 shrink-0">
+              <a href={whatsHref} className="bg-accent-green text-black px-4 py-2.5 text-center text-sm font-semibold rounded-full hover:bg-accent-yellow transition-colors">WhatsApp</a>
+              <Link to="/contato?intent=client" onClick={() => setMobileOpen(false)} className="bg-accent-yellow text-black px-4 py-2.5 text-center text-sm font-semibold rounded-full hover:bg-white transition-colors">{t.cta.client}</Link>
+              <Link to="/contato?intent=partner" onClick={() => setMobileOpen(false)} className="bg-white text-black px-4 py-2.5 text-center text-sm font-semibold rounded-full hover:bg-accent-orange hover:text-white transition-colors">{t.cta.partner}</Link>
+              <Link to="/cliente" onClick={() => setMobileOpen(false)} className="bg-accent-orange text-white px-4 py-2.5 text-center text-sm font-semibold rounded-full hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition-colors">{t.cta.clientArea || "Área do Cliente"}</Link>
+              <div className="flex gap-2 mt-1 justify-center">
                 {["pt","en","es"].map((l) => (
-                  <button key={l} onClick={() => setLang(l)} className={`px-3 py-1 text-xs rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>
+                  <button key={l} onClick={() => setLang(l)} className={`px-2.5 py-0.5 text-[10px] rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>
                 ))}
               </div>
             </div>
