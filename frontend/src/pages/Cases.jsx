@@ -28,10 +28,10 @@ export default function Cases() {
   const [perPage, setPerPage] = useState(saved.perPage || defaultPerPage);
   const [touched, setTouched] = useState(!!saved.touched);
   const bumpTouched = () => { if (!touched) setTouched(true); };
-  const gridCls = perRow >= 6 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-    : perRow === 5 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
-    : perRow === 4 ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
-    : perRow === 3 ? "grid-cols-2 md:grid-cols-3"
+  const gridCls = perRow >= 6 ? "grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+    : perRow === 5 ? "grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+    : perRow === 4 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+    : perRow === 3 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
     : "grid-cols-1 md:grid-cols-2";
   const { t } = useLang();
   const P = t.pages || {};
