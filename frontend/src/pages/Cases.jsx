@@ -21,11 +21,13 @@ const loadState = () => {
 
 export default function Cases() {
   const { cases: CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
-  const defaultPerRow = Number(home_sections.cases_per_row) || 2;
-  const defaultPerPage = Number(home_sections.cases_per_page) || 6;
+  const defaultPerRow = Number(home_sections.cases_per_row) || 4;
+  const defaultPerPage = Number(home_sections.cases_per_page) || 12;
   const saved = loadState();
   const [perRow, setPerRow] = useState(saved.perRow || defaultPerRow);
   const [perPage, setPerPage] = useState(saved.perPage || defaultPerPage);
+  const [touched, setTouched] = useState(!!saved.touched);
+  const bumpTouched = () => { if (!touched) setTouched(true); };
   const gridCls = perRow >= 6 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
     : perRow === 5 ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
     : perRow === 4 ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
@@ -49,10 +51,10 @@ export default function Cases() {
   useEffect(() => {
     try {
       sessionStorage.setItem(CASES_STATE_KEY, JSON.stringify({
-        perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible,
+        perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible, touched,
       }));
     } catch { /* ignore */ }
-  }, [perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible]);
+  }, [perRow, perPage, project, vertical, padrao, country, state_, city, developer, year, kw, visible, touched]);
 
   // Restore scroll position after returning from a case detail
   useEffect(() => {
@@ -83,10 +85,13 @@ export default function Cases() {
     return true;
   }), [CASES, project, vertical, padrao, country, state_, city, developer, year, kw]);
 
-  const clear = () => { setProject(""); setVertical(""); setPadrao(""); setCountry(""); setState(""); setCity(""); setDeveloper(""); setYear(""); setKw(""); try { sessionStorage.removeItem(CASES_STATE_KEY); } catch { /* ignore */ } };
+  const clear = () => { setProject(""); setVertical(""); setPadrao(""); setCountry(""); setState(""); setCity(""); setDeveloper(""); setYear(""); setKw(""); setTouched(false); try { sessionStorage.removeItem(CASES_STATE_KEY); } catch { /* ignore */ } };
   const saveScrollAndGo = () => { try { sessionStorage.setItem("places:cases:scrollY", String(window.scrollY || 0)); } catch { /* ignore */ } };
   const first = filtered[0];
-  const rest = filtered.slice(1, visible);
+  // When user has interacted with any layout control (per-row/per-page), the
+  // "big featured" collapses so cases 0..N all live inside the grid.
+  const gridItems = touched ? filtered.slice(0, visible) : filtered.slice(1, visible);
+  const showFeatured = !touched && !!first;
 
   return (
     <>
@@ -128,7 +133,7 @@ export default function Cases() {
             <div className="hidden md:flex items-center gap-1.5">
               <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1"><LayoutGrid className="w-3 h-3" /> Por linha:</span>
               {PER_ROW_OPTIONS.map((n) => (
-                <button key={n} onClick={() => setPerRow(n)} data-testid={`cases-perrow-${n}`}
+                <button key={n} onClick={() => { setPerRow(n); bumpTouched(); }} data-testid={`cases-perrow-${n}`}
                   className={`w-8 h-8 flex items-center justify-center text-xs font-semibold rounded border transition ${perRow === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
                   {n}
                 </button>
@@ -137,15 +142,20 @@ export default function Cases() {
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] uppercase tracking-widest text-neutral-500 mr-1 flex items-center gap-1"><LayoutList className="w-3 h-3" /> Na página:</span>
               {PER_PAGE_OPTIONS.map((n) => (
-                <button key={n} onClick={() => setPerPage(n)} data-testid={`cases-perpage-${n}`}
+                <button key={n} onClick={() => { setPerPage(n); bumpTouched(); }} data-testid={`cases-perpage-${n}`}
                   className={`px-2.5 py-1 text-xs font-semibold rounded border transition ${perPage === n ? "bg-black text-white border-black" : "border-black/15 hover:bg-black/5"}`}>
                   {n}
                 </button>
               ))}
             </div>
+            {touched && (
+              <button onClick={() => { setTouched(false); setPerRow(defaultPerRow); setPerPage(defaultPerPage); }} data-testid="cases-reset-layout" className="ml-auto text-[10px] uppercase tracking-widest text-neutral-500 hover:text-black transition-colors px-3 py-1 rounded border border-transparent hover:border-black/15">
+                Restaurar destaque
+              </button>
+            )}
           </div>
 
-          {first && (
+          {showFeatured && (
             <Reveal>
               <Link to={`/cases/${first.slug}`} onClick={saveScrollAndGo} className="group block relative aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
                 <ClassicBadge show={!!first.is_classic} size="lg" />
@@ -157,7 +167,7 @@ export default function Cases() {
           )}
 
           <div className={`grid gap-6 ${gridCls}`} data-testid="cases-grid">
-            {rest.map((c, i) => (
+            {gridItems.map((c, i) => (
               <Reveal key={c.slug} delay={i * 0.05}>
                 <Link to={`/cases/${c.slug}`} onClick={saveScrollAndGo} className="group block" data-testid={`case-${c.slug}`}>
                   <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
