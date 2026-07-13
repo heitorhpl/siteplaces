@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
+import axios from "axios";
 import DOMPurify from "dompurify";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
@@ -9,13 +10,35 @@ import InsightBlocks from "@/components/places/InsightBlocks";
 import SEO from "@/components/places/SEO";
 import { ChevronRight } from "lucide-react";
 
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
 export default function InsightDetail() {
   const { slug } = useParams();
   const { insights: INSIGHTS } = useContent();
   const { t } = useLang();
   const I = t.insight || {};
-  const insight = INSIGHTS.find((i) => i.slug === slug);
+  // Try in-memory first; fall back to a direct API fetch by slug (covers newly
+  // authored insights that aren't in the static seed and race conditions where
+  // this page mounts before ContentProvider finishes hydrating).
+  const iCtx = INSIGHTS.find((i) => i.slug === slug);
+  const [fetched, setFetched] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const insight = iCtx || fetched;
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (iCtx || fetched) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await axios.get(`${API}/content/insights/${slug}`);
+        if (!cancelled) setFetched(data);
+      } catch (e) {
+        if (!cancelled && e?.response?.status === 404) setNotFound(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug, iCtx, fetched]);
 
   const safeBody = useMemo(
     () => insight ? DOMPurify.sanitize(insight.body, {
@@ -36,7 +59,14 @@ export default function InsightDetail() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  if (!insight) return <Navigate to="/insights" replace />;
+  if (notFound) return <Navigate to="/insights" replace />;
+  if (!insight) {
+    return (
+      <section className="theme-light min-h-[60vh] pt-40 pb-20 flex items-center justify-center" data-testid="insight-detail-loading">
+        <div className="animate-pulse text-sm uppercase tracking-widest text-neutral-500">Carregando insight…</div>
+      </section>
+    );
+  }
   const related = INSIGHTS.filter((i) => i.topic === insight.topic && i.slug !== insight.slug).slice(0, 3);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
