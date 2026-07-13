@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 29 - Retest of EN locale fix from iter28. LOCALES en-US entry + /en/* routes + ROUTE_MAP EN slugs + translatePath + Header navigate() all VERIFIED WORKING end-to-end. Header lang-selector now navigates PT->EN (URL /pt-br/cases/level-home-resort -> /en/cases/level-home-resort), selector holds value 'en', document.documentElement.lang='en', H1 renders c.concept='The EN concept', breadcrumb shows translated 'Level Home Resort EN Test'. Fallback validated (only title translated -> concept falls back to PT). translatePath preserves route mapping: /pt-br/carreiras->/en/careers, /pt-br/servicos->/en/services. ES continues to work (/es-py/casos loads with htmlLang=es-PY, selector back to PT navigates to /pt-br/cases). All /en/* routes return 200 and render public Layout (Header+Footer) with EN nav labels (About/Cases/Services/Insights/Careers/Contact) and CTA 'Become a client'. HOWEVER: found a NEW critical bug on /en/cases (and /pt-br/cases would fail too on strict evaluation) - Cases.jsx had a temporal-dead-zone: `lang` was referenced inside useMemo BEFORE `useLang()` was called. Fixed by hoisting the `const {lang, t} = useLang();` line above the useMemo. After fix, /en/cases and /pt-br/cases both render properly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/en Home hero", "issues": ["H1 hero copy on /en homepage still shows PT source text 'Seu empreendimento com narrativa potente...' because those hero strings are not part of translations.en / not in I18N. Not a blocker per this iteration's spec but worth noting: consider adding EN strings for home_sections.hero_* in CMS."]}
+    ]
+  },
+  "test_report_links": ["/app/frontend/src/pages/Cases.jsx"],
+  "action_items": [
+    "None blocking. The iter28 blocker is fully resolved. Optionally: seed EN translations for the Home hero strings (currently they fall back to PT because I18N/CMS home sections are PT-only)."
+  ],
+  "critical_code_review_comments": [
+    "Cases.jsx had a TDZ bug (referenced `lang` before `const {lang, t} = useLang()` line was declared) - FIXED by testing agent (moved useLang() call above the useMemo that consumes `lang`). Root cause: iteration 28 refactor added pickLangObj(c, lang, ...) inside the useMemo at line 29 but the destructuring stayed at line 44. Standard ESLint no-use-before-define would have caught this.",
+    "translatePath in locales.js works well; consider a defensive branch for locale prefix segments that themselves match a page slug (edge case for e.g. /en/en). Currently fine because 'en' is never a page slug in ROUTE_MAP.",
+    "Header.jsx changeLang uses navigate() with pathname+search+hash - clean. Note that after navigation the URL-driven effect in lang.jsx handles the state sync, so the state and URL cannot diverge. Good pattern."
+  ],
+  "updated_files": ["/app/frontend/src/pages/Cases.jsx"],
+  "success_rate": {"backend": "N/A (frontend-only run)", "frontend": "100% of iter28 blocker retest items pass after Cases.jsx TDZ fix"},
+  "test_credentials": "TEST_SESSION_bc27f040c4be (Mongo cms_sessions, admin cookie)",
+  "seed_data_creation": "Case level-home-resort translations briefly set to {en:{title, concept, situation}} then to {en:{title-only}} for fallback test, then FULLY RESTORED to translations:{} via PUT /api/admin/cases/{id}. No leftover state.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "EN locale end-to-end pipeline (URL routing + lang selector + translation overlay + fallback) is confirmed working. Cases.jsx TDZ fix applied by testing agent. All test data cleaned. If additional insight-detail translation testing is needed, note that /pt-br/insights currently shows no per-item links via anchor selector (needs scroll into the list or CMS may be empty for that section) - not a blocker.",
+  "rca of the issue": "iter28 blocker (EN dropdown not switching language) was correctly fixed via 3-part change: (1) LOCALES adds en-US row with prefix 'en'/short 'en', (2) ROUTE_MAP grows an 'en' column with all EN slugs, (3) Header.changeLang() computes translatePath(pathname, target.prefix) then navigate() - so URL changes and URL-driven effect in lang.jsx keeps state consistent. Additional bug discovered by this iteration: Cases.jsx had TDZ on `lang` (referenced in useMemo before useLang() destructuring) - fixed."
+}

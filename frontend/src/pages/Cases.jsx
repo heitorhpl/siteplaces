@@ -22,6 +22,7 @@ const loadState = () => {
 
 export default function Cases() {
   const { cases: RAW_CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
+  const { lang, t } = useLang();
   // Cases marked `is_hidden` in CMS are never shown publicly (soft-hide).
   const CASES = React.useMemo(
     () => (RAW_CASES || [])
@@ -41,7 +42,6 @@ export default function Cases() {
     : perRow === 4 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
     : perRow === 3 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
     : "grid-cols-1 md:grid-cols-2";
-  const { lang, t } = useLang();
   const P = t.pages || {};
   const [project, setProject] = useState(saved.project || "");
   const [vertical, setVertical] = useState(saved.vertical || "");

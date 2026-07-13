@@ -1,18 +1,27 @@
 import React, { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, MessageCircle, Search, UserCircle2 } from "lucide-react";
 import PlacesLogo from "@/components/places/PlacesLogo";
 import { useContent } from "@/lib/content";
 import { SITE as SITE_DEFAULT, NAV } from "@/data/site";
 import { useLang } from "@/lib/lang";
+import { LOCALES, translatePath } from "@/lib/locales";
 
 export default function Header({ onOpenCommand }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { lang, setLang, t } = useLang();
+  const { lang, locale, t } = useLang();
   const { site: SITE = SITE_DEFAULT, branding = {} } = useContent();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+
+  const changeLang = (short) => {
+    // Find target locale — for PT default we pick pt-BR; for others we take the first match.
+    const target = LOCALES.find((l) => l.short === short) || LOCALES[0];
+    const next = translatePath(pathname, target.prefix);
+    navigate(`${next}${search || ""}${hash || ""}`);
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -60,7 +69,7 @@ export default function Header({ onOpenCommand }) {
           <button onClick={onOpenCommand} data-testid="search-trigger" aria-label="Buscar" className="flex items-center gap-1.5 px-2.5 py-1.5 border border-black/10 rounded-full text-xs text-neutral-600 hover:bg-black hover:text-white transition-colors">
             <Search className="w-3.5 h-3.5" /> <kbd className="text-[10px] bg-black/10 px-1.5 py-0.5 rounded">⌘K</kbd>
           </button>
-          <select value={lang} onChange={(e) => setLang(e.target.value)} data-testid="lang-selector" className="text-xs font-medium bg-transparent border border-black/10 rounded-full px-2 py-1.5 cursor-pointer">
+          <select value={lang} onChange={(e) => changeLang(e.target.value)} data-testid="lang-selector" className="text-xs font-medium bg-transparent border border-black/10 rounded-full px-2 py-1.5 cursor-pointer">
             <option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option>
           </select>
           <a href={whatsHref} target="_blank" rel="noopener noreferrer" data-testid="header-whatsapp" className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 border border-black/10 rounded-full hover:bg-accent-green hover:border-transparent transition whitespace-nowrap">
@@ -111,7 +120,7 @@ export default function Header({ onOpenCommand }) {
               <Link to="/cliente" onClick={() => setMobileOpen(false)} className="bg-accent-orange text-white px-4 py-2.5 text-center text-sm font-semibold rounded-full hover:bg-black hover:text-accent-orange border-2 border-accent-orange transition-colors">{t.cta.clientArea || "Área do Cliente"}</Link>
               <div className="flex gap-2 mt-1 justify-center">
                 {["pt","en","es"].map((l) => (
-                  <button key={l} onClick={() => setLang(l)} className={`px-2.5 py-0.5 text-[10px] rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>
+                  <button key={l} onClick={() => changeLang(l)} className={`px-2.5 py-0.5 text-[10px] rounded-full border transition-colors ${lang===l?"bg-white text-black":"border-white/30 hover:bg-white/10"}`}>{l.toUpperCase()}</button>
                 ))}
               </div>
             </div>
