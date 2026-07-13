@@ -1,0 +1,18 @@
+{
+  "summary": "Retested /cases/level-home-resort Entregas block. Deliveries split regex fix works — 8 distinct <li> bullets rendered (Naming, marca, manifesto, hot site, campanha 360°, vídeo institucional, gestão de mídia digital, eventos).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Deliveries bullets rendering fix verified on /cases/level-home-resort. 8 items shown as expected from comma-separated CMS data."
+}

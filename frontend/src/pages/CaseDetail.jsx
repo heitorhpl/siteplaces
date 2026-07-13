@@ -188,8 +188,8 @@ export default function CaseDetail() {
                     <div className="md:col-span-3 text-xs uppercase tracking-widest text-accent-orange">{b.t}</div>
                     {isDeliveries ? (
                       <ul className="md:col-span-9 space-y-1.5 text-base md:text-lg text-neutral-800">
-                        {(b.v || "").split(/[\n;]+|(?<!\d)[\.\u2022](?!\d)/)
-                          .map((line) => line.replace(/^[\s\-•·▪]+/, "").trim())
+                        {(b.v || "").split(/[\n;,]+|(?<!\d)[\.\u2022](?!\d)/)
+                          .map((line) => line.replace(/^[\s\-•·▪.,;]+/, "").trim())
                           .filter(Boolean)
                           .map((line, i) => (
                             <li key={i} className="flex gap-2 leading-snug">
