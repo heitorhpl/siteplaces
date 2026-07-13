@@ -133,44 +133,26 @@ export default function ContentBlocks({ blocks }) {
           if (b.type === "gallery") {
             const items = Array.isArray(b.items) ? b.items : [];
             if (items.length === 0) return null;
-            // Flex-row layout: each row has items of equal height (smallest of the row);
-            // widths adapt to preserve each item's natural aspect ratio (no crop).
-            // Order 1,2,3,4,5(sob a 1) is naturally guaranteed by row-first flex-wrap flow.
-            // The trick: set `flex-grow` proportional to natural aspect (width/height), and a
-            // shared `height` for the row via a min-content per-row approach — flexbox handles it.
+            // Justified gallery — Behance/Unsplash style. Each row fills the container
+            // width; items keep their natural aspect ratio. We compute per-item
+            // aspect (video = 16/9; images use naturalWidth/Height via onLoad) and
+            // set flex-grow proportional so rows expand to full width.
             return (
               <div key={b.id || i} style={gap} className="flex flex-wrap gap-2" data-testid={`cb-gallery-${i}`}>
                 {items.map((it, k) => {
                   if (!it || !it.src) return null;
-                  // We hint the aspect via a common target height; flex handles the widths.
-                  const targetH = "min(20vw, 240px)"; // consistent row height on desktop / mobile
-                  if (it.kind === "video" || isVideoUrl(it.src)) {
-                    return (
-                      <div key={k} className="flex-none" style={{ height: targetH }}>
-                        <VideoEmbed src={it.src} poster={it.poster} title={it.alt || ""} aspect="aspect-video" className="h-full" />
-                      </div>
-                    );
-                  }
+                  const isVideo = it.kind === "video" || isVideoUrl(it.src);
                   return (
-                    <button
+                    <JustifiedGalleryItem
                       key={k}
-                      type="button"
-                      onClick={() => openLightbox(it.src, it.alt || "")}
-                      className="group flex-none overflow-hidden"
-                      style={{ height: targetH }}
-                      title={it.alt || ""}
-                      data-testid="cb-gallery-item"
-                    >
-                      <img
-                        src={resolveSrc(it.src)}
-                        alt={it.alt || ""}
-                        title={it.alt || ""}
-                        loading="lazy"
-                        className="h-full w-auto object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
-                      />
-                    </button>
+                      item={it}
+                      isVideo={isVideo}
+                      onOpenLightbox={openLightbox}
+                    />
                   );
                 })}
+                {/* Ghost item prevents the last row from stretching orphaned items too wide */}
+                <div aria-hidden style={{ flexGrow: 10, height: 0 }} />
               </div>
             );
           }
@@ -182,3 +164,51 @@ export default function ContentBlocks({ blocks }) {
     </>
   );
 }
+
+/**
+ * Single item inside a justified gallery. Videos have a fixed 16:9 aspect; images
+ * detect their natural aspect ratio on load. The flex properties expand each row
+ * to fill the container width while preserving item aspect.
+ */
+function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
+  const [ratio, setRatio] = React.useState(isVideo ? 16 / 9 : 4 / 3);
+  const targetH = 240; // px — grows on wide screens, shrinks on mobile via CSS
+  // flex: <grow> <shrink> <basis>
+  //   grow=ratio → items with wider aspect take more space
+  //   shrink=1   → allow shrinking on very small screens
+  //   basis=ratio*targetH → natural width at target height
+  const flex = `${ratio} 1 ${Math.round(ratio * targetH)}px`;
+  const boxStyle = { flex, height: `min(${targetH}px, 32vh)`, minWidth: 120 };
+
+  if (isVideo) {
+    return (
+      <div className="overflow-hidden bg-black rounded-sm" style={boxStyle} data-testid="cb-gallery-item">
+        <VideoEmbed src={item.src} poster={item.poster} title={item.alt || ""} aspect="aspect-video" className="w-full h-full" />
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenLightbox(item.src, item.alt || "")}
+      className="group overflow-hidden bg-neutral-100 rounded-sm"
+      style={boxStyle}
+      title={item.alt || ""}
+      data-testid="cb-gallery-item"
+    >
+      <img
+        src={resolveSrc(item.src)}
+        alt={item.alt || ""}
+        title={item.alt || ""}
+        loading="lazy"
+        onLoad={(e) => {
+          const w = e.currentTarget.naturalWidth;
+          const h = e.currentTarget.naturalHeight;
+          if (w && h) setRatio(w / h);
+        }}
+        className="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
+      />
+    </button>
+  );
+}
+

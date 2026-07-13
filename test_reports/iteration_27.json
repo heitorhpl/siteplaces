@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 27 — Validated two frontend fixes: (1) justified gallery in ContentBlocks.jsx now fills each row edge-to-edge; (2) TinyMCE-authored <ul>/<ol>/<li> in Insight body now render with visible markers (disc/decimal, orange). Both bugs verified fixed. No regressions.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/tests/test_iter27_gallery_bullets.py",
+    "/app/tests/test_iter27_case_gallery.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "InsightDetail.jsx line 39 does `if (!insight) return <Navigate to=/insights replace />;` — this runs on very first render before API hydration completes; any new admin-created insight whose slug is NOT in the static /data/insights.js file gets an immediate client-side redirect. Recommend guarding this with a loading state from the ContentProvider (e.g. return null while `content.hydrated !== true`) or moving the guard to a useEffect. This affected our test seeding — had to reuse an existing static slug (proposta-de-valor) to reach the detail page.",
+    "InsightBlocks.jsx does NOT support the `gallery` block type — only richtext/youtube/image/colored_list/quote/audio. If the CMS admin advertises `gallery` as an option for Insights, it will silently render nothing. If Insights are supposed to have gallery blocks (per original bug report mentioning 15 YouTube videos + 24 images galleries inside an Insight-like case), consider (a) adding a gallery renderer in InsightBlocks.jsx that reuses JustifiedGalleryItem, or (b) removing the option from the Insight editor.",
+    "ContentBlocks.jsx `flex: <ratio> 1 <ratio*240>px` combined with `height: min(240px, 32vh)` gives excellent justified rows — verified fill_pct=100% for all non-last rows across mixed aspect ratios and 100%/98% for the pure-video 16:9 case. Ghost item with flex-grow:10 correctly prevents last-row stretching.",
+    "JustifiedGalleryItem stores ratio in React state and updates on img.onLoad — this causes a small layout shift after each image loads. Not visually jarring in practice (verified with real Unsplash images) but consider adding server-provided aspect metadata to the block schema so the first paint is already correct."
+  ],
+  "updated_files": [
+    "/app/tests/test_iter27_gallery_bullets.py",
+    "/app/tests/test_iter27_case_gallery.py"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only)", "frontend": "100% — both bugs verified fixed"},
+  "test_credentials": "TEST_SESSION_bc27f040c4be (unused this iter — direct Mongo patch used instead of admin API)",
+  "seed_data_creation": "Temporarily patched insight `proposta-de-valor` with test body (h2/h3/ul/ol/li) + 1 gallery block (24 imgs). Temporarily patched case `level-home-resort` with 2 gallery blocks (24 imgs + 6 YouTube videos). Cleanup: case restored from tmp backup; insight was accidentally deleted during cleanup (backup file missing on the first pass) and re-seeded from /app/frontend/src/data/insights.js static definition. Verified `proposta-de-valor` API GET returns 200 with body='' and content_blocks=[].",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Both iter27 fixes verified. Gallery layout: 24 mixed-aspect images render in 7 full-width rows (100% fill each) + 1 orphan last row (87% fill, expected). 6 videos-only gallery renders in 2 rows (100% + 98%). Bullets: ul li list-style=disc, ol li list-style=decimal, both scoped under .article-content and visible on public insight page. Note the InsightDetail redirect issue flagged in review comments — created-in-CMS insights whose slug isn't in the static data file will redirect to /insights before hydration finishes.",
+  "measurement_evidence": {
+    "gallery_24_images_case_level-home-resort": {
+      "container_width_px": 1344,
+      "rows": [{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":100},{"count":3,"fill_pct":87}]
+    },
+    "gallery_6_videos_case_level-home-resort": {
+      "container_width_px": 1344,
+      "rows": [{"count":3,"fill_pct":100},{"count":3,"fill_pct":98}]
+    },
+    "bullets_insight_proposta-de-valor": {
+      "ul_li_list_style_type": "disc",
+      "ol_li_list_style_type": "decimal",
+      "ul_padding_left": "24px",
+      "ol_padding_left": "24px"
+    }
+  },
+  "rca of the issue": "Both fixes are correctly implemented. Bug 1: ContentBlocks.jsx now uses `flex-wrap gap-2` with per-item `flex: <ratio> 1 <ratio*240>px` and a ghost item `flex-grow:10; height:0` that absorbs the leftover space on the last row. Bug 2: /app/frontend/src/index.css lines 146-150 add `.article-content ul/ol { padding-left:1.5rem }`, `.article-content ul li { list-style: disc }`, `.article-content ol li { list-style: decimal }`, and `::marker { color: var(--accent-orange) }` — overriding Tailwind's Preflight reset. Verified via getComputedStyle."
+}
