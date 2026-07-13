@@ -245,7 +245,7 @@ export function CaseEditor() {
           <Area label="Conceito / lead" v={item.concept} on={(v) => upd("concept", v)} />
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Field label="Incorporadora" v={item.developer} on={(v) => upd("developer", v)} />
+            <Field label="Empresa" v={item.developer} on={(v) => upd("developer", v)} />
             <Field label="Direção (Direção geral do projeto)" v={item.director} on={(v) => upd("director", v)} />
             <Field label="Cidade" v={item.city} on={(v) => upd("city", v)} />
             <Field label="Estado (UF)" v={item.state} on={(v) => upd("state", v)} />
@@ -272,7 +272,7 @@ export function CaseEditor() {
               </select>
             </div>
             <div>
-              <label className="text-xs text-neutral-500">Vertical</label>
+              <label className="text-xs text-neutral-500">Tipo de Produto</label>
               <select value={(item.verticals && item.verticals[0]) || ""} onChange={(e) => upd("verticals", e.target.value ? [e.target.value] : [])} className="w-full border border-black/15 px-3 py-2 rounded text-sm bg-white" data-testid="case-vertical">
                 <option value="">— selecione —</option>
                 {tax.verticals.map((v) => <option key={v} value={v}>{v}</option>)}
@@ -286,7 +286,8 @@ export function CaseEditor() {
           </div>
 
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.featured} onChange={(e) => upd("featured", e.target.checked)} data-testid="case-featured" /> Marcar como case em destaque na Home</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_classic} onChange={(e) => upd("is_classic", e.target.checked)} data-testid="case-classic" /> <span className="inline-flex items-center gap-1"><span className="text-accent-yellow">👑</span> Clássicos Places (mostra coroa no thumb)</span></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_hidden} onChange={(e) => upd("is_hidden", e.target.checked)} data-testid="case-hidden" /> <span className="inline-flex items-center gap-1"><span aria-hidden>👁️</span> Esconder do site (mantém no CMS, não aparece publicamente)</span></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_classic} onChange={(e) => upd("is_classic", e.target.checked)} data-testid="case-classic" /> <span className="inline-flex items-center gap-1"><span className="text-accent-yellow">👑</span> Clássicos Places (mostra coroa dourada no thumb)</span></label>
 
           <div>
             <label className="text-xs text-neutral-500 block mb-1">Cor de fundo do detalhe (opcional)</label>

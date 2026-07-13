@@ -102,13 +102,29 @@ export default function ContentBlocks({ blocks }) {
           if (b.type === "dual") {
             const L = b.left || {}, R = b.right || {};
             return (
-              <div key={b.id || i} style={gap} className="grid grid-cols-1 md:grid-cols-2 gap-2 items-start" data-testid={`cb-dual-${i}`}>
+              <div key={b.id || i} style={gap} className="flex flex-col md:flex-row gap-2 items-stretch" data-testid={`cb-dual-${i}`}>
                 {[L, R].map((side, j) => {
-                  if (!side.src) return <div key={j} className="aspect-[4/3] bg-neutral-100" />;
+                  if (!side.src) return <div key={j} className="flex-1 aspect-[4/3] bg-neutral-100" />;
                   if (side.kind === "video" || isVideoUrl(side.src)) {
-                    return <VideoEmbed key={j} src={side.src} poster={side.poster} title={side.alt || ""} aspect="aspect-video" />;
+                    return <div key={j} className="flex-1"><VideoEmbed src={side.src} poster={side.poster} title={side.alt || ""} aspect="aspect-video" /></div>;
                   }
-                  return clickableImg(side.src, side.alt);
+                  return (
+                    <button
+                      key={j}
+                      type="button"
+                      onClick={() => openLightbox(side.src, side.alt || "")}
+                      className="group flex-1 overflow-hidden md:h-[320px] block"
+                      title={side.alt || ""}
+                    >
+                      <img
+                        src={resolveSrc(side.src)}
+                        alt={side.alt || ""}
+                        title={side.alt || ""}
+                        loading="lazy"
+                        className="w-full h-full md:object-cover object-contain transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
+                    </button>
+                  );
                 })}
               </div>
             );
@@ -117,17 +133,43 @@ export default function ContentBlocks({ blocks }) {
           if (b.type === "gallery") {
             const items = Array.isArray(b.items) ? b.items : [];
             if (items.length === 0) return null;
-            // Masonry-style: preserves each image's own aspect ratio via CSS columns.
-            // Columns adapt: 1 → 1, 2 → 2, 3+ → 3 on desktop.
-            const colsCls = items.length === 1 ? "columns-1" : items.length === 2 ? "columns-1 md:columns-2" : "columns-1 md:columns-2 lg:columns-3";
+            // Flex-row layout: each row has items of equal height (smallest of the row);
+            // widths adapt to preserve each item's natural aspect ratio (no crop).
+            // Order 1,2,3,4,5(sob a 1) is naturally guaranteed by row-first flex-wrap flow.
+            // The trick: set `flex-grow` proportional to natural aspect (width/height), and a
+            // shared `height` for the row via a min-content per-row approach — flexbox handles it.
             return (
-              <div key={b.id || i} style={gap} className={`${colsCls} gap-2 [&>*]:mb-2 [&>*]:break-inside-avoid`} data-testid={`cb-gallery-${i}`}>
+              <div key={b.id || i} style={gap} className="flex flex-wrap gap-2" data-testid={`cb-gallery-${i}`}>
                 {items.map((it, k) => {
                   if (!it || !it.src) return null;
+                  // We hint the aspect via a common target height; flex handles the widths.
+                  const targetH = "min(20vw, 240px)"; // consistent row height on desktop / mobile
                   if (it.kind === "video" || isVideoUrl(it.src)) {
-                    return <div key={k}><VideoEmbed src={it.src} poster={it.poster} title={it.alt || ""} aspect="aspect-video" /></div>;
+                    return (
+                      <div key={k} className="flex-none" style={{ height: targetH }}>
+                        <VideoEmbed src={it.src} poster={it.poster} title={it.alt || ""} aspect="aspect-video" className="h-full" />
+                      </div>
+                    );
                   }
-                  return <div key={k}>{clickableImg(it.src, it.alt)}</div>;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => openLightbox(it.src, it.alt || "")}
+                      className="group flex-none overflow-hidden"
+                      style={{ height: targetH }}
+                      title={it.alt || ""}
+                      data-testid="cb-gallery-item"
+                    >
+                      <img
+                        src={resolveSrc(it.src)}
+                        alt={it.alt || ""}
+                        title={it.alt || ""}
+                        loading="lazy"
+                        className="h-full w-auto object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
+                    </button>
+                  );
                 })}
               </div>
             );

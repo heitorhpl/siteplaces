@@ -180,9 +180,31 @@ export default function CaseDetail() {
           </aside>
 
           <div className="md:col-span-8 space-y-12">
-            {blocks.map((b) => (
-              <Reveal key={b.t}><div className="grid md:grid-cols-12 gap-6"><div className="md:col-span-3 text-xs uppercase tracking-widest text-accent-orange">{b.t}</div><div className="md:col-span-9 text-lg leading-relaxed text-neutral-800">{b.v}</div></div></Reveal>
-            ))}
+            {blocks.map((b) => {
+              const isDeliveries = b.t === BL.deliveries;
+              return (
+                <Reveal key={b.t}>
+                  <div className="grid md:grid-cols-12 gap-6">
+                    <div className="md:col-span-3 text-xs uppercase tracking-widest text-accent-orange">{b.t}</div>
+                    {isDeliveries ? (
+                      <ul className="md:col-span-9 space-y-1.5 text-base md:text-lg text-neutral-800">
+                        {(b.v || "").split(/[\n;]+|(?<!\d)[\.\u2022](?!\d)/)
+                          .map((line) => line.replace(/^[\s\-•·▪]+/, "").trim())
+                          .filter(Boolean)
+                          .map((line, i) => (
+                            <li key={i} className="flex gap-2 leading-snug">
+                              <span className="text-accent-orange mt-1.5 shrink-0" aria-hidden>•</span>
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    ) : (
+                      <div className="md:col-span-9 text-lg leading-relaxed text-neutral-800">{b.v}</div>
+                    )}
+                  </div>
+                </Reveal>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -193,9 +215,9 @@ export default function CaseDetail() {
           <div className="max-w-3xl mx-auto px-6 md:px-12 text-center">
             <QuoteIcon className="w-16 h-16 text-accent-orange mx-auto mb-6 opacity-80" strokeWidth={1.5} />
             <blockquote className="font-display text-2xl md:text-3xl leading-tight text-black">&ldquo;{c.quote.text}&rdquo;</blockquote>
-            <div className="mt-8 flex items-center justify-center gap-4">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3">
               {c.quote.avatar && <img src={c.quote.avatar.startsWith("/api/media/") ? `${process.env.REACT_APP_BACKEND_URL}${c.quote.avatar}` : c.quote.avatar} alt={c.quote.author || ""} className="w-14 h-14 rounded-full object-cover border-2 border-accent-orange" />}
-              <div className="text-left">
+              <div className="text-center">
                 <div className="font-semibold text-sm">{c.quote.author}</div>
                 {c.quote.role && <div className="text-xs text-neutral-500">{c.quote.role}</div>}
               </div>

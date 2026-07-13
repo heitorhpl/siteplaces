@@ -34,6 +34,7 @@ const NAV_ITEMS = [
   { to: "/admin/authors", label: "Autores (Insights)", icon: PenSquare },
   { to: "/admin/services", label: "Serviços", icon: FileText },
   { to: "/admin/team", label: "Equipe", icon: Users },
+  { to: "/admin/founders", label: "Fundadores", icon: Users },
   { to: "/admin/clients", label: "Clientes", icon: Building2 },
   { to: "/admin/history", label: "Histórico", icon: History },
   { to: "/admin/jobs", label: "Vagas (Carreiras)", icon: Briefcase },

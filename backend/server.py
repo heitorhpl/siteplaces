@@ -218,7 +218,7 @@ async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_cur
 
 
 # ============ COLLECTIONS (cases, insights, services, team, clients, history) ============
-COLLECTIONS = {"cases", "insights", "services", "team", "clients", "history", "jobs", "careers_videos"}
+COLLECTIONS = {"cases", "insights", "services", "team", "founders", "clients", "history", "jobs", "careers_videos"}
 
 def _strip_id(d):
     d.pop("_id", None)

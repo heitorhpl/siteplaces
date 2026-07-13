@@ -20,7 +20,9 @@ const loadState = () => {
 };
 
 export default function Cases() {
-  const { cases: CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
+  const { cases: RAW_CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
+  // Cases marked `is_hidden` in CMS are never shown publicly (soft-hide).
+  const CASES = React.useMemo(() => (RAW_CASES || []).filter((c) => !c.is_hidden), [RAW_CASES]);
   const defaultPerRow = Number(home_sections.cases_per_row) || 4;
   const defaultPerPage = Number(home_sections.cases_per_page) || 12;
   const saved = loadState();
@@ -66,7 +68,7 @@ export default function Cases() {
   }, []);
 
   const projectOpts = (PROJECTS && PROJECTS.length ? PROJECTS : (LEGACY_CATS || []));
-  const developers = [...new Set(CASES.map((c) => c.developer).filter(Boolean))];
+  const developers = [...new Set(CASES.map((c) => c.developer).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const years = [...new Set(CASES.map((c) => c.year))].sort((a, b) => b - a);
   const cities = [...new Set(CASES.map((c) => c.city).filter(Boolean))].sort();
   const states = [...new Set(CASES.map((c) => c.state).filter(Boolean))].sort();

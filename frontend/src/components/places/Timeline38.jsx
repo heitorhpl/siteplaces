@@ -34,9 +34,11 @@ export default function Timeline38({ hideTitle = false }) {
           {/* Central vertical line */}
           <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-[2px] bg-gradient-to-b from-accent-orange via-accent-orange/40 to-transparent md:-translate-x-[1px]" aria-hidden />
 
-          <ol className="space-y-14 md:space-y-20">
+          <ol className="space-y-8 md:space-y-12">
             {events.map((ev, i) => {
               const isLeft = i % 2 === 0;
+              const blockBg = ev.background_color || "";
+              const blockCardStyle = blockBg ? { backgroundColor: blockBg } : undefined;
               return (
                 <motion.li
                   key={`${ev.year}-${i}`}
@@ -69,20 +71,22 @@ export default function Timeline38({ hideTitle = false }) {
                     </span>
                   </span>
 
-                  {/* Content card */}
-                  <div className={`ml-16 md:ml-0 md:w-[calc(50%-3rem)] ${isLeft ? "md:pr-12 md:text-right" : "md:pl-12 md:text-left"}`}>
-                    <div className={`inline-flex items-center gap-3 mb-4 ${isLeft ? "md:flex-row-reverse" : ""}`}>
-                      {ev.icon_url ? (
-                        <img src={withBackend(ev.icon_url)} alt="" className="w-16 h-16 md:w-20 md:h-20 object-contain" style={{ filter: "drop-shadow(0 2px 8px rgba(255,94,0,0.15))" }} />
-                      ) : (
-                        <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-accent-orange/10 flex items-center justify-center">
-                          <Sparkles className="w-8 h-8 text-accent-orange" />
-                        </div>
-                      )}
-                      <div className={`font-display text-4xl md:text-5xl lg:text-6xl text-accent-orange leading-none`}>{ev.year}</div>
+                  {/* Content card — background color editable via CMS */}
+                  <div className={`ml-14 md:ml-0 md:w-[calc(50%-2.5rem)] ${isLeft ? "md:pr-10 md:text-right" : "md:pl-10 md:text-left"}`}>
+                    <div style={blockCardStyle} className={`${blockBg ? "rounded-lg p-4 md:p-5" : ""}`}>
+                      <div className={`inline-flex items-center gap-3 mb-3 ${isLeft ? "md:flex-row-reverse" : ""}`}>
+                        {ev.icon_url ? (
+                          <img src={withBackend(ev.icon_url)} alt="" className="w-12 h-12 md:w-14 md:h-14 object-contain" style={{ filter: "drop-shadow(0 2px 8px rgba(255,94,0,0.15))" }} />
+                        ) : (
+                          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-accent-orange/10 flex items-center justify-center">
+                            <Sparkles className="w-6 h-6 text-accent-orange" />
+                          </div>
+                        )}
+                        <div className={`font-display text-3xl md:text-4xl lg:text-5xl text-accent-orange leading-none`}>{ev.year}</div>
+                      </div>
+                      {ev.title && <div className="font-display text-lg md:text-xl mb-1.5 leading-tight">{ev.title}</div>}
+                      <p className={`text-sm text-neutral-700 leading-snug ${isLeft ? "md:text-right" : "md:text-left"}`}>{ev.description}</p>
                     </div>
-                    {ev.title && <div className="font-display text-xl md:text-2xl mb-2 leading-tight">{ev.title}</div>}
-                    <p className={`text-sm md:text-base text-neutral-700 leading-relaxed ${isLeft ? "md:text-right" : "md:text-left"}`}>{ev.description}</p>
                   </div>
                 </motion.li>
               );

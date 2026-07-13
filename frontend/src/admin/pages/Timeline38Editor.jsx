@@ -48,6 +48,14 @@ function SortableRow({ id, ev, idx, upd, remove, generateIcon, aiBusy }) {
           {aiBusy === idx ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} Gerar ícone
         </button>
         <input value={ev.icon_url || ""} onChange={(e) => upd(idx, "icon_url", e.target.value)} placeholder="/api/media/... ou URL" className="mt-1 w-full border border-black/15 rounded px-2 py-1 text-[10px] font-mono" />
+        <div className="mt-2">
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500">Cor de fundo do bloco</label>
+          <div className="flex gap-1 items-center">
+            <input type="color" value={ev.background_color || "#ffffff"} onChange={(e) => upd(idx, "background_color", e.target.value)} className="w-8 h-8 border border-black/15 rounded cursor-pointer" data-testid={`t38-color-${idx}`} />
+            <input type="text" value={ev.background_color || ""} onChange={(e) => upd(idx, "background_color", e.target.value)} placeholder="vazio" className="flex-1 border border-black/15 rounded px-2 py-1 text-[10px] font-mono" />
+            {ev.background_color && <button onClick={() => upd(idx, "background_color", "")} className="text-[9px] text-red-500">×</button>}
+          </div>
+        </div>
       </div>
     </div>
   );

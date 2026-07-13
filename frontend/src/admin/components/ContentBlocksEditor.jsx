@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, verticalListSortingStrategy, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2, Plus, Image as ImageIcon, Film, Columns, LayoutGrid, X, Type } from "lucide-react";
 import DropZone from "./DropZone";
@@ -144,49 +144,73 @@ function DualBlockEditor({ block, upd, index }) {
 
 function GalleryBlockEditor({ block, upd, index }) {
   const items = block.items || [];
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const setItem = (i, patch) => {
     const next = items.map((it, j) => j === i ? { ...it, ...patch } : it);
     upd({ items: next });
   };
   const remove = (i) => upd({ items: items.filter((_, j) => j !== i) });
-  const addFromUpload = (f) => upd({ items: [...items, { src: f.url, kind: /video/i.test(f.content_type) ? "video" : "image", alt: "" }] });
-  const addUrl = () => upd({ items: [...items, { src: "", kind: "image", alt: "" }] });
+  const addFromUpload = (f) => upd({ items: [...items, { _id: `g_${Date.now()}_${Math.random()}`, src: f.url, kind: /video/i.test(f.content_type) ? "video" : "image", alt: "" }] });
+  const addUrl = () => upd({ items: [...items, { _id: `g_${Date.now()}_${Math.random()}`, src: "", kind: "image", alt: "" }] });
+  // ensure each item has a stable id
+  const withIds = items.map((it, i) => ({ ...it, _id: it._id || `g_static_${i}` }));
+  const handleDragEnd = ({ active, over }) => {
+    if (!over || active.id === over.id) return;
+    const oldI = withIds.findIndex((it) => it._id === active.id);
+    const newI = withIds.findIndex((it) => it._id === over.id);
+    upd({ items: arrayMove(withIds, oldI, newI) });
+  };
 
   return (
     <div className="space-y-3">
       <div className="text-[11px] text-neutral-500">
-        Galeria estilo Behance: imagens, GIFs, vídeos upados ou embeds YouTube. Ocupa o espaço de <b>uma</b> imagem — os itens diminuem em altura e se reorganizam automaticamente conforme você adiciona mais.
+        Galeria estilo Behance. Arraste os cards para reordenar (drag-and-drop). A ordem em que aparecem aqui é exatamente a ordem no site (esquerda→direita, cima→baixo).
       </div>
-      {items.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {items.map((it, i) => (
-            <div key={i} className="relative border border-black/10 rounded overflow-hidden">
-              <div className="aspect-square bg-neutral-100">
-                {it.src && (/youtu\.?be/i.test(it.src) ? (
-                  <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-400 p-2 text-center">YT: {it.src.slice(-24)}</div>
-                ) : /\.(mp4|webm|mov)/i.test(it.src) || it.src.startsWith("/api/media/") && it.kind === "video" ? (
-                  <video src={resolveSrc(it.src)} className="w-full h-full object-cover" muted />
-                ) : (
-                  <img src={resolveSrc(it.src)} alt="" className="w-full h-full object-cover" />
-                ))}
-              </div>
-              <button onClick={() => remove(i)} className="absolute top-1 right-1 bg-red-500 text-white rounded p-1 opacity-90"><X className="w-3 h-3" /></button>
-              <div className="p-1 space-y-1">
-                <select value={it.kind || "image"} onChange={(e) => setItem(i, { kind: e.target.value })} className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5 bg-white">
-                  <option value="image">Imagem</option>
-                  <option value="video">Vídeo</option>
-                  <option value="gif">GIF</option>
-                </select>
-                <input value={it.src || ""} onChange={(e) => setItem(i, { src: e.target.value })} placeholder="URL/YT" className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5 font-mono" />
-                <input value={it.alt || ""} onChange={(e) => setItem(i, { alt: e.target.value })} placeholder="alt" className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5" />
-              </div>
+      {withIds.length > 0 && (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={withIds.map((it) => it._id)} strategy={rectSortingStrategy}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2" data-testid={`gallery-items-${index}`}>
+              {withIds.map((it, i) => (
+                <GalleryItemSortable key={it._id} id={it._id} it={it} i={i} setItem={setItem} remove={remove} />
+              ))}
             </div>
-          ))}
-        </div>
+          </SortableContext>
+        </DndContext>
       )}
       <div className="flex gap-2 items-center flex-wrap">
         <DropZone multiple onUploaded={(arr) => Array.isArray(arr) ? arr.forEach(addFromUpload) : addFromUpload(arr)} accept={{ "image/*": [], "video/*": [".mp4", ".webm", ".mov"] }} hint="Imagens/GIFs/vídeos — até 25MB (imagem) / 100MB (vídeo)" />
         <button onClick={addUrl} data-testid={`gallery-add-url-${index}`} className="text-xs bg-black text-white px-3 py-2 rounded-full hover:bg-accent-yellow hover:text-black transition-colors"><Plus className="w-3 h-3 inline" /> URL/YouTube</button>
+      </div>
+    </div>
+  );
+}
+
+function GalleryItemSortable({ id, it, i, setItem, remove }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  return (
+    <div ref={setNodeRef} style={style} className="relative border border-black/10 rounded overflow-hidden bg-white" data-testid={`gallery-item-${i}`}>
+      <button {...attributes} {...listeners} className="absolute top-1 left-1 z-10 cursor-grab active:cursor-grabbing bg-black/70 text-white rounded p-1 opacity-80 hover:opacity-100" title="Arrastar para reordenar" aria-label="Arrastar">
+        <GripVertical className="w-3 h-3" />
+      </button>
+      <div className="aspect-square bg-neutral-100">
+        {it.src && (/youtu\.?be/i.test(it.src) ? (
+          <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-400 p-2 text-center">YT: {it.src.slice(-24)}</div>
+        ) : /\.(mp4|webm|mov)/i.test(it.src) || (it.src.startsWith("/api/media/") && it.kind === "video") ? (
+          <video src={resolveSrc(it.src)} className="w-full h-full object-cover" muted />
+        ) : (
+          <img src={resolveSrc(it.src)} alt="" className="w-full h-full object-cover" />
+        ))}
+      </div>
+      <button onClick={() => remove(i)} className="absolute top-1 right-1 bg-red-500 text-white rounded p-1 opacity-90"><X className="w-3 h-3" /></button>
+      <div className="p-1 space-y-1">
+        <select value={it.kind || "image"} onChange={(e) => setItem(i, { kind: e.target.value })} className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5 bg-white">
+          <option value="image">Imagem</option>
+          <option value="video">Vídeo</option>
+          <option value="gif">GIF</option>
+        </select>
+        <input value={it.src || ""} onChange={(e) => setItem(i, { src: e.target.value })} placeholder="URL/YT" className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5 font-mono" />
+        <input value={it.alt || ""} onChange={(e) => setItem(i, { alt: e.target.value })} placeholder="alt" className="w-full border border-black/10 rounded text-[10px] px-1 py-0.5" />
       </div>
     </div>
   );

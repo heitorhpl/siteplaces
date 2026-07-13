@@ -26,7 +26,7 @@ function isoToFlag(iso2) {
 
 export default function Sobre() {
   // Auto-compute Brazil map state counts from HISTORY (city format: "Cidade/UF")
-  const { pillars: PILLARS, team: TEAM, reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
+  const { pillars: PILLARS, team: TEAM, founders: FOUNDERS_COLL = [], reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
   const computedStates = useMemo(() => {
     const counts = {};
     for (const h of (HISTORY || [])) {
@@ -44,21 +44,40 @@ export default function Sobre() {
     return out;
   }, [HISTORY, brazil_states_map.states]);
   const { t } = useLang();
-  const FOUNDERS = home_sections?.founders || [];
+  // Founders: prefer the new dedicated /admin/founders CMS collection; fall back to the legacy home_sections.founders entry so existing data doesn't disappear.
+  const FOUNDERS = FOUNDERS_COLL.length > 0 ? FOUNDERS_COLL : (home_sections?.founders || []);
   const [year, setYear] = useState("2026");
   const [kw, setKw] = useState("");
 
   const filtered = useMemo(() => HISTORY.filter((h) => {
     if (year !== "todos" && year !== "anterior" && String(h.year) !== year) return false;
     if (year === "anterior" && h.year >= 2020) return false;
-    if (kw && !`${h.developer} ${h.project} ${h.city} ${h.type}`.toLowerCase().includes(kw.toLowerCase())) return false;
+    if (kw && !`${h.developer} ${h.project} ${h.city} ${h.type} ${(h.types || []).join(" ")}`.toLowerCase().includes(kw.toLowerCase())) return false;
     return true;
   }), [year, kw, HISTORY]);
 
+  // Sum of cities and projects for the current filter — displayed as a discreet counter.
+  const filterCount = useMemo(() => {
+    const cities = new Set(filtered.map((h) => h.city).filter(Boolean));
+    return { projects: filtered.length, cities: cities.size };
+  }, [filtered]);
+
   const availableYears = useMemo(() => {
-    const ys = [...new Set(HISTORY.map(h => h.year))].sort((a, b) => b - a);
-    return ys.filter(y => y >= 2020);
-  }, [HISTORY]);
+    // The CMS can override the exposed years via home_sections.history_visible_years (CSV list).
+    const cmsList = (home_sections?.history_visible_years || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const ys = cmsList.length > 0 ? cmsList.map(Number).sort((a, b) => b - a) : [...new Set(HISTORY.map((h) => h.year))].sort((a, b) => b - a).filter((y) => y >= 2020);
+    return ys;
+  }, [HISTORY, home_sections]);
+
+  // Row bg color: LANÇAMENTO → light green; SUSTENTAÇÃO → light yellow. Supports single `h.type`
+  // (legacy) or a `h.types` list (new multi-select) — case-insensitive matching.
+  const rowBgClass = (h) => {
+    const types = (h.types && h.types.length ? h.types : (h.type ? [h.type] : [])).map((t) => String(t).toLowerCase());
+    if (types.some((t) => t.includes("lançamento") || t.includes("lancamento"))) return "bg-green-50";
+    if (types.some((t) => t.includes("sustenta"))) return "bg-yellow-50";
+    return "";
+  };
+  const displayTypes = (h) => (h.types && h.types.length ? h.types.join(", ") : (h.type || ""));
 
   return (
     <>
@@ -192,8 +211,20 @@ export default function Sobre() {
               </div>
             </div>
           </Reveal>
-          <Reveal delay={0.1}><div className="mt-16 border-t border-black/10 pt-10"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-6">{SO.founders_title || "Fundadores"}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {FOUNDERS.map((f) => (<div key={f.name}><div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={f.photo} alt={f.name} className="w-full h-full object-cover" /></div><div className="pt-3 font-semibold">{f.name}</div><div className="text-xs text-neutral-500">{f.role}</div></div>))}
+          <Reveal delay={0.1}><div className="mt-16 border-t border-black/10 pt-10"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-6">{SO.founders_title || "Fundadores"}</div><div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+            {FOUNDERS.map((f) => (
+              <div key={f.name || f.id} data-testid={`founder-${f.name}`}>
+                <div className="aspect-square overflow-hidden bg-neutral-200 rounded-full"><img src={f.photo} alt={f.name} loading="lazy" className="w-full h-full object-cover" /></div>
+                <div className="pt-3 font-semibold text-sm md:text-base">{f.name}</div>
+                <div className="text-[11px] md:text-xs text-neutral-500">{f.role}</div>
+                {f.bio && <div className="text-[11px] md:text-xs text-neutral-600 mt-2 leading-relaxed">{f.bio}</div>}
+                {f.linkedin && (
+                  <a href={f.linkedin} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 border border-black/15 rounded-full hover:bg-[#0a66c2] hover:text-white hover:border-transparent transition" data-testid={`founder-linkedin-${f.name}`}>
+                    <Linkedin className="w-3 h-3" /> LinkedIn
+                  </a>
+                )}
+              </div>
+            ))}
           </div></div></Reveal>
         </div>
       </section>
@@ -227,6 +258,9 @@ export default function Sobre() {
             })}
             <div className="shrink-0 flex items-center gap-2 md:ml-auto border border-black/15 rounded-full px-2.5 md:px-3 py-1 md:py-1.5"><Search className="w-3.5 h-3.5 md:w-4 md:h-4 text-neutral-500" /><input data-testid="history-search" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Buscar..." className="bg-transparent outline-none text-xs md:text-sm w-24 md:w-auto" /></div>
           </div>
+          <div className="text-[11px] md:text-xs text-neutral-500 mb-3" data-testid="history-count">
+            {filterCount.projects} projeto{filterCount.projects === 1 ? "" : "s"} · {filterCount.cities} cidade{filterCount.cities === 1 ? "" : "s"}
+          </div>
           <div className="border border-black/10 overflow-hidden">
             <table className="w-full text-[11px] md:text-sm table-fixed" data-testid="history-table">
               <thead className="bg-black text-white text-[9px] md:text-xs uppercase tracking-wider">
@@ -239,12 +273,12 @@ export default function Sobre() {
                 </tr>
               </thead>
               <tbody>{filtered.map((h) => (
-                <tr key={`${h.year}-${h.project}`} className="border-t border-black/5 hover:bg-black/[0.02] align-top">
+                <tr key={`${h.year}-${h.project}`} className={`border-t border-black/5 hover:bg-black/[0.02] align-top ${rowBgClass(h)}`}>
                   <td className="p-1.5 md:p-4 font-semibold whitespace-nowrap"><span className="md:hidden">{String(h.year).slice(-2)}</span><span className="hidden md:inline">{h.year}</span></td>
                   <td className="p-1.5 md:p-4 break-words">{h.developer_url ? <a href={h.developer_url} target="_blank" rel="noopener noreferrer" className="link-underline" data-testid={`history-dev-link-${h.year}`}>{h.developer}</a> : h.developer}</td>
                   <td className="p-1.5 md:p-4 break-words">{h.project}</td>
                   <td className="p-1.5 md:p-4 text-neutral-600 hidden sm:table-cell break-words">{h.city}</td>
-                  <td className="p-1.5 md:p-4 text-neutral-600 hidden md:table-cell break-words">{h.type}</td>
+                  <td className="p-1.5 md:p-4 text-neutral-600 hidden md:table-cell break-words">{displayTypes(h)}</td>
                 </tr>
               ))}
               {filtered.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-neutral-500">Nenhum projeto encontrado.</td></tr>}</tbody>

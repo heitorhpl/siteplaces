@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 20 — batch feature verification. Backend: 17/17 pass (new founders collection + regression). Frontend: all 14 target verifications pass EXCEPT deliveries bullet-per-line rendering (single-bullet on level-home-resort due to comma-separated data + split regex that doesn't split on commas). Golden crown, is_hidden filter, Empresa/Tipo de produto rename, pt-BR alphabetical sort, history row bg colors + counter, founders CMS collection, Timeline38 compact, BookConsultingButton (bottom-left, animated), FloatingVideo disabled by default, home clients section, admin Fundadores nav all verified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "CaseDetail.jsx deliveries block (line ~189-199)",
+        "issue": "Deliveries stored as comma-separated string (e.g., 'Naming, marca, manifesto, ...') render as ONE bullet instead of one-per-line. Root cause: split regex is /[\\n;]+|(?<!\\d)[\\.\\u2022](?!\\d)/ — splits on newline/semicolon/period/bullet but NOT commas. Also trailing period produces an empty item that is correctly filtered by Boolean, but a leading ',' remains attached to the first token. Fix options: (a) add comma to split set: /[\\n;,]+|.../ , or (b) normalize deliveries data in seed/CMS to use newlines/semicolons.",
+        "selector": "[data-testid='case-detail'] section:has(text=Entregas) ul li",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_flows": [
+    "Backend: GET /api/content/founders → 200 (new collection registered). GET /api/content/{cases,insights,services,team,clients,history,jobs} all 200. KV /home_sections, /timeline_38, /certifications all 200. Case slug endpoints (200 valid, 404 invalid) confirmed.",
+    "Backend: POST /api/client/auth/login with cliente.demo@places.com.br / Demo@2026 → 200 with {user, token}.",
+    "/cases: filter-vertical label 'Tipo de produto'; filter-developer label 'Empresa' (not 'Incorporadora'). Options in pt-BR alphabetical order (Águas first, Verde last). Seeded is_hidden=true on 'level-home-resort' → hidden from public list (7 visible cases, no link to that slug). Revert confirmed after test.",
+    "/cases ClassicBadge crown: computed background-image = 'linear-gradient(to right bottom, rgb(255, 215, 0), rgb(255, 195, 0), rgb(184, 134, 11))' — GOLDEN confirmed.",
+    "/cases/level-home-resort: page renders on refresh (no redirect to /cases). Entregas block renders as ul>li with 1 bullet (should be multi — see bug above). Testimonial data is null on this case; code review shows flex-col items-center layout is present.",
+    "/sobre: Founders section renders TEST_Founder card with linkedin link. History table: seeded LANÇAMENTO row has class bg-green-50; SUSTENTAÇÃO row has bg-yellow-50. history-count testid shows '22 projetos · 10 cidades' after selecting 'Todos'. history_visible_years filter respected.",
+    "/38-anos: timeline-38 present with 5 events; wrapper uses 'py-12 md:py-16' (compact). No visual regression.",
+    "BookConsultingButton: [data-testid='book-consulting-cta'] is <a> pinned fixed bottom-6 left-6 z-40 with motion animation. Visible on all tested pages.",
+    "FloatingVideo: [data-testid='floating-video'] NOT present in DOM (feature-flagged off by default). Registered in Layout via code review.",
+    "Home /: home-clients section exists with 12 client items; no prev/next arrows or dots (CLIENTS <= clients_page_size — matches spec).",
+    "/admin (via session bypass): sidebar has 'Fundadores' nav → href='/admin/founders'. Navigating to /admin/founders shows TEST_Founder record. Case editor at /admin/cases/level-home-resort renders: 'Esconder do site' checkbox (is_hidden CMS toggle), 'Clássicos Places' checkbox with cor-de-fundo (background_color) input, 'Empresa' & 'Tipo de Produto' labels. Content blocks add buttons present ([data-testid=case-content-blocks-add-{image,video,dual,gallery,text}]); adding a gallery block renders [data-testid=block-gallery-0] container.",
+    "ContentBlocksEditor code review: SortableContext + useSortable per gallery item confirmed at lines 170-192; each item wrapper carries [data-testid=gallery-item-{i}]. Testids only rendered when items exist (empty gallery just shows add-url button)."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_20.py",
+    "/app/test_reports/pytest/iteration_20.xml"
+  ],
+  "action_items": [
+    "Fix deliveries bullet split in CaseDetail.jsx: extend regex to include commas — /[\\n;,]+|(?<!\\d)[\\.\\u2022](?!\\d)/ — OR normalize seed data (cms_cases.deliveries) to use newlines/semicolons. Currently level-home-resort renders as one long bullet."
+  ],
+  "critical_code_review_comments": [
+    "CaseDetail.jsx deliveries split regex is too narrow for typical Portuguese enumeration style (comma-separated). Consider also stripping a leading punctuation on the first token to avoid the visible ', Naming...' effect after split.",
+    "Sobre.jsx rowBgClass logic correctly handles both legacy h.type (string) and new h.types (array). Case-insensitive matching includes 'lancamento' (no cedilha) — good.",
+    "server.py COLLECTIONS set (line 221) correctly registers 'founders'. Public GET /api/content/founders passes.",
+    "Home ClientsCarousel gracefully hides pagination when CLIENTS <= clients_page_size — good.",
+    "BookConsultingButton is positioned bottom-LEFT (fixed bottom-6 left-6). Spec text mentioned bottom-right in one place but iteration description says vibrating button — position is consistent with previous iterations."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_20.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "~93%"},
+  "test_credentials": "Client Area: cliente.demo@places.com.br / Demo@2026. Admin: mongo session-bypass token used (see /app/memory/test_credentials.md).",
+  "seed_data_creation": "Temporarily seeded: (1) 1 cms_founders doc {name: 'TEST_Founder'}, (2) 2 cms_history docs with types=['LANÇAMENTO'] and ['SUSTENTAÇÃO'], (3) set is_hidden=true on cms_cases {slug: 'level-home-resort'}. ALL cleaned up post-test (deleted rows + unset is_hidden + deleted test sessions).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 14 feature verifications from iteration 20 spec covered. Backend regression file: test_iteration_20.py (17 tests). To reproduce the deliveries bug: GET /cases/level-home-resort and inspect Entregas ul — will show a single <li> containing the full comma-list. Sobre history counter only shows non-empty numbers when 'Todos' year is selected — otherwise filtered by year. Admin session-bypass pattern remains: insert into cms_sessions with session_token cookie."
+}

@@ -19,11 +19,11 @@ export default function ClassicBadge({ show = false, size = "md", className = ""
       data-testid="classic-badge"
     >
       <div
-        className={`${sz} rounded-full bg-gradient-to-br from-accent-yellow to-accent-orange text-black flex items-center justify-center shadow-lg ring-2 ring-white/70 backdrop-blur-sm cursor-help transition-transform group-hover/classic:scale-110`}
+        className={`${sz} rounded-full bg-gradient-to-br from-[#FFD700] via-[#FFC300] to-[#B8860B] text-black flex items-center justify-center shadow-lg ring-2 ring-white/70 backdrop-blur-sm cursor-help transition-transform group-hover/classic:scale-110`}
         aria-label={label}
         title={label}
       >
-        <Crown className={iconSz} strokeWidth={2.4} fill="currentColor" />
+        <Crown className={iconSz} strokeWidth={2.4} fill="currentColor" style={{ color: "#8B6914" }} />
       </div>
       <div
         role="tooltip"

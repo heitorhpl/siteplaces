@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Reveal from "@/components/places/Reveal";
+import ClientsCarousel from "@/components/places/ClientsCarousel";
 import ServicesMarquee from "@/components/places/ServicesMarquee";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
@@ -154,25 +155,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CLIENTS */}
-      <section className="theme-dark py-24">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-12"><h2 className="font-display text-3xl md:text-5xl text-white">{t.sections.clients}</h2><Link to="/sobre#historico" className="link-underline text-sm text-neutral-400" data-testid="home-clients-link">{t.cta.allClients} →</Link></div>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {CLIENTS.map((c, i) => (
-              <Reveal key={c.name} delay={i * 0.03}>
-                <div className="aspect-[3/2] border border-white/10 flex items-center justify-center text-center px-3 hover:border-accent-yellow transition group" data-testid={`home-client-${i}`}>
-                  {c.logo ? (
-                    <img src={c.logo.startsWith("http") ? c.logo : `${process.env.REACT_APP_BACKEND_URL}${c.logo}`} alt={c.name} loading="lazy" className="max-h-10 md:max-h-12 max-w-[80%] object-contain filter brightness-0 invert opacity-70 group-hover:opacity-100 group-hover:filter-none transition" />
-                  ) : (
-                    <span className="text-xs text-neutral-400 group-hover:text-white transition">{c.name}</span>
-                  )}
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* CLIENTS — paginated carousel with CMS-controlled auto-rotate */}
+      <ClientsCarousel CLIENTS={CLIENTS} home_sections={home_sections} tSections={t.sections} tCta={t.cta} />
 
       {/* INSIGHTS */}
       <section className="theme-light py-24 md:py-32">

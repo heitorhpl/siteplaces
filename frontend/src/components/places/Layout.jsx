@@ -5,6 +5,7 @@ import Header from "./Header";
 import Footer from "./Footer";
 import ConciergeAI from "./ConciergeAI";
 import BookConsultingButton from "./BookConsultingButton";
+import FloatingVideo from "./FloatingVideo";
 import Popups from "./Popups";
 import BackToTop from "./BackToTop";
 import CommandPalette from "./CommandPalette";
@@ -25,6 +26,7 @@ export default function Layout() {
       <Footer />
       <ConciergeAI />
       <BookConsultingButton />
+      <FloatingVideo />
       <Popups />
       <BackToTop />
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />

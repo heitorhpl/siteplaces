@@ -32,14 +32,21 @@ const SCHEMAS = {
     { k: "bio", label: "Bio", area: true }, { k: "photo", label: "Foto", img: true },
     { k: "linkedin", label: "LinkedIn" },
   ]},
+  founders: { title: "Fundadores", fields: [
+    { k: "name", label: "Nome" }, { k: "role", label: "Cargo" },
+    { k: "bio", label: "Bio", area: true }, { k: "photo", label: "Foto", img: true },
+    { k: "linkedin", label: "LinkedIn" },
+  ]},
   clients: { title: "Clientes", fields: [
     { k: "name", label: "Nome" }, { k: "category", label: "Categoria" },
     { k: "logo", label: "Logo (PNG/SVG transparente — altura fixa 40px na home)", img: true },
   ]},
   history: { title: "Histórico de projetos", fields: [
-    { k: "year", label: "Ano", num: true }, { k: "developer", label: "Incorporadora" },
-    { k: "developer_url", label: "Site da Incorporadora (link no nome)" },
-    { k: "project", label: "Empreendimento" }, { k: "city", label: "Cidade/UF" }, { k: "type", label: "Tipo" },
+    { k: "year", label: "Ano", num: true }, { k: "developer", label: "Empresa (Incorporadora)" },
+    { k: "developer_url", label: "Site da Empresa (link no nome)" },
+    { k: "project", label: "Empreendimento" }, { k: "city", label: "Cidade/UF" },
+    { k: "type", label: "Tipo — LEGADO (use 'types' abaixo para múltiplos)" },
+    { k: "types", label: "Tipos de projeto (múltiplos, ex: LANÇAMENTO, SUSTENTAÇÃO, RELANÇAMENTO)", arr: true },
   ]},
   jobs: { title: "Vagas Abertas", fields: [
     { k: "title", label: "Título da vaga" },
