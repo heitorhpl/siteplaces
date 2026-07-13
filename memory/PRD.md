@@ -136,3 +136,48 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 
 ### Novas coleções MongoDB (iter25)
 - `cms_chatbot_leads` (leads capturados pelo bot)
+
+---
+
+## Iteration 26-29 (fev/2026) — Cases CMS, Galeria, Vagas, Font-size, Tradução híbrida IA
+
+### Cases CMS (iter26)
+- **Olhinho na lista de cases** — toggle inline de `is_hidden` em `/admin/cases` sem entrar na edição.
+- **Cores personalizáveis por seção** — situação/solução/estratégia/entregas/resultados + cor dos bullets de entregas.
+- **Rich text** (TinyMCE) em todos os campos da ficha; sanitizado com DOMPurify no público; retrocompatível com texto puro.
+
+### Galeria justificada + Bullets (iter27)
+- Galeria estilo Behance/Unsplash — cada linha preenche 100%; itens preservam aspect natural (via `flex: <ratio> 1 <ratio*targetH>`).
+- Ghost `flex:'999 0 0'` na última linha (iter28) — órfãos ficam no basis natural em vez de esticados.
+- Bullets nos Insights públicos passam a aparecer (regras `.article-content ul/ol/li/::marker` — Tailwind Preflight zerava).
+- Race condition do `InsightDetail` corrigida (fetch por slug + loading state).
+
+### Vagas Abertas — bug crítico (iter28)
+- Novo endpoint `GET /api/admin/collection/{coll}` (auth) — devolve TODOS os itens (incluindo fechados/ocultos) para o CMS ver.
+- `is_open` no schema de jobs virou **checkbox boolean** (era textarea "true"/"false" string que o Mongo não matchava).
+- Migração automática de valores legados ("true"/"false" string → bool).
+- Carreiras público filtra `is_open === true || undefined` (aceita legado).
+
+### Font-size (iter28)
+- Toolbar `fontsize` no TinyMCE dos campos rich do case (10-32px).
+- DOMPurify preserva `style: font-size / color / background-color / text-align / font-weight`.
+- Escala global do CaseDetail reduzida: `text-lg` → `text-base md:text-[15px]`.
+
+### Tradução híbrida PT→EN/ES via IA (iter28-29)
+- **Backend**: novo `POST /api/admin/translate` (auth) que recebe `{fields, target_langs, context}` e retorna `{en:{}, es:{}}` via Claude / Emergent LLM Key. Preserva HTML.
+- **Frontend admin**: `TranslationTabs` component reusável — 3 abas PT/EN/ES + botão "Traduzir com IA". Integrado em Cases, Insights e Collection (jobs).
+- **Frontend público**: helper `pickLangObj(item, lang, fields)` sobrepõe traduções em cima do PT com fallback automático. Aplicado em CaseDetail, Cases (list), Insights (list), InsightDetail, Carreiras.
+- **EN como locale real** (iter29): adicionado `en-US` no `LOCALES` + coluna EN no `ROUTE_MAP` (about/services/cases/insights/careers/contact) + `translatePath()` helper + Header `changeLang` navega para path traduzido em vez de só `setLang`. Rotas `/en/*` geradas automaticamente por `LOCALE_PREFIXES.map`.
+
+### Testes finais (todos passando)
+- iter26: cases CMS (backend 5/5 + frontend 100%)
+- iter27: galeria + bullets (frontend 100%)
+- iter28: 12/12 backend pytest — /admin/collection, /admin/translate, jobs boolean
+- iter29: EN pipeline end-to-end (frontend 100% + TDZ bug em Cases.jsx corrigido)
+
+### Coleções MongoDB adicionadas
+- `cms_chatbot_leads` (iter25 — bot Marina)
+- Campo `translations: {en, es}` em `cms_cases`, `cms_insights`, `cms_jobs`
+- Campo `section_styles` em `cms_cases`
+- Campo `is_hidden` em `cms_cases`
+
