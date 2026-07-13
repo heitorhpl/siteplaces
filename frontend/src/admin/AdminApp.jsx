@@ -47,6 +47,8 @@ import ClientArchiveEditor from "./pages/ClientArchiveEditor";
 import BrazilMapEditor from "./pages/BrazilMapEditor";
 import InternationalPresenceEditor from "./pages/InternationalPresenceEditor";
 import Timeline38Editor from "./pages/Timeline38Editor";
+import ChatbotConfigEditor from "./pages/ChatbotConfigEditor";
+import ChatbotLeadsList from "./pages/ChatbotLeadsList";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -105,6 +107,8 @@ export default function AdminApp() {
           <Route path="client-talkie" element={<ClientTalkieEditor />} />
           <Route path="client-archive" element={<ClientArchiveEditor />} />
           <Route path="concierge" element={<ConciergeLogs />} />
+          <Route path="chatbot" element={<ChatbotConfigEditor />} />
+          <Route path="chatbot-leads" element={<ChatbotLeadsList />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />

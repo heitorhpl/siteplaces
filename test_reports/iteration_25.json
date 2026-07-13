@@ -1,0 +1,23 @@
+{
+  "summary": "Tested new Chatbot Marina feature end-to-end: backend endpoints (lead capture, chat, admin inbox CRUD, KV config), admin CMS pages (/admin/chatbot editor and /admin/chatbot-leads inbox), and public widget on /pt-br (bubble timing, scripted capture, LLM handoff, WhatsApp CTA, dismiss persistence, hide_on_paths for /contato). Everything passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_chatbot.py",
+    "/app/test_reports/pytest/chatbot_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ChatBubble.jsx has 298 lines — acceptable, but consider extracting the message reducer / template formatter into a small hook if it grows.",
+    "chatbot_chat endpoint returns a canned fallback if the LLM is unavailable — this is the intended behavior per the request, not a bug. It does mean the widget's IA phase can silently degrade to a single canned line if Emergent LLM key ever fails; UI has no indicator to the operator.",
+    "WhatsApp CTA is a <button> (not <a>), so href-based tests won't work — window.open is used. Fine for prod but worth noting for a11y (long-press to copy link won't work on mobile)."
+  ],
+  "updated_files": ["/app/backend/tests/test_chatbot.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% (all critical flows)"},
+  "test_credentials": "session_token cookie TEST_SESSION_bc27f040c4be (valid until 2026-07-20)",
+  "seed_data_creation": "Created 1 TEST_ lead via automated test + 3 manual leads during Playwright run. All 4 cleaned up from cms_chatbot_leads after tests. chatbot_config delay_seconds temporarily lowered to 2 for faster UI tests then restored to 20.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Chatbot Marina fully working. If retesting UI, remember: (1) delay_seconds default is 20 — lower to 2 via PUT /api/content/kv/chatbot_config for fast tests, restore after; (2) bubble text 'MARINA' is uppercased via CSS, use case-insensitive check; (3) WhatsApp CTA is a <button>, intercept window.open to read the wa.me URL; (4) dismiss is stored in sessionStorage — call sessionStorage.clear() between tests; (5) /pt-br/contato is in hide_on_paths so neither chatbot-bubble nor chatbot-avatar render there.",
+  "rca of the issue": "N/A — no defects found."
+}

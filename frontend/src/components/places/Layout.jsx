@@ -10,6 +10,7 @@ import Popups from "./Popups";
 import BackToTop from "./BackToTop";
 import CommandPalette from "./CommandPalette";
 import SmoothScroll from "./SmoothScroll";
+import ChatBubble from "./ChatBubble";
 
 export default function Layout() {
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -29,6 +30,7 @@ export default function Layout() {
       <FloatingVideo />
       <Popups />
       <BackToTop />
+      <ChatBubble />
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
     </>
   );

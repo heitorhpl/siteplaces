@@ -215,7 +215,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config", "chatbot_config"]
 
 
 @api_router.get("/content/public-config")
@@ -515,6 +515,111 @@ async def delete_concierge_log(log_id: str, user: Dict = Depends(get_current_adm
     if not r.matched_count:
         raise HTTPException(404, "Lead not found")
     return {"ok": True}
+
+
+# ============ CHATBOT (pré-atendimento — bolha flutuante estilo Emmy) ============
+# Public endpoints for chatbot conversation + lead capture, plus admin CRUD for
+# the CMS inbox. Config lives in KV key "chatbot_config".
+
+class ChatbotLeadIn(BaseModel):
+    name: str
+    phone: str
+    page_url: Optional[str] = ""
+    conversation: Optional[List[Dict[str, Any]]] = []  # [{role:"bot"|"user", text:"..."}]
+    interest: Optional[str] = ""
+
+class ChatbotChatIn(BaseModel):
+    name: Optional[str] = ""
+    phone: Optional[str] = ""
+    messages: List[Dict[str, str]]  # [{role:"user"|"assistant", content:"..."}]
+    system_prompt: Optional[str] = ""
+
+
+@api_router.post("/chatbot/lead")
+async def chatbot_lead(data: ChatbotLeadIn, request: Request):
+    """Persist a chatbot lead capture (name + phone + conversation history) into the CMS inbox."""
+    lead_id = str(uuid.uuid4())
+    client_host = request.client.host if request.client else None
+    doc = {
+        "id": lead_id,
+        "name": (data.name or "").strip()[:200],
+        "phone": (data.phone or "").strip()[:60],
+        "interest": (data.interest or "").strip()[:400],
+        "page_url": (data.page_url or "")[:500],
+        "conversation": data.conversation or [],
+        "ip": client_host,
+        "user_agent": request.headers.get("user-agent", "")[:300],
+        "status": "new",
+        "notes": "",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "is_deleted": False,
+    }
+    await db.cms_chatbot_leads.insert_one(doc)
+    return {"ok": True, "id": lead_id}
+
+
+@api_router.post("/chatbot/chat")
+async def chatbot_chat(data: ChatbotChatIn):
+    """Free-form chat with the Places pre-attendance bot (Claude via Emergent LLM Key).
+    Falls back to a canned polite response if the LLM key is unavailable so the widget still works."""
+    if not data.messages:
+        raise HTTPException(400, "messages required")
+    # Build a single user prompt from the conversation. We keep the last 8 turns to stay short.
+    turns = data.messages[-8:]
+    transcript = "\n".join([f"{'Cliente' if m.get('role') == 'user' else 'Marina'}: {m.get('content','')}" for m in turns])
+    default_system = (
+        "Você é Marina, uma consultora de pré-atendimento da Places (agência de marketing imobiliário com 38 anos "
+        "de tradição, atuando em Brasil, Portugal e Paraguai). Você conversa com potenciais clientes que chegaram "
+        "pelo site. Seja cordial, direta e humana — nunca escreva mais que 2 frases curtas por resposta. Descubra "
+        "rapidamente: (1) tipo de projeto imobiliário (lançamento, sustentação, branding, performance), (2) urgência. "
+        "Após 2-3 trocas, incentive o cliente a continuar a conversa com um consultor especialista via WhatsApp. "
+        "Não invente informações comerciais (preços, prazos, contratos). Responda SEMPRE em português do Brasil."
+    )
+    system = (data.system_prompt or default_system).strip()
+    user_prompt = f"{transcript}\n\nMarina:"
+    text = await _llm_call(system, user_prompt)
+    if not text:
+        text = "Legal! Para eu te conectar com o consultor certo, me diz rapidinho: qual o tipo do seu projeto imobiliário?"
+    # Trim trailing role prefix if the model echoed it back.
+    text = re.sub(r"^\s*Marina\s*:\s*", "", text).strip()
+    return {"reply": text[:1200]}
+
+
+@api_router.get("/admin/chatbot-leads")
+async def list_chatbot_leads(
+    limit: int = 200,
+    status: Optional[str] = None,
+    user: Dict = Depends(get_current_user),
+):
+    query: Dict[str, Any] = {"is_deleted": {"$ne": True}}
+    if status:
+        query["status"] = status
+    items = await db.cms_chatbot_leads.find(query, {"_id": 0}).sort("created_at", -1).limit(min(limit, 1000)).to_list(limit)
+    return items
+
+
+@api_router.patch("/admin/chatbot-leads/{lead_id}")
+async def update_chatbot_lead(lead_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_user)):
+    allowed = {k: v for k, v in payload.items() if k in ("status", "notes")}
+    if not allowed:
+        raise HTTPException(400, "No editable fields provided")
+    r = await db.cms_chatbot_leads.update_one({"id": lead_id}, {"$set": allowed})
+    if not r.matched_count:
+        raise HTTPException(404, "Lead not found")
+    return {"ok": True}
+
+
+@api_router.delete("/admin/chatbot-leads/{lead_id}")
+async def delete_chatbot_lead(lead_id: str, user: Dict = Depends(get_current_admin)):
+    r = await db.cms_chatbot_leads.update_one(
+        {"id": lead_id},
+        {"$set": {"is_deleted": True, "deleted_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    if not r.matched_count:
+        raise HTTPException(404, "Lead not found")
+    return {"ok": True}
+
+
 
 
 @api_router.post("/admin/{coll}")
