@@ -94,3 +94,45 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 - **Vídeos do YouTube em linhas de 4** na Carreiras — validar responsividade
 - **Rate-limit** no endpoint `/api/ai/generate-icon` para evitar bursts de custo
 - Dividir `client_area.py` (monolítico ~1000 linhas) em módulos por domínio (nps, orulo, etc.)
+
+---
+
+## Iteration 24-25 (fev/2026) — Insights ricos, Hero ilimitado, rotas admin e Chatbot Marina
+
+### CMS Insights — blocos ricos dedicados (iter23-24)
+- Bug crítico corrigido: `ContentBlocksEditor` era usado em `Insights.jsx` sem import → página crashava ao criar novo post.
+- Novo componente **`/app/frontend/src/admin/components/InsightBlocksEditor.jsx`** com 6 tipos de bloco exclusivos para Insights (Cases mantido inalterado):
+  - **richtext** (TinyMCE inline por bloco)
+  - **youtube** (URL + legenda)
+  - **image** (upload + alt + legenda + lightbox no público)
+  - **colored_list** (paleta fixa Places: yellow #D4FF00, orange #FF5E00, black, dark, cream, soft)
+  - **quote** (blockquote grande com autor)
+  - **audio** (upload MP3/M4A/WAV + player HTML5)
+- Renderer público: **`/app/frontend/src/components/places/InsightBlocks.jsx`** — chamado abaixo do body em `InsightDetail.jsx`.
+- DnD para reordenar; slider de spacing por bloco.
+
+### Hero da Home — títulos ilimitados (iter24)
+- Removido cap de 4 títulos em `HeroCasesEditor.jsx`. Contador mostra `(N)` livre.
+- Adicionados botões up/down para reordenar títulos rotativos.
+
+### Correção de roteamento (iter24)
+- Rota dinâmica `/:locale/*` era priorizada pelo scoring do react-router-v6 sobre `/admin/*` → URLs como `/admin/insights/new` eram redirecionadas para `/pt-br/admin/insights/new` (404).
+- Corrigido: três rotas explícitas via `LOCALE_PREFIXES.map(...)` — `/pt-br/*`, `/pt-pt/*`, `/es-py/*`. `/admin/*` e `/cliente/*` voltaram a funcionar.
+
+### Chatbot Marina — pré-atendimento estilo Emmy (iter25)
+- **Objetivo**: balão flutuante que aparece após X segundos, captura nome + telefone, conversa com IA e encaminha ao WhatsApp com mensagem pré-preenchida.
+- **Fluxo**: bolha (delay CMS) → clique → intro + roteiro fixo (nome, telefone) → salva lead automaticamente → conversa livre com Claude Sonnet 4.6 (Emergent LLM Key) → botão verde "Falar com consultor no WhatsApp" (após N trocas configuráveis) → `wa.me/{numero}?text={template}`.
+- **Backend**:
+  - `POST /api/chatbot/lead` (público) — cria em `cms_chatbot_leads`.
+  - `POST /api/chatbot/chat` (público) — IA com histórico + fallback canned.
+  - `GET|PATCH|DELETE /api/admin/chatbot-leads[/{id}]` (auth admin) — inbox + status + soft delete.
+  - KV `chatbot_config` (adicionado a `KV_KEYS`) com defaults seeded.
+- **Frontend público**: `ChatBubble.jsx` renderizado dentro do `Layout` (fica escondido em `hide_on_paths` — padrão `/contato` e localizados).
+- **Admin**:
+  - `/admin/chatbot` — editor de configuração (nome, avatar, delay, greeting, intro, roteiro fixo, system prompt IA, número WhatsApp, template de mensagem, CTA label, cta_after_turns, hide_on_paths). Prévia visual.
+  - `/admin/chatbot-leads` — inbox com filtro por status, detalhe com conversa completa, botão copiar telefone / abrir WhatsApp, status editável (new/contacted/converted/lost), soft delete.
+- **Persistência do balão**: `sessionStorage` — dismiss dura só a sessão; recarregar mantém dismiss; nova aba/browser reinicia.
+- **Testes**: iteration_25.json — backend 9/9, frontend 100% dos fluxos críticos.
+
+### Novas coleções MongoDB (iter25)
+- `cms_chatbot_leads` (leads capturados pelo bot)
