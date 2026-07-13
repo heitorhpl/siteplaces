@@ -1,6 +1,6 @@
 import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { LangProvider } from "@/lib/lang";
 import { ContentProvider } from "@/lib/content";
@@ -20,6 +20,36 @@ import Privacidade from "@/pages/Privacidade";
 import NotFound from "@/pages/NotFound";
 import AdminApp from "@/admin/AdminApp";
 import ClienteApp from "@/cliente/ClienteApp";
+import { LOCALE_PREFIXES, DEFAULT_LOCALE, findLocaleByPrefix } from "@/lib/locales";
+
+/** Guard: if the current URL prefix is not one of the supported locales, redirect
+ * to the default (pt-br) equivalent, preserving the remaining path + query. */
+function LocaleGate({ children }) {
+  const { locale: prefixParam } = useParams();
+  const { search, hash, pathname } = useLocation();
+  const found = findLocaleByPrefix(prefixParam);
+  if (!found) {
+    // Not a valid regional prefix — 301-style redirect the whole path under /pt-br/
+    return <Navigate to={`/${DEFAULT_LOCALE.prefix}${pathname}${search}${hash}`} replace />;
+  }
+  return children;
+}
+
+/** Redirects a legacy (unprefixed) URL to the pt-br equivalent, preserving
+ * the path (e.g. /cases/foo → /pt-br/cases/foo) and query string. */
+function LegacyRedirect({ to }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/${DEFAULT_LOCALE.prefix}${to}${search}${hash}`} replace />;
+}
+
+/** Regional slug groups — we accept BOTH the canonical BR slugs AND their
+ * localized aliases (contacto/contato, projetos/cases/casos, servicios/servicos).
+ * This gives clean regional URLs while keeping a single React tree. */
+const CASES_SLUGS   = ["cases", "projetos", "casos"];
+const SERVICES_SLUGS = ["servicos", "servicios"];
+const CONTACT_SLUGS = ["contato", "contacto"];
+const CAREERS_SLUGS = ["carreiras", "carreras"];
+const PRIVACY_SLUGS = ["privacidade", "privacidad"];
 
 function App() {
   return (
@@ -31,20 +61,36 @@ function App() {
             <Routes>
               <Route path="/admin/*" element={<AdminApp />} />
               <Route path="/cliente/*" element={<ClienteApp />} />
-              <Route element={<Layout />}>
-                <Route path="/" element={<Home />} />
-                <Route path="/sobre" element={<Sobre />} />
-                <Route path="/servicos" element={<Servicos />} />
-                <Route path="/cases" element={<Cases />} />
-                <Route path="/cases/:slug" element={<CaseDetail />} />
-                <Route path="/insights" element={<Insights />} />
-                <Route path="/insights/:slug" element={<InsightDetail />} />
-                <Route path="/carreiras" element={<Carreiras />} />
-                <Route path="/contato" element={<Contato />} />
-                <Route path="/38-anos" element={<Timeline38Page />} />
-                <Route path="/privacidade" element={<Privacidade />} />
+
+              {/* NEW — regional prefix routes: /pt-br/*, /pt-pt/*, /es-py/* */}
+              <Route path="/:locale/*" element={<LocaleGate><Layout /></LocaleGate>}>
+                <Route index element={<Home />} />
+                <Route path="sobre" element={<Sobre />} />
+                {SERVICES_SLUGS.map((s) => (<Route key={`sv-${s}`} path={s} element={<Servicos />} />))}
+                {CASES_SLUGS.map((s) => (<Route key={`c-${s}`} path={s} element={<Cases />} />))}
+                {CASES_SLUGS.map((s) => (<Route key={`cs-${s}`} path={`${s}/:slug`} element={<CaseDetail />} />))}
+                <Route path="insights" element={<Insights />} />
+                <Route path="insights/:slug" element={<InsightDetail />} />
+                {CAREERS_SLUGS.map((s) => (<Route key={`k-${s}`} path={s} element={<Carreiras />} />))}
+                {CONTACT_SLUGS.map((s) => (<Route key={`ct-${s}`} path={s} element={<Contato />} />))}
+                <Route path="38-anos" element={<Timeline38Page />} />
+                {PRIVACY_SLUGS.map((s) => (<Route key={`p-${s}`} path={s} element={<Privacidade />} />))}
                 <Route path="*" element={<NotFound />} />
               </Route>
+
+              {/* LEGACY — old unprefixed routes redirect (soft 301) to /pt-br/* preserving path + query */}
+              <Route path="/" element={<Navigate to={`/${DEFAULT_LOCALE.prefix}`} replace />} />
+              <Route path="/sobre" element={<LegacyRedirect to="/sobre" />} />
+              <Route path="/servicos" element={<LegacyRedirect to="/servicos" />} />
+              <Route path="/cases" element={<LegacyRedirect to="/cases" />} />
+              <Route path="/cases/:slug" element={<LegacyCasesRedirect />} />
+              <Route path="/insights" element={<LegacyRedirect to="/insights" />} />
+              <Route path="/insights/:slug" element={<LegacyInsightsRedirect />} />
+              <Route path="/carreiras" element={<LegacyRedirect to="/carreiras" />} />
+              <Route path="/contato" element={<LegacyRedirect to="/contato" />} />
+              <Route path="/38-anos" element={<LegacyRedirect to="/38-anos" />} />
+              <Route path="/privacidade" element={<LegacyRedirect to="/privacidade" />} />
+              <Route path="*" element={<Navigate to={`/${DEFAULT_LOCALE.prefix}`} replace />} />
             </Routes>
           </LangProvider>
         </ContentProvider>
@@ -53,4 +99,18 @@ function App() {
   );
 }
 
+function LegacyCasesRedirect() {
+  const { slug } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/${DEFAULT_LOCALE.prefix}/cases/${slug}${search}${hash}`} replace />;
+}
+
+function LegacyInsightsRedirect() {
+  const { slug } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/${DEFAULT_LOCALE.prefix}/insights/${slug}${search}${hash}`} replace />;
+}
+
 export default App;
+// re-export prefixes for tools/tests
+export { LOCALE_PREFIXES };

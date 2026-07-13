@@ -1,7 +1,9 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
+import { useLocation } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
+import { LOCALES, DEFAULT_LOCALE, detectLocaleFromPath } from "@/lib/locales";
 
 /**
  * Comprehensive SEO component: HTML title, meta description, keywords, robots,
@@ -36,7 +38,15 @@ export default function SEO({
   noindex,
 }) {
   const { seo = {}, site = {}, branding = {} } = useContent();
-  const { lang } = useLang();
+  const { lang, locale: ctxLocale } = useLang();
+  const { pathname } = useLocation();
+  // Prefer the URL-derived locale (regional prefix) — falls back to the context locale.
+  const pathLocale = detectLocaleFromPath(pathname) || ctxLocale || DEFAULT_LOCALE;
+  // Path WITHOUT the /pt-br|/pt-pt|/es-py prefix (used for cross-locale alternate URLs).
+  const strippedPath = (() => {
+    const stripped = pathname.replace(new RegExp(`^/(${LOCALES.map((l) => l.prefix).join("|")})(?=/|$)`, "i"), "");
+    return stripped || "/";
+  })();
 
   const g = seo; // global SEO
   const template = g.title_template || "%s | Places";
@@ -45,10 +55,16 @@ export default function SEO({
     : (g.default_title || "Places · Real Estate Marketing Agency");
   const finalDesc = description || g.default_description || "";
   const finalImage = image || g.default_og_image || branding?.logo_url || "";
-  const siteUrl = (g.site_url || "").replace(/\/$/, "");
-  const url = canonical || (typeof window !== "undefined" ? window.location.href : "");
-  const canonUrl = url.split("#")[0].split("?")[0];
-  const locale = { pt: "pt_BR", en: "en_US", es: "es_ES" }[lang] || "pt_BR";
+  // siteUrl priority: env PUBLIC_SITE_URL → CMS seo.site_url → current origin
+  const envSiteUrl = (process.env.REACT_APP_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  const cmsSiteUrl = (g.site_url || "").replace(/\/$/, "");
+  const originUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const siteUrl = envSiteUrl || cmsSiteUrl || originUrl;
+  // Canonical: build from siteUrl + REGIONAL path (avoids leaking preview host + strips UTMs)
+  const canonUrl = canonical || `${siteUrl}${pathname}`.split("#")[0].split("?")[0];
+  // Use BCP-47 for OG locale + HTML lang.
+  const locale = pathLocale.ogLocale;
+  const htmlLang = pathLocale.htmlLang;
   const twitter = g.twitter_handle || "";
   const kw = [
     focusKeyword,
@@ -121,7 +137,7 @@ export default function SEO({
 
   return (
     <Helmet prioritizeSeoTags>
-      <html lang={locale.split("_")[0]} />
+      <html lang={htmlLang} />
       <title>{finalTitle}</title>
       {finalDesc && <meta name="description" content={finalDesc} />}
       {uniqueKw.length > 0 && <meta name="keywords" content={uniqueKw.join(", ")} />}
@@ -130,14 +146,14 @@ export default function SEO({
       {g.publisher && <meta name="publisher" content={g.publisher} />}
       {focusKeyword && <meta name="parsely-tags" content={focusKeyword} />}
 
-      {/* Canonical + hreflang */}
+      {/* Canonical + hreflang — regional, no query params, no preview host */}
       {canonUrl && <link rel="canonical" href={canonUrl} />}
-      {siteUrl && (
-        <link rel="alternate" hrefLang="x-default" href={`${siteUrl}${typeof window !== "undefined" ? window.location.pathname : "/"}`} />
-      )}
-      {siteUrl && ["pt", "en", "es"].map((l) => (
-        <link key={l} rel="alternate" hrefLang={l} href={`${siteUrl}${typeof window !== "undefined" ? window.location.pathname : "/"}?lang=${l}`} />
+      {siteUrl && LOCALES.map((l) => (
+        <link key={`hl-${l.code}`} rel="alternate" hrefLang={l.code} href={`${siteUrl}/${l.prefix}${strippedPath === "/" ? "" : strippedPath}`} />
       ))}
+      {siteUrl && (
+        <link rel="alternate" hrefLang="x-default" href={`${siteUrl}/${DEFAULT_LOCALE.prefix}${strippedPath === "/" ? "" : strippedPath}`} />
+      )}
 
       {/* Open Graph */}
       <meta property="og:type" content={type} />

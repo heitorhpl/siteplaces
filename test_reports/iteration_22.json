@@ -1,0 +1,38 @@
+{
+  "summary": "Phase 1 i18n/SEO testing (backend + frontend). Regional routes /pt-br, /pt-pt, /es-py + slug aliases (projetos/casos, contacto, servicios) all resolve 200. Legacy redirects (/cases, /contato, /sobre, /38-anos, /cases/level-home-resort) all forward to /pt-br equivalents. SEO tags correct: html lang BCP-47 per locale, og:locale per locale, 4 hreflang tags (pt-BR, pt-PT, es-PY, x-default) present on all locale roots. Robots.txt returns 'Disallow: /' and sitemap.xml returns empty <urlset/> in APP_ENV=preview (as expected). POST /api/leads works and receives locale='pt-PT', market='PT' + full UTM/page_url payload from the /pt-pt/contacto form (HTTP 200). GET /api/admin/leads returns 401 without token. 6/7 backend pytest tests pass; the 1 failure is HEAD /api/robots.txt → 405 (only GET registered).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "HEAD /api/robots.txt", "issue": "Returns 405 Method Not Allowed. GET works (200). Add @app.head decorator or accept HEAD via api_router.get(..., methods=['GET','HEAD'])."},
+      {"endpoint": "POST /api/leads", "issue": "landing_page field arrives as empty string from the frontend (Contato.jsx doesn't set document.referrer / session-first-page). Minor — persists but empty."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/pt-pt SEO", "issues": ["Canonical + hreflang hrefs use https://agenciaplaces.com.br/... instead of the REACT_APP_PUBLIC_SITE_URL value (https://places-legacy-site.emergent.host). SEO.jsx priority is envSiteUrl → cmsSiteUrl → origin; verify why envSiteUrl (process.env.REACT_APP_PUBLIC_SITE_URL) is not winning. Likely CMS global.seo.site_url is set to agenciaplaces.com.br AND envSiteUrl is being read as empty at build time OR the check order allows CMS override. If agenciaplaces.com.br is the REAL production domain intended for SEO, this is arguably more correct than the emergent.host preview URL — but the review request specifically expected places-legacy-site.emergent.host. Main agent to decide."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_22_i18n.py",
+    "/app/test_reports/pytest/iter22.xml"
+  ],
+  "action_items": [
+    "Support HEAD on /api/robots.txt (return 200 with empty body). Simple decorator/method addition.",
+    "Investigate why frontend canonical/hreflang uses agenciaplaces.com.br instead of REACT_APP_PUBLIC_SITE_URL. If intentional (real prod domain), update review expectations; otherwise fix precedence in SEO.jsx or unset g.site_url in CMS.",
+    "Populate landing_page in Contato.jsx (e.g., sessionStorage first-touch page or document.referrer)."
+  ],
+  "critical_code_review_comments": [
+    "SEO.jsx canonical/hreflang precedence: envSiteUrl → cmsSiteUrl → origin. If CMS admin sets seo.site_url, it silently overrides desired preview/prod env. Consider making the env always win when set, to avoid drift.",
+    "Preview host leak protection is working (URLs never contain preview.emergentagent.com in canonical/hreflang). Good."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_22_i18n.py (new)"
+  ],
+  "success_rate": {"backend": "86% (6/7)", "frontend": "~95% (all functional flows pass; canonical host is a spec discrepancy, not a broken flow)"},
+  "seed_data_creation": "Created 2 test lead documents via /api/leads (TEST_Lead_PT with pt-PT/PT and TEST_PhoneOnly with pt-BR/BR).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All Phase 1 i18n route/redirect/SEO/lead-submit flows tested end-to-end on preview. Only cosmetic issues: HEAD 405 on robots.txt and canonical host uses agenciaplaces.com.br (from CMS) instead of emergent.host (from env). Contact form on /pt-pt/contacto correctly posts locale='pt-PT' + market='PT'. All legacy redirects verified. /admin, /cliente, /38-anos, /pt-br/38-anos, /cases/level-home-resort all still work post-refactor. Frontend uses craco (yarn start) — env vars are hot-reloaded on process start; frontend already restarted at 13:40 with current .env."
+}

@@ -110,6 +110,45 @@ async def get_current_admin(user: Dict = Depends(get_current_user)) -> Dict:
     return user
 
 
+# ============ LEADS (contact form + regional metadata) ============
+@api_router.post("/leads")
+async def submit_lead(payload: Dict):
+    """Persist a contact-form lead with locale/market/UTMs. Data is stored in the
+    `leads` collection for later CRM export — no auth is required (public endpoint)."""
+    payload = payload or {}
+    lead = {
+        "id": str(uuid.uuid4()),
+        "name": (payload.get("name") or "").strip()[:200],
+        "email": (payload.get("email") or "").strip()[:200],
+        "phone": (payload.get("phone") or "").strip()[:60],
+        "company": (payload.get("company") or "").strip()[:200],
+        "intent": (payload.get("intent") or "").strip()[:100],
+        "service": (payload.get("service") or "").strip()[:200],
+        "message": (payload.get("message") or "").strip()[:4000],
+        "locale": (payload.get("locale") or "pt-BR")[:10],
+        "market": (payload.get("market") or "BR")[:4],
+        "page_url": (payload.get("page_url") or "")[:500],
+        "landing_page": (payload.get("landing_page") or "")[:500],
+        "utm_source": (payload.get("utm_source") or "")[:100],
+        "utm_medium": (payload.get("utm_medium") or "")[:100],
+        "utm_campaign": (payload.get("utm_campaign") or "")[:200],
+        "utm_content": (payload.get("utm_content") or "")[:200],
+        "utm_term": (payload.get("utm_term") or "")[:200],
+        "submitted_at": payload.get("submitted_at") or datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if not lead["email"] and not lead["phone"]:
+        raise HTTPException(400, "email or phone required")
+    await db.leads.insert_one(lead)
+    return {"ok": True, "id": lead["id"]}
+
+
+@api_router.get("/admin/leads")
+async def list_leads(user: Dict = Depends(get_current_admin), limit: int = 500):
+    rows = await db.leads.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    return rows
+
+
 @api_router.post("/auth/session")
 async def auth_session(request: Request, response: Response):
     body = await request.json()
@@ -941,51 +980,96 @@ app.include_router(client_router)
 # The /sitemap.xml and /robots.txt at the root are handled via a Netlify-style _redirects file
 # in the frontend `public/` folder, which proxies them to the /api/ variants at build time.
 
+LOCALES_META = [
+    {"code": "pt-BR", "prefix": "pt-br", "market": "BR", "cases_slug": "cases",    "contact_slug": "contato",  "services_slug": "servicos",  "careers_slug": "carreiras", "privacy_slug": "privacidade"},
+    {"code": "pt-PT", "prefix": "pt-pt", "market": "PT", "cases_slug": "projetos", "contact_slug": "contacto", "services_slug": "servicos",  "careers_slug": "carreiras", "privacy_slug": "privacidade"},
+    {"code": "es-PY", "prefix": "es-py", "market": "PY", "cases_slug": "casos",    "contact_slug": "contacto", "services_slug": "servicios", "careers_slug": "carreras",  "privacy_slug": "privacidad"},
+]
+
+
+def _is_production_env() -> bool:
+    return (os.environ.get("APP_ENV") or "preview").lower() == "production"
+
+
 async def _build_sitemap_xml(request: Request) -> str:
-    """Auto-generated sitemap with all public pages, cases and insights (multi-lang hreflang)."""
+    """Multi-region sitemap: emits every public URL under /pt-br/, /pt-pt/, /es-py/,
+    plus hreflang alternates and x-default for each. The base URL comes from
+    PUBLIC_SITE_URL env → CMS seo.site_url → the request's origin (last resort).
+    Preview environments are excluded — the endpoint returns an empty sitemap
+    when APP_ENV != 'production' so the temporary domain never gets indexed."""
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
     seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
-    base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
-    langs = ["pt", "en", "es"]
+    env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
+    base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    static_pages = [
-        ("", 1.0, "weekly"),
-        ("/sobre", 0.8, "monthly"),
-        ("/servicos", 0.8, "monthly"),
-        ("/cases", 0.9, "weekly"),
-        ("/insights", 0.9, "weekly"),
-        ("/contato", 0.7, "monthly"),
-    ]
+    if not _is_production_env():
+        # Preview / staging — return a minimal empty sitemap so crawlers get nothing to index.
+        return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>'
 
-    def alt_links(path: str) -> str:
-        return "".join(
-            f'<xhtml:link rel="alternate" hreflang="{l}" href="{base}{path}?lang={l}"/>' for l in langs
-        ) + f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}{path}"/>'
+    def build_url(prefix: str, tail: str) -> str:
+        return f"{base}/{prefix}{('/' + tail) if tail else ''}"
+
+    # Cross-locale alternates for a given "route id" — each entry maps
+    # locale code → path (relative to base).
+    def alts_for(route_paths: Dict[str, str]) -> str:
+        parts = []
+        for L in LOCALES_META:
+            path = route_paths.get(L["code"])
+            if not path:
+                continue
+            parts.append(f'<xhtml:link rel="alternate" hreflang="{L["code"]}" href="{base}{path}"/>')
+        # x-default → BR variant
+        br_path = route_paths.get("pt-BR")
+        if br_path:
+            parts.append(f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}{br_path}"/>')
+        return "".join(parts)
 
     urls: List[str] = []
-    for path, priority, freq in static_pages:
-        urls.append(
-            f"<url><loc>{base}{path}</loc><lastmod>{now}</lastmod>"
-            f"<changefreq>{freq}</changefreq><priority>{priority}</priority>{alt_links(path)}</url>"
-        )
 
-    async for c in db.cms_cases.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1, "noindex": 1}):
+    # Static pages — one URL per locale + inter-locale hreflang alternates
+    STATIC_ROUTES = [
+        # (route_id, prio, freq, per-locale-tail)
+        ("home",       1.0, "weekly",  {"pt-BR": "",         "pt-PT": "",         "es-PY": ""}),
+        ("sobre",      0.8, "monthly", {"pt-BR": "sobre",    "pt-PT": "sobre",    "es-PY": "sobre"}),
+        ("servicos",   0.8, "monthly", {"pt-BR": "servicos", "pt-PT": "servicos", "es-PY": "servicios"}),
+        ("cases",      0.9, "weekly",  {"pt-BR": "cases",    "pt-PT": "projetos", "es-PY": "casos"}),
+        ("insights",   0.7, "weekly",  {"pt-BR": "insights", "pt-PT": "insights", "es-PY": "insights"}),
+        ("carreiras",  0.6, "monthly", {"pt-BR": "carreiras","pt-PT": "carreiras","es-PY": "carreras"}),
+        ("contato",    0.7, "monthly", {"pt-BR": "contato",  "pt-PT": "contacto", "es-PY": "contacto"}),
+        ("38-anos",    0.6, "yearly",  {"pt-BR": "38-anos",  "pt-PT": "38-anos",  "es-PY": "38-anos"}),
+    ]
+    for _rid, prio, freq, tails in STATIC_ROUTES:
+        route_paths = {code: f"/{next(l['prefix'] for l in LOCALES_META if l['code']==code)}/{t}".rstrip("/") for code, t in tails.items()}
+        for code, path in route_paths.items():
+            urls.append(
+                f"<url><loc>{base}{path}</loc><lastmod>{now}</lastmod>"
+                f"<changefreq>{freq}</changefreq><priority>{prio}</priority>{alts_for(route_paths)}</url>"
+            )
+
+    # Cases — until per-locale slugs are wired in the CMS, we use the BR slug
+    # under each region's cases-path (Phase 2 will add translation_group_id).
+    async for c in db.cms_cases.find({"is_deleted": {"$ne": True}, "is_hidden": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1, "noindex": 1}):
         if not c.get("slug") or c.get("noindex"):
             continue
         lm = (c.get("updated_at") or "")[:10] or now
-        urls.append(
-            f"<url><loc>{base}/cases/{c['slug']}</loc><lastmod>{lm}</lastmod>"
-            f"<changefreq>monthly</changefreq><priority>0.7</priority>{alt_links('/cases/' + c['slug'])}</url>"
-        )
+        route_paths = {L["code"]: f"/{L['prefix']}/{L['cases_slug']}/{c['slug']}" for L in LOCALES_META}
+        for _code, path in route_paths.items():
+            urls.append(
+                f"<url><loc>{base}{path}</loc><lastmod>{lm}</lastmod>"
+                f"<changefreq>monthly</changefreq><priority>0.7</priority>{alts_for(route_paths)}</url>"
+            )
+
     async for i in db.cms_insights.find({"is_deleted": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1, "noindex": 1}):
         if not i.get("slug") or i.get("noindex"):
             continue
         lm = (i.get("updated_at") or "")[:10] or now
-        urls.append(
-            f"<url><loc>{base}/insights/{i['slug']}</loc><lastmod>{lm}</lastmod>"
-            f"<changefreq>monthly</changefreq><priority>0.6</priority>{alt_links('/insights/' + i['slug'])}</url>"
-        )
+        route_paths = {L["code"]: f"/{L['prefix']}/insights/{i['slug']}" for L in LOCALES_META}
+        for _code, path in route_paths.items():
+            urls.append(
+                f"<url><loc>{base}{path}</loc><lastmod>{lm}</lastmod>"
+                f"<changefreq>monthly</changefreq><priority>0.6</priority>{alts_for(route_paths)}</url>"
+            )
 
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -996,14 +1080,22 @@ async def _build_sitemap_xml(request: Request) -> str:
 
 
 async def _build_robots_txt(request: Request) -> str:
+    """Preview / staging environments return a hard block; production returns the
+    real robots.txt from CMS (or a safe default with all sitemaps referenced)."""
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
     seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
-    base = (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+    env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
+    base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+
+    if not _is_production_env():
+        return "User-agent: *\nDisallow: /\n"
+
     return seo.get("robots_txt") or (
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /admin\n"
-        "Disallow: /api\n\n"
+        "Disallow: /api\n"
+        "Disallow: /cliente\n\n"
         f"Sitemap: {base}/sitemap.xml\n"
     )
 

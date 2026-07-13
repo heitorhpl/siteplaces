@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
+import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
+import { detectLocaleFromPath } from "@/lib/locales";
 import { MessageCircle, Send, MapPin } from "lucide-react";
 
 const maskPhone = (v) => {
@@ -35,10 +37,32 @@ export default function Contato() {
     return Object.keys(e).length === 0;
   };
 
-  const submit = (ev) => {
+  const submit = async (ev) => {
     ev.preventDefault();
     if (!validate()) return;
-    const text = `Olá Places! Sou ${form.name} da ${form.company || "(empresa)"} . Interesse: ${form.intent}.${form.service ? ` Serviço: ${form.service}.` : ""} Mensagem: ${form.message}. Contato: ${form.email} / ${form.phone}.`;
+    // Capture region + UTM context. `locale`/`market` are stamped from the URL prefix so a
+    // visitor coming from /pt-pt/contacto is correctly tagged even without any client state.
+    const currentLocale = (typeof window !== "undefined" ? detectLocaleFromPath(window.location.pathname) : null) || null;
+    const utms = (() => {
+      const u = {};
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach((k) => { const v = params.get(k); if (v) u[k] = v; });
+      }
+      return u;
+    })();
+    const payload = {
+      ...form,
+      locale: currentLocale?.code || "pt-BR",
+      market: currentLocale?.market || "BR",
+      page_url: typeof window !== "undefined" ? window.location.href : "",
+      landing_page: typeof document !== "undefined" ? (document.referrer || "") : "",
+      ...utms,
+      submitted_at: new Date().toISOString(),
+    };
+    // Persist to backend (fire-and-forget — WhatsApp is the primary conversion)
+    try { await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/leads`, payload); } catch { /* ignore */ }
+    const text = `Olá Places! Sou ${form.name} da ${form.company || "(empresa)"} . Interesse: ${form.intent}.${form.service ? ` Serviço: ${form.service}.` : ""} Mensagem: ${form.message}. Contato: ${form.email} / ${form.phone}. [${payload.locale}/${payload.market}]`;
     const url = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;
     setSubmitted(true);
     window.open(url, "_blank");
