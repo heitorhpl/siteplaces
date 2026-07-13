@@ -5,14 +5,19 @@ import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
+import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { Search, X, Languages } from "lucide-react";
 
 const LANG_LABELS = { pt: "Português", en: "English", es: "Español" };
 const LANG_FLAGS = { pt: "🇧🇷", en: "🇺🇸", es: "🇪🇸" };
 
 export default function Insights() {
-  const { insights: INSIGHTS, insight_topics: INSIGHT_TOPICS } = useContent();
-  const { t } = useLang();
+  const { insights: RAW_INSIGHTS, insight_topics: INSIGHT_TOPICS } = useContent();
+  const { t, lang: activeLang } = useLang();
+  const INSIGHTS = useMemo(
+    () => (RAW_INSIGHTS || []).map((i) => pickLangObj(i, activeLang, TRANSLATABLE_FIELDS.insight)),
+    [RAW_INSIGHTS, activeLang]
+  );
   const I = t.insight || {};
   const [topic, setTopic] = useState("");
   const [author, setAuthor] = useState("");

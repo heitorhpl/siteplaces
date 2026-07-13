@@ -8,6 +8,7 @@ import Reveal from "@/components/places/Reveal";
 import InsightAuthor from "@/components/places/InsightAuthor";
 import InsightBlocks from "@/components/places/InsightBlocks";
 import SEO from "@/components/places/SEO";
+import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { ChevronRight } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -15,15 +16,16 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export default function InsightDetail() {
   const { slug } = useParams();
   const { insights: INSIGHTS } = useContent();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const I = t.insight || {};
-  // Try in-memory first; fall back to a direct API fetch by slug (covers newly
-  // authored insights that aren't in the static seed and race conditions where
-  // this page mounts before ContentProvider finishes hydrating).
   const iCtx = INSIGHTS.find((i) => i.slug === slug);
   const [fetched, setFetched] = useState(null);
   const [notFound, setNotFound] = useState(false);
-  const insight = iCtx || fetched;
+  const insightRaw = iCtx || fetched;
+  const insight = useMemo(
+    () => pickLangObj(insightRaw, lang, TRANSLATABLE_FIELDS.insight),
+    [insightRaw, lang]
+  );
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {

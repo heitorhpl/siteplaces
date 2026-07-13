@@ -528,6 +528,74 @@ async def delete_concierge_log(log_id: str, user: Dict = Depends(get_current_adm
     return {"ok": True}
 
 
+# ============ AI TRANSLATION (CMS content EN/ES from PT source) ============
+class TranslateIn(BaseModel):
+    fields: Dict[str, Any]                    # {field_name: value} — value may be str, list[str] or HTML str
+    target_langs: List[str]                   # subset of ["en","es"]
+    context: Optional[str] = "case"           # "case" | "insight" | "job" | "generic" — hints tone/vocab
+    preserve_html: bool = True                # if True, HTML tags/attrs are preserved verbatim
+
+
+LANG_LABEL = {"en": "English (US)", "es": "Spanish (LatAm — Paraguay flavour)"}
+
+
+async def _translate_one_field(value: Any, target_short: str, context_hint: str, preserve_html: bool) -> Any:
+    """Translate a single field via Claude (Emergent LLM Key). Returns the same
+    structural shape as the input (list stays a list). Best-effort — returns the
+    original value on LLM failure so the admin flow never breaks."""
+    if value is None or value == "" or value == []:
+        return value
+    # Lists translate item-by-item to keep order + array shape.
+    if isinstance(value, list):
+        out = []
+        for it in value:
+            out.append(await _translate_one_field(it, target_short, context_hint, preserve_html))
+        return out
+    if not isinstance(value, str):
+        return value
+
+    tgt = LANG_LABEL.get(target_short, target_short)
+    html_note = (
+        "The input MAY contain HTML tags — preserve every tag, attribute and inline style EXACTLY as-is; "
+        "translate ONLY the visible text between tags. NEVER add tags that weren't in the input."
+        if preserve_html else ""
+    )
+    system = (
+        f"You are a professional translator for Places, a Brazilian real-estate marketing agency (38 years, "
+        f"markets: Brazil / Portugal / Paraguay). Translate the given text from Brazilian Portuguese into {tgt}. "
+        f"Rules: (1) Keep proper names (Places, Aldeia do Vale, Level Home Resort, etc.) UNCHANGED. "
+        f"(2) Use natural, professional real-estate vocabulary. (3) Never invent facts, dates or prices. "
+        f"(4) Never explain — output ONLY the translation. {html_note}"
+    )
+    text = await _llm_call(system, value)
+    if not text:
+        return value
+    # Strip common conversational fluff Claude sometimes prepends
+    text = re.sub(r"^(?:sure!?|here'?s the translation:?|translation:?)\s*", "", text.strip(), flags=re.IGNORECASE).strip()
+    return text or value
+
+
+@api_router.post("/admin/translate")
+async def admin_translate(data: TranslateIn, user: Dict = Depends(get_current_user)):
+    """Translate a bag of PT source fields into EN/ES in one round-trip.
+    Response shape: {"en": {field: translated, ...}, "es": {field: ...}}
+    Only requested target_langs are returned. Best-effort; fields whose LLM call
+    fails silently keep the original PT value so the admin can retry per-field."""
+    if not data.fields:
+        raise HTTPException(400, "fields required")
+    valid = [l for l in (data.target_langs or []) if l in ("en", "es")]
+    if not valid:
+        raise HTTPException(400, "target_langs must include at least one of en/es")
+    out: Dict[str, Dict[str, Any]] = {}
+    for tgt in valid:
+        out[tgt] = {}
+        for k, v in data.fields.items():
+            out[tgt][k] = await _translate_one_field(v, tgt, data.context or "generic", data.preserve_html)
+    return out
+
+
+
+
 # ============ CHATBOT (pré-atendimento — bolha flutuante estilo Emmy) ============
 # Public endpoints for chatbot conversation + lead capture, plus admin CRUD for
 # the CMS inbox. Config lives in KV key "chatbot_config".

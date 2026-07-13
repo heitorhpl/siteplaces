@@ -6,6 +6,7 @@ import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
 import ClassicBadge from "@/components/places/ClassicBadge";
+import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { Search, X, Grid2x2, Grid3x3, LayoutGrid, LayoutList } from "lucide-react";
 
 const PER_ROW_OPTIONS = [2, 3, 4, 5, 6];
@@ -22,7 +23,12 @@ const loadState = () => {
 export default function Cases() {
   const { cases: RAW_CASES, case_categories: LEGACY_CATS, case_projects: PROJECTS = [], verticals: VERTICALS = [], padroes: PADROES = [], countries: COUNTRIES = [], home_sections = {} } = useContent();
   // Cases marked `is_hidden` in CMS are never shown publicly (soft-hide).
-  const CASES = React.useMemo(() => (RAW_CASES || []).filter((c) => !c.is_hidden), [RAW_CASES]);
+  const CASES = React.useMemo(
+    () => (RAW_CASES || [])
+      .filter((c) => !c.is_hidden)
+      .map((c) => pickLangObj(c, lang, TRANSLATABLE_FIELDS.case)),
+    [RAW_CASES, lang]
+  );
   const defaultPerRow = Number(home_sections.cases_per_row) || 4;
   const defaultPerPage = Number(home_sections.cases_per_page) || 12;
   const saved = loadState();
@@ -35,7 +41,7 @@ export default function Cases() {
     : perRow === 4 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
     : perRow === 3 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
     : "grid-cols-1 md:grid-cols-2";
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const P = t.pages || {};
   const [project, setProject] = useState(saved.project || "");
   const [vertical, setVertical] = useState(saved.vertical || "");

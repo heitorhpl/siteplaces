@@ -9,6 +9,7 @@ import SEO from "@/components/places/SEO";
 import VideoEmbed from "@/components/places/VideoEmbed";
 import ContentBlocks from "@/components/places/ContentBlocks";
 import ClassicBadge from "@/components/places/ClassicBadge";
+import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { Sparkles, ChevronRight, Loader2, Quote as QuoteIcon } from "lucide-react";
 import axios from "axios";
 
@@ -55,7 +56,10 @@ export default function CaseDetail() {
   const cCtx = CASES.find((x) => x.slug === slug);
   const [fetched, setFetched] = useState(null);
   const [notFound, setNotFound] = useState(false);
-  const c = cCtx || fetched;
+  const cRaw = cCtx || fetched;
+  // Overlay translated fields on top of the PT source; falls back to PT for any
+  // missing translation. Empty overlay when lang === "pt" or item lacks translations.
+  const c = useMemo(() => pickLangObj(cRaw, lang, TRANSLATABLE_FIELDS.case), [cRaw, lang]);
 
   useEffect(() => {
     if (cCtx || fetched) return;
@@ -69,7 +73,7 @@ export default function CaseDetail() {
       }
     })();
     return () => { cancelled = true; };
-  }, [slug, cCtx, fetched]);
+  }, [slug, cCtx, fetched]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -91,6 +95,15 @@ export default function CaseDetail() {
   const RICH_OPTS = {
     ALLOWED_TAGS: ["p","br","strong","em","u","a","ul","ol","li","span","h2","h3","h4","code"],
     ALLOWED_ATTR: ["href","target","rel","style","class"],
+    ALLOWED_STYLES: {
+      "*": {
+        "font-size": [/^\d+(?:px|em|rem|%)$/],
+        "color": [/^#(?:[0-9a-f]{3,8})$/i, /^rgb\(/i, /^rgba\(/i],
+        "background-color": [/^#(?:[0-9a-f]{3,8})$/i, /^rgb\(/i, /^rgba\(/i],
+        "text-align": [/^(?:left|center|right|justify)$/],
+        "font-weight": [/^(?:bold|normal|\d{3})$/],
+      },
+    },
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/)/i,
   };
   const looksLikeHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
@@ -232,7 +245,7 @@ export default function CaseDetail() {
                       isHtml ? (
                         <DeliveriesHtml html={sanitize(b.v)} bulletColor={bulletColor} />
                       ) : (
-                        <ul className="md:col-span-9 space-y-1.5 text-base md:text-lg text-neutral-800" data-testid="case-deliveries-list">
+                        <ul className="md:col-span-9 space-y-1.5 text-sm md:text-[15px] text-neutral-800" data-testid="case-deliveries-list">
                           {(b.v || "").split(/[\n;,]+|(?<!\d)[\.\u2022](?!\d)/)
                             .map((line) => line.replace(/^[\s\-•·▪.,;]+/, "").trim())
                             .filter(Boolean)
@@ -246,10 +259,10 @@ export default function CaseDetail() {
                       )
                     ) : (
                       isHtml ? (
-                        <div className="md:col-span-9 case-rich text-lg leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}
+                        <div className="md:col-span-9 case-rich text-base md:text-[15px] leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}
                           dangerouslySetInnerHTML={{ __html: sanitize(b.v) }} />
                       ) : (
-                        <div className="md:col-span-9 text-lg leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}>{b.v}</div>
+                        <div className="md:col-span-9 text-base md:text-[15px] leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}>{b.v}</div>
                       )
                     )}
                   </div>

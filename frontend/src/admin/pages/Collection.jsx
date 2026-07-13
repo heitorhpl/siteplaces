@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Plus, Trash2, Save, X } from "lucide-react";
 import DropZone from "../components/DropZone";
+import TranslationTabs from "../components/TranslationTabs";
 
 const HIDDEN_KEYS = new Set(["id", "_id", "is_deleted", "created_at", "updated_at", "order", "editor", "deleted_at"]);
 
@@ -48,16 +49,16 @@ const SCHEMAS = {
     { k: "type", label: "Tipo — LEGADO (use 'types' abaixo para múltiplos)" },
     { k: "types", label: "Tipos de projeto (múltiplos, ex: LANÇAMENTO, SUSTENTAÇÃO, RELANÇAMENTO)", arr: true },
   ]},
-  jobs: { title: "Vagas Abertas", fields: [
-    { k: "title", label: "Título da vaga" },
-    { k: "location", label: "Local (ex: Goiânia/GO · Remoto · Híbrido)" },
-    { k: "department", label: "Departamento" },
-    { k: "employment_type", label: "Regime (CLT · PJ · Estágio)" },
+  jobs: { title: "Vagas Abertas", translatable_context: "job", fields: [
+    { k: "title", label: "Título da vaga", i18n: true },
+    { k: "location", label: "Local (ex: Goiânia/GO · Remoto · Híbrido)", i18n: true },
+    { k: "department", label: "Departamento", i18n: true },
+    { k: "employment_type", label: "Regime (CLT · PJ · Estágio)", i18n: true },
     { k: "is_open", label: "Vaga aberta (aparece no site público)", bool: true },
-    { k: "overview", label: "Visão geral do cargo", area: true },
-    { k: "responsibilities", label: "Responsabilidades (uma por linha, separada por vírgula)", arr: true },
-    { k: "requirements", label: "Requisitos (uma por linha, separada por vírgula)", arr: true },
-    { k: "extras", label: "Informações adicionais (separadas por vírgula)", arr: true },
+    { k: "overview", label: "Visão geral do cargo", area: true, i18n: true },
+    { k: "responsibilities", label: "Responsabilidades (uma por linha, separada por vírgula)", arr: true, i18n: true },
+    { k: "requirements", label: "Requisitos (uma por linha, separada por vírgula)", arr: true, i18n: true },
+    { k: "extras", label: "Informações adicionais (separadas por vírgula)", arr: true, i18n: true },
   ]},
   careers_videos: { title: "Vídeos: Como é trabalhar aqui", fields: [
     { k: "title", label: "Título do card" },
@@ -159,6 +160,20 @@ export default function CollectionAdmin() {
                 )}
               </div>
             ))}
+            {schema.translatable_context && (
+              <TranslationTabs
+                value={editing.translations || {}}
+                onChange={(v) => setEditing({ ...editing, translations: v })}
+                sourceFields={Object.fromEntries(
+                  schema.fields.filter((f) => f.i18n).map((f) => [f.k, editing[f.k]])
+                )}
+                fields={schema.fields.filter((f) => f.i18n).map((f) => ({
+                  key: f.k, label: f.label, area: !!f.area, arr: !!f.arr,
+                }))}
+                context={schema.translatable_context}
+                testidPrefix={`${coll}-tt`}
+              />
+            )}
             <button onClick={save} data-testid="coll-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full"><Save className="w-3 h-3 inline mr-1" /> Salvar</button>
           </div>
         </div>

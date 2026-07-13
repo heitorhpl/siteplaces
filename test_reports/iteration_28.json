@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 28 — Backend (12/12 pytest) and frontend admin flows verified. NEW /admin/collection/{coll} + /admin/translate + is_open boolean + is_hidden filter on 'Continue a jornada' all working. Public /pt-br/carreiras correctly shows open jobs and hides closed. Font-size global reduction on case detail: verified 15px on Situação/etc blocks. HOWEVER a CRITICAL frontend bug prevents any user-facing translation from being reachable: the header language selector offers PT/EN/ES but LOCALES table only defines short codes 'pt' (pt-BR, pt-PT) and 'es' (es-PY). No 'en' entry exists. When user selects EN, findLocaleByShort('en') returns DEFAULT_LOCALE (pt-BR), so lang stays 'pt'. The entire English translation overlay is dead code from the visitor's perspective. Recommend adding an en-US locale to /app/frontend/src/lib/locales.js.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Header lang-selector / LOCALES table", "issue": "Header <select> exposes 'en' option but /app/frontend/src/lib/locales.js does not define any locale with short='en'. findLocaleByShort('en') falls back to DEFAULT_LOCALE (pt-BR) so selecting EN silently keeps the site in Portuguese. Reproduced twice: url /pt-br/cases/level-home-resort AND /cases/level-home-resort — selector value snaps back to 'pt' immediately, breadcrumb, h1 concept, ficha técnica and 'Situação' body all remain PT even though translations.en.title='Level Home Resort EN Test' and translations.en.situation='Situation EN Test' are in the DB and returned by /api/content/cases. FIX: add {code:'en-US', short:'en', prefix:'en', market:'INTL', htmlLang:'en'} to LOCALES.", "selector": "[data-testid=\"lang-selector\"]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Public translation overlay (cases/insights/jobs)", "issue": "Blocked by the LOCALES/'en' bug above — pickLangObj IS wired correctly in CaseDetail/Cases/Insights/InsightDetail/Carreiras and the backend returns translations, but lang never becomes 'en' at the visitor level so the overlay never activates for English. ES might work via /es-py/ URL prefix (not re-tested after the EN discovery). Admin translation UI (case-tt / insight-tt / jobs-tt tabs + Translate button) is fine — verified visible in /admin/cases/{id} and /admin/jobs edit modal.", "affected_selectors": ["[data-testid=\"lang-selector\"]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_28.py",
+    "/app/test_reports/pytest/iter28.xml"
+  ],
+  "action_items": [
+    "CRITICAL: Add an en-US entry to LOCALES in /app/frontend/src/lib/locales.js (e.g. { code: 'en-US', short: 'en', prefix: 'en', market: 'INTL', country_en: 'International', flag: '🇺🇸', htmlLang: 'en' }) so setLang('en') resolves to a real locale. Otherwise the whole EN translation feature is unreachable from the header dropdown.",
+    "Consider also: after setLang(short), if the current URL contains a locale prefix that maps to a different short, navigate() to the equivalent prefixed URL — otherwise the useEffect at lang.jsx:37 that syncs from URL may fight future URL-driven reads. (Not blocking, but worth a look.)"
+  ],
+  "critical_code_review_comments": [
+    "Header.jsx line 63 offers three <option>s (pt/en/es) but locales.js only defines short 'pt' and 'es'. findLocaleByShort default-falls to pt-BR — silent failure. Type-check or a runtime guard would catch this.",
+    "lang.jsx line 37 useEffect resets locale from URL prefix whenever pathname changes; combined with header select not changing the URL, EN selection on any URL is inert. For a URL-driven i18n model, setLang should navigate to the equivalent prefixed path; for a state-driven model, drop the URL sync effect. Currently it's both — the state-driven path always loses.",
+    "server.py /api/content/jobs (line 267) filters only is_open==True — legacy string 'true' rows would be dropped. Collection.jsx save() already normalises bool on write, but old data may still be stringy. Consider migrating in a startup task or accepting {is_open: {'$in': [True, 'true']}}.",
+    "CaseDetail.jsx line 174: H1 renders c.concept (not c.title) — 'concept' IS in CASE_TRANSLATABLE_FIELDS so translated concept would render correctly IF lang switching worked. Title is only in breadcrumb + ficha técnica + document title.",
+    "pickLangObj (pickLang.js line 45) treats empty string as missing — good, correct fallback."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_28.py"
+  ],
+  "success_rate": {"backend": "100% (12/12 pytest)", "frontend": "~70% — admin UI + public jobs + font-size + is_hidden filter all pass; public translation switch BLOCKED by locales-EN bug"},
+  "test_credentials": "TEST_SESSION_bc27f040c4be (Mongo-inserted before tests)",
+  "seed_data_creation": "Two TEST_ jobs (open+closed) created via POST /api/admin/jobs, then DELETEd after tests. Case morada-jardim-america briefly set is_hidden=true then restored to false. Case level-home-resort briefly given translations.en={title,situation} then cleared back to {}.",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "Backend endpoints for iteration 28 (/admin/collection, /admin/translate, boolean is_open in jobs) all pass 12/12. Admin UI for jobs edit modal already has data-testid='coll-field-is_open' as checkbox (verified) and jobs-tt translation tabs (5 elements) with jobs-tt-translate-all button (verified). Admin cases has case-tt with 5 elements and case-tt-translate-all (verified). Public translation on visitor side is BLOCKED — see action_items[0]. After the LOCALES fix, re-verify: /pt-br/cases/level-home-resort → select EN → breadcrumb 'Level Home Resort EN Test', Situação body 'Situation EN Test', ES fallback returns PT. Same for insight detail and carreiras.",
+  "rca of the issue": "Root cause = missing 'en-US' entry in /app/frontend/src/lib/locales.js LOCALES array. The header <select> in Header.jsx exposes 'en' but the reverse-map function findLocaleByShort('en') iterates a table that only has short 'pt' and 'es', so it returns DEFAULT_LOCALE. setLocaleState(DEFAULT_LOCALE) results in lang='pt'. Every downstream consumer (pickLangObj, ContentBlocks sanitizer, Header selector value) sees lang='pt' and never renders any translation. Repro: open /cases/level-home-resort, change lang-selector to EN, observe selector value snaps back to 'pt' and page stays PT. Mitigation: add the en-US locale row; optionally add a console.warn in findLocaleByShort when it falls back."
+}

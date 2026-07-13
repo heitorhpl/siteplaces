@@ -6,13 +6,21 @@ import Reveal from "@/components/places/Reveal";
 import VideoEmbed from "@/components/places/VideoEmbed";
 import SEO from "@/components/places/SEO";
 import ApplyModal from "@/components/places/ApplyModal";
+import { useLang } from "@/lib/lang";
+import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 
 export default function Carreiras() {
-  const { jobs = [], careers_videos = [], careers_config = {} } = useContent();
+  const { jobs: RAW_JOBS = [], careers_videos = [], careers_config = {} } = useContent();
+  const { lang } = useLang();
+  const jobs = React.useMemo(
+    () => (RAW_JOBS || []).map((j) => pickLangObj(j, lang, TRANSLATABLE_FIELDS.job)),
+    [RAW_JOBS, lang]
+  );
   const [expandedJob, setExpandedJob] = useState(null);
   const [applying, setApplying] = useState(null);
 
-  const openJobs = jobs.filter((j) => j.is_open !== false);
+  // Accept both boolean true and legacy string "true"; only visibly-closed jobs are filtered out.
+  const openJobs = jobs.filter((j) => j.is_open === true || j.is_open === "true" || j.is_open === undefined);
   const cultureBullets = careers_config.culture_bullets || [];
 
   return (

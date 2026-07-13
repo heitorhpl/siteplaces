@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import DropZone from "../components/DropZone";
 import SortableImages from "../components/SortableImages";
 import ContentBlocksEditor from "../components/ContentBlocksEditor";
+import TranslationTabs from "../components/TranslationTabs";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -27,8 +28,22 @@ const EMPTY_CASE = {
   },
   quote: { enabled: false, text: "", author: "", role: "", avatar: "" },
   content_blocks: [],
+  translations: { en: {}, es: {} },
   meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false,
 };
+
+/** Fields exposed on the EN/ES tabs of the case editor. Deliveries is treated
+ * as `area: true` because its value may be rich HTML or free text. */
+const CASE_TRANSLATABLE_FIELDS = [
+  { key: "title", label: "Título do case" },
+  { key: "concept", label: "Conceito (chamada grande)", area: true },
+  { key: "cover_alt", label: "Alt da capa (SEO)" },
+  { key: "situation", label: "Situação", area: true },
+  { key: "solution", label: "Solução", area: true },
+  { key: "strategy", label: "Estratégia", area: true },
+  { key: "deliveries", label: "Entregas", area: true },
+  { key: "results", label: "Resultados", area: true },
+];
 
 function resolveSrc(u) {
   if (!u) return "";
@@ -339,6 +354,21 @@ export function CaseEditor() {
             hint="Uma entrega por linha OU separadas por vírgula/ponto e vírgula — cada item vira um bullet no site." />
           <RichArea label="Resultados" v={item.results} on={(v) => upd("results", v)} testid="case-results" />
 
+          {/* Tradução automática EN/ES — o admin edita PT nos campos acima; o botão
+              "Traduzir com IA" pré-preenche EN/ES em uma chamada e permite ajuste manual. */}
+          <TranslationTabs
+            value={item.translations || {}}
+            onChange={(v) => upd("translations", v)}
+            sourceFields={{
+              title: item.title, concept: item.concept, cover_alt: item.cover_alt,
+              situation: item.situation, solution: item.solution, strategy: item.strategy,
+              deliveries: item.deliveries, results: item.results,
+            }}
+            fields={CASE_TRANSLATABLE_FIELDS}
+            context="case"
+            testidPrefix="case-tt"
+          />
+
           {/* Equipe principal */}
           <div>
             <label className="text-xs text-neutral-500 block mb-1">Equipe Principal (aparece na ficha, abaixo de Direção)</label>
@@ -444,7 +474,8 @@ function RichArea({ label, v, on, testid, hint }) {
           init={{
             height: 200, menubar: false,
             plugins: "lists link autolink quickbars code",
-            toolbar: "undo redo | bold italic underline | forecolor backcolor | bullist numlist | link removeformat | code",
+            toolbar: "undo redo | fontsize | bold italic underline | forecolor backcolor | bullist numlist | link removeformat | code",
+            fontsize_formats: "10px 12px 14px 15px 16px 18px 20px 24px 32px",
             content_style: "body{font-family:Poppins,sans-serif;font-size:15px;line-height:1.6;color:#171717;} p{margin:0 0 .5em 0;}",
             license_key: "gpl",
           }}

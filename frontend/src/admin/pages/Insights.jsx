@@ -5,9 +5,16 @@ import { api } from "../lib/api";
 import { toast } from "sonner";
 import DropZone from "../components/DropZone";
 import InsightBlocksEditor from "../components/InsightBlocksEditor";
+import TranslationTabs from "../components/TranslationTabs";
 import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
 
-const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", cover_alt: "", excerpt: "", body: "", keyLearnings: [], content_blocks: [], meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false };
+const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", cover_alt: "", excerpt: "", body: "", keyLearnings: [], content_blocks: [], translations: { en: {}, es: {} }, meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false };
+
+const INSIGHT_TRANSLATABLE_FIELDS = [
+  { key: "title", label: "Título" },
+  { key: "excerpt", label: "Resumo", area: true },
+  { key: "body", label: "Corpo do artigo (HTML)", area: true },
+];
 
 function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
@@ -121,6 +128,15 @@ export function InsightEditor() {
             <p className="text-xs text-neutral-500 mb-3">Adicione blocos <b>abaixo do corpo</b> do artigo: texto formatado, vídeos do YouTube, imagens (com legenda), listas em caixas coloridas, citações em destaque e áudios narrados.</p>
             <InsightBlocksEditor blocks={item.content_blocks || []} onChange={(v) => upd("content_blocks", v)} testidPrefix="insight-content-blocks" />
           </div>
+
+          <TranslationTabs
+            value={item.translations || {}}
+            onChange={(v) => upd("translations", v)}
+            sourceFields={{ title: item.title, excerpt: item.excerpt, body: item.body }}
+            fields={INSIGHT_TRANSLATABLE_FIELDS}
+            context="insight"
+            testidPrefix="insight-tt"
+          />
 
           {/* ============ SEO (Advanced) ============ */}
           <div className="border border-accent-orange/30 bg-orange-50/40 rounded-md p-4 mt-6" data-testid="insight-seo-section">
