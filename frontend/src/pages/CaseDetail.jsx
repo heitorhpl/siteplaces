@@ -100,9 +100,11 @@ export default function CaseDetail() {
   // "Próximos projetos" — next 4 cases in the sequence, wrapping to start if at the end
   const nextProjects = useMemo(() => {
     if (!c || !CASES.length) return [];
-    const idx = CASES.findIndex((x) => x.slug === c.slug);
-    if (idx < 0) return CASES.slice(0, 4);
-    const ordered = [...CASES.slice(idx + 1), ...CASES.slice(0, idx)];
+    // Never surface hidden cases in the "Continue a jornada" carousel.
+    const visible = CASES.filter((x) => !x.is_hidden);
+    const idx = visible.findIndex((x) => x.slug === c.slug);
+    if (idx < 0) return visible.slice(0, 4);
+    const ordered = [...visible.slice(idx + 1), ...visible.slice(0, idx)];
     return ordered.filter((x) => x.slug !== c.slug).slice(0, 4);
   }, [c, CASES]);
 

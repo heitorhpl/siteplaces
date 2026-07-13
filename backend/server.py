@@ -271,6 +271,17 @@ async def public_jobs():
     ).sort("order", 1).to_list(200)
 
 
+@api_router.get("/admin/collection/{coll}")
+async def admin_list_all(coll: str, user: Dict = Depends(get_current_user)):
+    """Admin list — returns ALL documents of a collection (including closed/hidden ones)
+    so the CMS shows every item, unlike the public /content/{coll} which filters."""
+    if coll not in COLLECTIONS:
+        raise HTTPException(404, "Unknown collection")
+    return await db[f"cms_{coll}"].find(
+        {"is_deleted": {"$ne": True}}, {"_id": 0}
+    ).sort("order", 1).to_list(1000)
+
+
 @api_router.get("/content/careers-videos")
 async def public_careers_videos():
     return await db.cms_careers_videos.find(

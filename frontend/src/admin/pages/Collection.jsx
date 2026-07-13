@@ -53,7 +53,7 @@ const SCHEMAS = {
     { k: "location", label: "Local (ex: Goiânia/GO · Remoto · Híbrido)" },
     { k: "department", label: "Departamento" },
     { k: "employment_type", label: "Regime (CLT · PJ · Estágio)" },
-    { k: "is_open", label: "Aberta? (true/false)" },
+    { k: "is_open", label: "Vaga aberta (aparece no site público)", bool: true },
     { k: "overview", label: "Visão geral do cargo", area: true },
     { k: "responsibilities", label: "Responsabilidades (uma por linha, separada por vírgula)", arr: true },
     { k: "requirements", label: "Requisitos (uma por linha, separada por vírgula)", arr: true },
@@ -72,15 +72,20 @@ export default function CollectionAdmin() {
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null);
 
-  const load = async () => { const { data } = await api.get(`/content/${coll}`); setItems(data); };
+  // Admin needs to see ALL items (including closed jobs and hidden entries),
+  // NOT the public-filtered list. `/admin/collection/{coll}` returns everything
+  // except soft-deleted rows.
+  const load = async () => { const { data } = await api.get(`/admin/collection/${coll}`); setItems(data); };
   useEffect(() => { load(); }, [coll]);
 
-  const startNew = () => setEditing(Object.fromEntries(schema.fields.map(f => [f.k, f.arr ? [] : (f.num ? 0 : "")])));
+  const startNew = () => setEditing(Object.fromEntries(schema.fields.map(f => [f.k, f.arr ? [] : (f.bool ? true : (f.num ? 0 : ""))])));
   const save = async () => {
     const data = { ...editing };
     schema.fields.forEach(f => {
       if (f.arr && typeof data[f.k] === "string") data[f.k] = data[f.k].split(",").map(s => s.trim()).filter(Boolean);
       if (f.num) data[f.k] = Number(data[f.k]);
+      // Normalise legacy string values ("true"/"false") coming from previously saved records.
+      if (f.bool) data[f.k] = data[f.k] === true || data[f.k] === "true";
     });
     if (data.id) await api.put(`/admin/${coll}/${data.id}`, data);
     else await api.post(`/admin/${coll}`, data);
@@ -109,7 +114,12 @@ export default function CollectionAdmin() {
         {rows.map((it) => (
           <div key={it.id} className="flex items-center gap-3 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
             <div className="flex-1 min-w-0">
-              <div className="font-semibold truncate">{it.title || it.name || it.project || `Item ${it.id.slice(0,6)}`}</div>
+              <div className="font-semibold truncate">
+                {it.title || it.name || it.project || `Item ${it.id.slice(0,6)}`}
+                {coll === "jobs" && !(it.is_open === true || it.is_open === "true") && (
+                  <span className="ml-2 text-[10px] uppercase tracking-widest bg-neutral-200 text-neutral-600 px-2 py-0.5 rounded">· Fechada</span>
+                )}
+              </div>
               <div className="text-xs text-neutral-500 truncate">{it._summary}</div>
             </div>
             <button onClick={() => setEditing(it)} className="text-xs border border-black/15 px-3 py-1.5 rounded" data-testid={`coll-edit-${it.id?.slice(0,6)}`}>Editar</button>
@@ -129,6 +139,15 @@ export default function CollectionAdmin() {
                 <label className="text-xs text-neutral-500">{f.label}</label>
                 {f.area ? (
                   <textarea value={editing[f.k] ?? ""} onChange={(e) => setEditing({...editing, [f.k]: e.target.value})} rows={3} className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+                ) : f.bool ? (
+                  <label className="flex items-center gap-2 border border-black/15 rounded px-3 py-2 cursor-pointer">
+                    <input type="checkbox"
+                      checked={editing[f.k] === true || editing[f.k] === "true"}
+                      onChange={(e) => setEditing({ ...editing, [f.k]: e.target.checked })}
+                      data-testid={`coll-field-${f.k}`}
+                    />
+                    <span className="text-sm text-neutral-700">{editing[f.k] === true || editing[f.k] === "true" ? "Sim" : "Não"}</span>
+                  </label>
                 ) : f.img ? (
                   <div>
                     {editing[f.k] && <img src={resolveSrc(editing[f.k])} alt="" className="max-h-16 mb-2 bg-neutral-100 p-2 rounded" />}

@@ -39,11 +39,12 @@ export default function ContactEditor() {
   const removeSocial = (i) => setSite(s => ({...s, socials: s.socials.filter((_, j) => j !== i)}));
 
   const presList = (key, label) => (
-    <div className="border border-black/10 p-4 rounded">
-      <label className="text-xs text-neutral-500 mb-1 block">{label}</label>
-      <textarea value={(presence[key] || []).join(", ")} onChange={(e) => setPresence(p => ({...p, [key]: e.target.value.split(",").map(s => s.trim()).filter(Boolean)}))} rows={2} className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" placeholder="Separe por vírgulas" data-testid={`presence-${key}`} />
-      <div className="text-[10px] text-neutral-400 mt-1">{(presence[key] || []).length} itens</div>
-    </div>
+    <PresenceField
+      value={presence[key] || []}
+      onChange={(arr) => setPresence((p) => ({ ...p, [key]: arr }))}
+      label={label}
+      testid={`presence-${key}`}
+    />
   );
 
   return (
@@ -102,6 +103,49 @@ export default function ContactEditor() {
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+/**
+ * Textarea that stores plain text locally (so users can type commas + spaces
+ * freely) and only parses to an array on blur or save. Fixes the bug where the
+ * previous version re-derived `value` from `.split(",").filter(Boolean)` on
+ * every keystroke, stripping trailing commas and spaces.
+ */
+function PresenceField({ value = [], onChange, label, testid }) {
+  const [text, setText] = React.useState(value.join(", "));
+  const externalKey = value.join("§"); // detect external resets (initial load)
+  const lastKeyRef = React.useRef(externalKey);
+  React.useEffect(() => {
+    if (lastKeyRef.current !== externalKey) {
+      // External change (e.g. initial hydration) — resync the text
+      setText(value.join(", "));
+      lastKeyRef.current = externalKey;
+    }
+  }, [externalKey, value]);
+
+  const commit = (raw) => {
+    const arr = raw.split(",").map((s) => s.trim()).filter(Boolean);
+    lastKeyRef.current = arr.join("§");
+    onChange(arr);
+  };
+
+  const parsedCount = text.split(",").map((s) => s.trim()).filter(Boolean).length;
+
+  return (
+    <div className="border border-black/10 p-4 rounded">
+      <label className="text-xs text-neutral-500 mb-1 block">{label}</label>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={(e) => commit(e.target.value)}
+        rows={2}
+        className="w-full border border-black/15 px-2 py-1.5 rounded text-sm"
+        placeholder="Ex: SP, RJ, PR, SC"
+        data-testid={testid}
+      />
+      <div className="text-[10px] text-neutral-400 mt-1">{parsedCount} itens · separe por vírgulas</div>
     </div>
   );
 }

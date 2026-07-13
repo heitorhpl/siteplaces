@@ -151,8 +151,12 @@ export default function ContentBlocks({ blocks }) {
                     />
                   );
                 })}
-                {/* Ghost item prevents the last row from stretching orphaned items too wide */}
-                <div aria-hidden style={{ flexGrow: 10, height: 0 }} />
+                {/* Ghost item — absorbs whitespace on the LAST row so orphaned
+                    items stay at their natural size (flex-basis) instead of
+                    stretching to fill the whole row width. Uses a huge flex-grow
+                    so it dominates over the per-item ratio-based grow on rows
+                    that don't already fill 100%. */}
+                <div aria-hidden style={{ flex: "999 0 0", height: 0 }} />
               </div>
             );
           }
