@@ -1,0 +1,46 @@
+{
+  "summary": "Backend tests for Insights rich blocks + Hero unlimited titles ALL PASS (4/4). CRITICAL frontend regression discovered: all /admin/{sub} URLs where {sub} collides with a locale route (insights, cases, sobre, servicos, contato) get client-side-redirected to /pt-br/admin/{sub} which 404s. This BLOCKS the entire /admin/insights/new flow that this iteration was meant to fix.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "App.js Routes / LocaleGate",
+        "issue": "Route '/:locale/*' at App.js:66 outranks '/admin/*' (App.js:62) in react-router v6 for any URL whose second segment matches a locale-scoped route (insights, cases, sobre, servicos, contato, etc.). React Router scores '/:locale/insights/:slug' (3 segments, 2 dynamic + 1 literal) higher than '/admin/*' splat (1 literal + splat). Consequently /admin/insights/new, /admin/insights, /admin/cases, /admin/sobre, /admin/servicos, /admin/contato all match the locale branch with :locale=admin. LocaleGate then Navigates to /pt-br/admin/... which 404s in the locale tree. Admin CMS is UNUSABLE for those pages.",
+        "selector": "n/a (route-level)",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [
+      {"flow": "Create Insight (/admin/insights/new)", "issue": "Cannot even reach the editor — page redirects to /pt-br/admin/insights/new and shows 404. The InsightBlocksEditor fix could not be verified in the browser because the admin route never renders.", "affected_selectors": ["insight-content-blocks", "insight-content-blocks-add-*"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_23_insights_hero.py",
+    "/app/test_reports/pytest/iter23.xml"
+  ],
+  "action_items": [
+    "PRIORITY 1 — Fix /admin route regression in /app/frontend/src/App.js. Replace `<Route path=\"/:locale/*\" ...>` with three explicit routes: /pt-br/*, /pt-pt/*, /es-py/* (map each to LocaleGate wrapper or just the Layout since the prefix is now known). This makes /admin/* win for /admin URLs. Alternative: keep /:locale/* but in LocaleGate short-circuit when prefixParam is 'admin' or 'cliente' by returning null (won't work reliably since the route already matched — an explicit-locale routes approach is safer).",
+    "After fix: retest that (a) /admin/insights/new opens the editor without crash, (b) all 6 InsightBlocksEditor block-type buttons render, (c) saving a new Insight with the 6 blocks POSTs to /api/admin/insights and persists (backend confirmed working), (d) public /pt-br/insights/{slug} renders <InsightBlocks/> with data-testid=insight-blocks-render + ib-{type}-{i} for each block, (e) /admin/hero-cases still works and supports 6+ titles with up/down reorder (backend confirmed).",
+    "Also verify /admin/cases (Cases CMS) and /admin/sobre, /admin/servicos, /admin/contato, /admin/carreiras once fix lands — same class of bug."
+  ],
+  "critical_code_review_comments": [
+    "App.js /:locale/* dynamic route creates a hidden collision with /admin/* and /cliente/*. React Router v6 does NOT prioritize earlier-declared routes — it uses a scoring system. Prefer explicit locale routes over :locale param when you have other top-level scopes.",
+    "LocaleGate silently redirects any unknown prefix to pt-br, which masks admin routing failures — consider throwing/logging when prefix is not in the whitelist so this class of bug fails loudly next time.",
+    "InsightBlocksEditor + InsightBlocks code review looks solid: proper data-testids, DOMPurify used in renderer with strict allowlist, palette shared via named export, dnd-kit sortable wiring correct, block schemas well-defined."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_23_insights_hero.py (new)"
+  ],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "0% — admin editor unreachable due to routing regression"},
+  "test_credentials": "Admin session bypass: inserted TEST_SESSION_bc27f040c4be in cms_sessions for pedrohenrique@agenciaplaces.com.br (verified via curl /api/admin/users → 200).",
+  "seed_data_creation": "test_create_insight_with_all_6_block_types created + deleted a TEST_ Insight with 6 blocks; test_hero_rotation_6_titles wrote 6-title rotation then restored original hero_rotation kv. Session token TEST_SESSION_bc27f040c4be still exists in cms_sessions (safe — 7-day expiry, prefix TEST_).",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "Backend endpoints for this iteration are confirmed working: POST /api/admin/insights accepts content_blocks array with all 6 new types and persists them; GET /api/content/insights returns them; PUT /api/content/kv/home_sections accepts hero_rotation with 6+ items and persists. The FRONTEND admin editor UI can be tested only AFTER the main agent fixes the App.js route collision. After the fix, run the pytest file again and then use the Playwright flow drafted in this iteration (see backend test payload for the exact 6-block structure to inject).",
+  "rca of the issue": "Cause: iteration 22 introduced `<Route path='/:locale/*' element={<LocaleGate>...} />` in /app/frontend/src/App.js. React Router v6 ranks this route higher than `/admin/*` for URLs like /admin/insights/new because the locale route has three matching segments (`:locale/insights/:slug`) versus one literal + splat. LocaleGate then sees that `admin` is not a whitelisted locale and Navigates to `/pt-br/admin/insights/new`, which does not exist under the locale tree → 404. Reproduction: open /admin/insights (any session state) → observe URL rewrite to /pt-br/admin/insights and 404 body. Mitigation: (a) in App.js, replace the single dynamic /:locale/* route with three explicit /pt-br/*, /pt-pt/*, /es-py/* routes wrapping <Layout />; OR (b) restructure /admin/* to include a prefix that cannot collide (e.g. /_admin/*). Option (a) is preferred for zero URL change.",
+  "iteration_22_carryover": "HEAD /api/robots.txt still returns 405 (previously reported). Not retested this iteration."
+}

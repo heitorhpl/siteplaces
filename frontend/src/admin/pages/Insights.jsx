@@ -4,6 +4,7 @@ import { Editor } from "@tinymce/tinymce-react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import DropZone from "../components/DropZone";
+import InsightBlocksEditor from "../components/InsightBlocksEditor";
 import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
 
 const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", cover_alt: "", excerpt: "", body: "", keyLearnings: [], content_blocks: [], meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false };
@@ -114,11 +115,11 @@ export function InsightEditor() {
           </div>
           <div><label className="text-xs text-neutral-500">Principais aprendizados (1 por linha)</label><textarea value={Array.isArray(item.keyLearnings) ? item.keyLearnings.join("\n") : item.keyLearnings} onChange={(e) => upd("keyLearnings", e.target.value)} rows={4} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" /></div>
 
-          {/* Content blocks — video/image entre parágrafos, adicionar/reordenar como no case */}
+          {/* Content blocks — bloco de mídia rica: texto formatado, YouTube, imagem, lista colorida, citação, áudio */}
           <div className="border border-black/10 rounded-md p-4 mt-4">
-            <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Mídia extra no corpo do artigo</div>
-            <p className="text-xs text-neutral-500 mb-3">Blocos de <b>imagem</b>, <b>vídeo</b> (YouTube/upload), <b>dupla</b> ou <b>galeria</b> renderizados <b>abaixo do texto</b> do artigo, na mesma largura. Cada bloco tem espaçamento configurável.</p>
-            <ContentBlocksEditor blocks={item.content_blocks || []} onChange={(v) => upd("content_blocks", v)} testidPrefix="insight-content-blocks" />
+            <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Blocos ricos do artigo</div>
+            <p className="text-xs text-neutral-500 mb-3">Adicione blocos <b>abaixo do corpo</b> do artigo: texto formatado, vídeos do YouTube, imagens (com legenda), listas em caixas coloridas, citações em destaque e áudios narrados.</p>
+            <InsightBlocksEditor blocks={item.content_blocks || []} onChange={(v) => upd("content_blocks", v)} testidPrefix="insight-content-blocks" />
           </div>
 
           {/* ============ SEO (Advanced) ============ */}

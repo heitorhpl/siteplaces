@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
-import { Save, Plus, Trash2, Clock, LayoutGrid } from "lucide-react";
+import { Save, Plus, Trash2, Clock, LayoutGrid, ArrowUp, ArrowDown } from "lucide-react";
 
 const EMPTY = { title_html: "", subtitle: "" };
 
@@ -26,10 +26,16 @@ export default function HeroCasesEditor() {
   }, []);
 
   const add = () => {
-    if (rotation.length >= 4) { toast.error("Máximo de 4 títulos."); return; }
     setRotation([...rotation, { ...EMPTY }]);
   };
   const remove = (i) => setRotation(rotation.filter((_, j) => j !== i));
+  const move = (i, dir) => setRotation((arr) => {
+    const j = i + dir;
+    if (j < 0 || j >= arr.length) return arr;
+    const a = [...arr];
+    [a[i], a[j]] = [a[j], a[i]];
+    return a;
+  });
   const upd = (i, k, v) => setRotation((arr) => { const a = [...arr]; a[i] = { ...a[i], [k]: v }; return a; });
 
   const save = async () => {
@@ -58,7 +64,7 @@ export default function HeroCasesEditor() {
         <div className="flex justify-between items-center mb-4">
           <div>
             <div className="text-xs uppercase tracking-widest text-accent-orange font-bold">Home Hero</div>
-            <div className="font-display text-2xl">Títulos alternantes ({rotation.length}/4)</div>
+            <div className="font-display text-2xl">Títulos alternantes ({rotation.length})</div>
           </div>
           <button onClick={add} data-testid="hero-add" className="text-xs bg-black text-white px-3 py-2 rounded-full font-semibold hover:bg-accent-yellow hover:text-black transition-colors">
             <Plus className="w-3 h-3 inline mr-1" /> Adicionar título
@@ -79,7 +85,21 @@ export default function HeroCasesEditor() {
             <div key={i} className="border border-black/10 rounded-md p-4" data-testid={`hero-rotation-${i}`}>
               <div className="flex justify-between items-center mb-2">
                 <div className="text-xs uppercase tracking-widest text-neutral-500">Título {i + 1}</div>
-                <button onClick={() => remove(i)} className="text-xs text-red-500 hover:text-red-700"><Trash2 className="w-4 h-4" /></button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => move(i, -1)} disabled={i === 0}
+                    data-testid={`hero-move-up-${i}`}
+                    className="text-xs text-neutral-500 hover:text-black disabled:opacity-30 disabled:cursor-not-allowed p-1" title="Mover para cima">
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => move(i, 1)} disabled={i === rotation.length - 1}
+                    data-testid={`hero-move-down-${i}`}
+                    className="text-xs text-neutral-500 hover:text-black disabled:opacity-30 disabled:cursor-not-allowed p-1" title="Mover para baixo">
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => remove(i)} data-testid={`hero-remove-${i}`} className="text-xs text-red-500 hover:text-red-700 p-1" title="Remover">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               <label className="text-[11px] text-neutral-500">Título (HTML permitido: em, span, strong, i, b, br)</label>
               <textarea value={r.title_html} onChange={(e) => upd(i, "title_html", e.target.value)}

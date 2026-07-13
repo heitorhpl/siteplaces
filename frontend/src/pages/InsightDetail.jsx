@@ -5,6 +5,7 @@ import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
 import InsightAuthor from "@/components/places/InsightAuthor";
+import InsightBlocks from "@/components/places/InsightBlocks";
 import SEO from "@/components/places/SEO";
 import { ChevronRight } from "lucide-react";
 
@@ -81,6 +82,9 @@ export default function InsightDetail() {
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
           {/* Article body is sanitized via DOMPurify (see safeBody memo above) with a strict tag/attribute allowlist. */}
           <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
+          {Array.isArray(insight.content_blocks) && insight.content_blocks.length > 0 && (
+            <Reveal><div className="mt-10"><InsightBlocks blocks={insight.content_blocks} /></div></Reveal>
+          )}
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
             <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">{I.keyLearnings || "Principais aprendizados"}</div>
             <ul className="space-y-2">{(insight.keyLearnings || []).map((k, i) => (<li key={`${insight.slug}-kl-${i}`} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>
