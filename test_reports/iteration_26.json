@@ -1,0 +1,24 @@
+{
+  "summary": "Iteration 26 — Tested CMS Cases enhancements: (1) eye-toggle for is_hidden on /admin/cases list, (2) 6-way section color pickers, (3) TinyMCE rich text for situation/solution/strategy/deliveries/results with DOMPurify sanitize on public case detail. All backend regressions (5/5) and frontend flows PASSED. Backward compatibility confirmed — legacy plain-text cases still render correctly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_cases_cms_i26.py",
+    "/app/test_reports/pytest/iter26.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Cases.jsx is ~492 lines — approaching the 700-line guideline threshold; RichArea + SectionStyleControls could be extracted into a subfolder if more per-case controls are added in future iterations.",
+    "RichArea passes html to the parent immediately on every keystroke via onEditorChange — for large deliveries this may cause React re-renders of the whole form. Not a bug but worth debouncing if perf issues appear.",
+    "TinyMCE is loaded from jsdelivr CDN — first paint of edit page takes ~5s. Consider self-hosting or pre-warming in future for offline resilience.",
+    "colorFor(k) falls back to null and the JSX uses `className: text-accent-orange` when no color is set; if user enters an invalid hex string in the text input (e.g. 'red' or '#gg'), it will still be applied inline — no validation. Low priority."
+  ],
+  "updated_files": ["/app/backend/tests/test_cases_cms_i26.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% (admin toggle + edit + public render)"},
+  "test_credentials": "session_token=TEST_SESSION_bc27f040c4be (valid until 2026-07-20)",
+  "seed_data_creation": "Temporarily mutated case 'level-home-resort' with rich HTML + purple/green section_styles to verify public render. Restored to original plain-text values at end of test run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 3 CMS Case features (eye-toggle, section colors, TinyMCE) working end-to-end and backward compatible with plain-text legacy cases. Public case /pt-br/cases/level-home-resort now uses default colors again (restored). TinyMCE from jsdelivr — wait ~5s in Playwright before interacting with the iframes. When testing item 4 (galeria lado alto), user still needs to supply the slug.",
+  "rca of the issue": "N/A — no defects found. Verified: is_hidden persists via PUT /api/admin/cases/{id}; section_styles (6 keys) persist and are consumed by CaseDetail via inline style + --case-bullet CSS var; DOMPurify sanitizes rich HTML; looksLikeHtml regex correctly routes plain text through the legacy render path (no <p> wrap, no bullets from split for plain deliveries)."
+}

@@ -8,7 +8,8 @@ import ContentBlocksEditor from "../components/ContentBlocksEditor";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus, Edit, Trash2, Save, ArrowLeft, GripVertical, X } from "lucide-react";
+import { Plus, Edit, Trash2, Save, ArrowLeft, GripVertical, X, Eye, EyeOff, Palette } from "lucide-react";
+import { Editor as TinyEditor } from "@tinymce/tinymce-react";
 
 const EMPTY_CASE = {
   slug: "", title: "", concept: "", developer: "", director: "", type: "", year: new Date().getFullYear(),
@@ -19,6 +20,11 @@ const EMPTY_CASE = {
   main_team: [],
   cover: "", cover_alt: "", gallery: [], video_url: "",
   situation: "", solution: "", strategy: "", deliveries: "", results: "",
+  section_styles: {
+    situation_color: "#FF5E00", solution_color: "#FF5E00",
+    strategy_color: "#FF5E00", deliveries_color: "#FF5E00",
+    results_color: "#FF5E00", deliveries_bullet_color: "#FF5E00",
+  },
   quote: { enabled: false, text: "", author: "", role: "", avatar: "" },
   content_blocks: [],
   meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false,
@@ -33,23 +39,32 @@ function resolveSrc(u) {
 
 /* ============ LIST WITH DRAG-REORDER ============ */
 
-function SortableCaseRow({ c, onEdit, onRemove }) {
+function SortableCaseRow({ c, onEdit, onRemove, onToggleHidden }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  const hidden = !!c.is_hidden;
   return (
-    <div ref={setNodeRef} style={style} className="flex items-center gap-4 border border-black/10 p-3 rounded-md bg-white hover:bg-black/[0.02]" data-testid={`case-row-${c.slug}`}>
+    <div ref={setNodeRef} style={style} className={`flex items-center gap-4 border ${hidden ? "border-black/20 bg-neutral-100" : "border-black/10 bg-white"} p-3 rounded-md hover:bg-black/[0.02]`} data-testid={`case-row-${c.slug}`}>
       <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-neutral-400 hover:text-black transition-colors" title="Arrastar para reordenar" data-testid={`case-drag-${c.slug}`}>
         <GripVertical className="w-4 h-4" />
       </button>
-      <div className="w-24 h-16 bg-neutral-200 overflow-hidden rounded">
+      <div className={`w-24 h-16 bg-neutral-200 overflow-hidden rounded relative ${hidden ? "opacity-50" : ""}`}>
         {c.cover && <img src={resolveSrc(c.cover)} alt={c.cover_alt || ""} className="w-full h-full object-cover" />}
+        {hidden && <span className="absolute inset-0 bg-black/40 flex items-center justify-center"><EyeOff className="w-4 h-4 text-white" /></span>}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="font-semibold truncate">{c.title}</div>
+        <div className={`font-semibold truncate ${hidden ? "text-neutral-500" : ""}`}>{c.title}</div>
         <div className="text-xs text-neutral-500 truncate">
-          {c.developer} · {c.year} · {c.city}/{c.state} {c.featured && <span className="ml-2 text-accent-orange">★ destaque</span>}
+          {c.developer} · {c.year} · {c.city}/{c.state}
+          {c.featured && <span className="ml-2 text-accent-orange">★ destaque</span>}
+          {hidden && <span className="ml-2 text-neutral-500 uppercase tracking-widest text-[10px]">· oculto</span>}
         </div>
       </div>
+      <button onClick={onToggleHidden} data-testid={`case-toggle-hidden-${c.slug}`}
+        title={hidden ? "Case oculto — clique para mostrar no site" : "Ocultar do site (mantém no CMS)"}
+        className={`text-xs border px-3 py-1.5 rounded transition-colors ${hidden ? "border-black/20 text-neutral-500 hover:bg-black/5" : "border-black/15 hover:bg-black/5"}`}>
+        {hidden ? <EyeOff className="w-4 h-4 inline" /> : <Eye className="w-4 h-4 inline" />}
+      </button>
       <button onClick={onEdit} className="text-xs border border-black/15 px-3 py-1.5 rounded hover:bg-black/5 transition-colors" data-testid={`case-edit-${c.slug}`}><Edit className="w-3 h-3 inline" /> Editar</button>
       <button onClick={onRemove} className="text-xs text-red-500 px-3 py-1.5 hover:bg-red-50 rounded transition-colors"><Trash2 className="w-3 h-3 inline" /></button>
     </div>
@@ -70,6 +85,19 @@ export function CasesList() {
     await api.delete(`/admin/cases/${id}`);
     toast.success("Excluído.");
     load();
+  };
+
+  const toggleHidden = async (c) => {
+    const next = !c.is_hidden;
+    // Optimistic UI
+    setItems((arr) => arr.map((it) => it.id === c.id ? { ...it, is_hidden: next } : it));
+    try {
+      await api.put(`/admin/cases/${c.id}`, { ...c, is_hidden: next });
+      toast.success(next ? "Case oculto do site." : "Case visível no site.");
+    } catch {
+      setItems((arr) => arr.map((it) => it.id === c.id ? { ...it, is_hidden: !next } : it));
+      toast.error("Não foi possível alterar a visibilidade.");
+    }
   };
 
   const handleReorder = async (e) => {
@@ -99,7 +127,7 @@ export function CasesList() {
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             <div className="space-y-2" data-testid="cases-list">
               {items.map((c) => (
-                <SortableCaseRow key={c.id} c={c} onEdit={() => navigate(`/admin/cases/${c.id}`)} onRemove={() => remove(c.id)} />
+                <SortableCaseRow key={c.id} c={c} onEdit={() => navigate(`/admin/cases/${c.id}`)} onRemove={() => remove(c.id)} onToggleHidden={() => toggleHidden(c)} />
               ))}
               {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use &quot;Importar conteúdo inicial&quot; no dashboard.</div>}
             </div>
@@ -299,12 +327,17 @@ export function CaseEditor() {
           </div>
 
           <hr className="my-2" />
-          <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700">Ficha do produto</div>
-          <Area label="Situação" v={item.situation} on={(v) => upd("situation", v)} />
-          <Area label="Solução" v={item.solution} on={(v) => upd("solution", v)} />
-          <Area label="Estratégia" v={item.strategy} on={(v) => upd("strategy", v)} />
-          <Area label="Entregas" v={item.deliveries} on={(v) => upd("deliveries", v)} />
-          <Area label="Resultados" v={item.results} on={(v) => upd("results", v)} />
+          <div className="flex items-center justify-between">
+            <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700">Ficha do produto</div>
+            <div className="text-[10px] text-neutral-400 flex items-center gap-1"><Palette className="w-3 h-3" /> Cores por seção editáveis</div>
+          </div>
+          <SectionStyleControls styles={item.section_styles || {}} onChange={(v) => upd("section_styles", v)} />
+          <RichArea label="Situação" v={item.situation} on={(v) => upd("situation", v)} testid="case-situation" />
+          <RichArea label="Solução" v={item.solution} on={(v) => upd("solution", v)} testid="case-solution" />
+          <RichArea label="Estratégia" v={item.strategy} on={(v) => upd("strategy", v)} testid="case-strategy" />
+          <RichArea label="Entregas" v={item.deliveries} on={(v) => upd("deliveries", v)} testid="case-deliveries"
+            hint="Uma entrega por linha OU separadas por vírgula/ponto e vírgula — cada item vira um bullet no site." />
+          <RichArea label="Resultados" v={item.results} on={(v) => upd("results", v)} testid="case-results" />
 
           {/* Equipe principal */}
           <div>
@@ -389,4 +422,71 @@ function Field({ label, v, on, type = "text", placeholder, testid }) {
 }
 function Area({ label, v, on }) {
   return (<div><label className="text-xs text-neutral-500">{label}</label><textarea value={v ?? ""} onChange={(e) => on(e.target.value)} rows={3} className="w-full border border-black/15 px-3 py-2 rounded text-sm" /></div>);
+}
+
+/**
+ * RichArea — rich text editor per case field (Situação, Solução, Estratégia, Entregas, Resultados).
+ * Backward compatible: legacy plain-text values render fine (TinyMCE wraps them in <p>).
+ * The public case detail sanitizes with DOMPurify so writing rich HTML is safe.
+ */
+function RichArea({ label, v, on, testid, hint }) {
+  return (
+    <div data-testid={testid ? `${testid}-wrapper` : undefined}>
+      <label className="text-xs text-neutral-500 flex justify-between items-baseline">
+        <span>{label}</span>
+        {hint && <span className="text-[10px] text-neutral-400 font-normal">{hint}</span>}
+      </label>
+      <div className="border border-black/15 rounded overflow-hidden">
+        <TinyEditor
+          tinymceScriptSrc="https://cdn.jsdelivr.net/npm/tinymce@7/tinymce.min.js"
+          value={v || ""}
+          onEditorChange={(html) => on(html)}
+          init={{
+            height: 200, menubar: false,
+            plugins: "lists link autolink quickbars code",
+            toolbar: "undo redo | bold italic underline | forecolor backcolor | bullist numlist | link removeformat | code",
+            content_style: "body{font-family:Poppins,sans-serif;font-size:15px;line-height:1.6;color:#171717;} p{margin:0 0 .5em 0;}",
+            license_key: "gpl",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const SECTION_STYLE_FIELDS = [
+  { key: "situation_color", label: 'Cor do título "Situação"' },
+  { key: "solution_color", label: 'Cor do título "Solução"' },
+  { key: "strategy_color", label: 'Cor do título "Estratégia"' },
+  { key: "deliveries_color", label: 'Cor do título "Entregas"' },
+  { key: "deliveries_bullet_color", label: 'Cor dos bullets de "Entregas"' },
+  { key: "results_color", label: 'Cor do título "Resultados"' },
+];
+
+function SectionStyleControls({ styles = {}, onChange }) {
+  const upd = (k, v) => onChange({ ...styles, [k]: v });
+  return (
+    <div className="border border-accent-orange/25 bg-orange-50/30 rounded-md p-4" data-testid="case-section-styles">
+      <div className="text-[10px] uppercase tracking-widest text-accent-orange font-bold mb-3">Cores das seções (Situação, Solução, Estratégia, Entregas)</div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {SECTION_STYLE_FIELDS.map((f) => (
+          <div key={f.key}>
+            <label className="text-[10px] text-neutral-500 block mb-1">{f.label}</label>
+            <div className="flex items-center gap-1.5">
+              <input type="color" value={styles[f.key] || "#FF5E00"} onChange={(e) => upd(f.key, e.target.value)}
+                data-testid={`case-style-${f.key}`}
+                className="w-9 h-8 border border-black/15 rounded cursor-pointer" />
+              <input type="text" value={styles[f.key] || ""} onChange={(e) => upd(f.key, e.target.value)}
+                placeholder="#FF5E00"
+                className="flex-1 border border-black/15 rounded px-2 py-1.5 text-xs font-mono" />
+              {styles[f.key] && styles[f.key] !== "#FF5E00" && (
+                <button onClick={() => upd(f.key, "")} className="text-[10px] text-red-500 hover:text-red-700 px-1" title="Reset">×</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="text-[10px] text-neutral-400 mt-3">Padrão: <code>#FF5E00</code> (laranja Places). Deixe vazio para usar o padrão global.</div>
+    </div>
+  );
 }

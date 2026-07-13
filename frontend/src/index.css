@@ -140,3 +140,24 @@ html { scroll-behavior: smooth; }
 .article-content h2 { font-family: 'Cabinet Grotesk', sans-serif; font-size: 2rem; font-weight: 700; margin: 3rem 0 1rem; letter-spacing: -0.02em; }
 .article-content p { font-size: 1.125rem; line-height: 1.75; margin-bottom: 1.25rem; color: var(--text-light-2); }
 .article-content blockquote { font-family: 'Cabinet Grotesk', sans-serif; font-size: 1.75rem; font-weight: 600; line-height: 1.2; border-left: 3px solid var(--accent-yellow); padding-left: 1.5rem; margin: 2.5rem 0; color: var(--text-light); }
+
+
+/* Case body — rich text (Situação, Solução, Estratégia, Entregas, Resultados). */
+.case-rich p { margin: 0 0 0.75em 0; }
+.case-rich p:last-child { margin-bottom: 0; }
+.case-rich strong { color: #171717; }
+.case-rich a { color: var(--accent-orange); text-decoration: underline; }
+.case-rich a:hover { color: #000; }
+.case-rich h2, .case-rich h3, .case-rich h4 { font-family: 'Cabinet Grotesk', sans-serif; font-weight: 700; margin: 1.25em 0 0.5em; letter-spacing: -0.01em; }
+.case-rich h2 { font-size: 1.5rem; }
+.case-rich h3 { font-size: 1.25rem; }
+.case-rich ul, .case-rich ol { margin: 0.5em 0 0.75em 0; padding-left: 0; }
+.case-rich ul li, .case-rich ol li { margin: 0 0 0.35em 0; padding-left: 1.25em; position: relative; list-style: none; }
+.case-rich ul li::before { content: "•"; color: var(--accent-orange); position: absolute; left: 0; top: 0; font-weight: 700; }
+.case-rich ol { counter-reset: cli; }
+.case-rich ol li { counter-increment: cli; }
+.case-rich ol li::before { content: counter(cli) "."; color: var(--accent-orange); position: absolute; left: 0; top: 0; font-weight: 700; }
+
+/* Deliveries — allow CSS variable override for bullet color coming from the CMS section_styles.deliveries_bullet_color */
+.case-deliveries-rich ul li::before,
+.case-deliveries-rich ol li::before { color: var(--case-bullet, var(--accent-orange)); }

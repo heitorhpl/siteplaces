@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
+import DOMPurify from "dompurify";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
 import Reveal from "@/components/places/Reveal";
@@ -12,6 +13,22 @@ import { Sparkles, ChevronRight, Loader2, Quote as QuoteIcon } from "lucide-reac
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+/**
+ * DeliveriesHtml — renders sanitized HTML of the Deliveries field and applies
+ * the configured bullet color to every <ul>/<ol> item via a CSS variable.
+ */
+function DeliveriesHtml({ html, bulletColor }) {
+  const style = bulletColor ? { "--case-bullet": bulletColor } : undefined;
+  return (
+    <div
+      className="md:col-span-9 case-rich case-deliveries-rich text-base md:text-lg leading-relaxed text-neutral-800"
+      style={style}
+      data-testid="case-deliveries-list"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
 
 // Multi-language block labels for the case narrative sections
 const BLOCK_LABELS = {
@@ -58,12 +75,27 @@ export default function CaseDetail() {
   const [loading, setLoading] = useState(false);
 
   const blocks = useMemo(() => c ? [
-    { t: BL.situation, v: c.situation },
-    { t: BL.solution, v: c.solution },
-    { t: BL.strategy, v: c.strategy },
-    { t: BL.deliveries, v: c.deliveries },
-    c.results && { t: BL.results, v: c.results },
+    { t: BL.situation, v: c.situation, k: "situation" },
+    { t: BL.solution, v: c.solution, k: "solution" },
+    { t: BL.strategy, v: c.strategy, k: "strategy" },
+    { t: BL.deliveries, v: c.deliveries, k: "deliveries" },
+    c.results && { t: BL.results, v: c.results, k: "results" },
   ].filter(Boolean) : [], [c, BL]);
+
+  const sectionStyles = c?.section_styles || {};
+  const colorFor = (k) => sectionStyles[`${k}_color`] || null;
+  const bulletColor = sectionStyles.deliveries_bullet_color || null;
+
+  // Rich HTML in situation/solution/strategy/deliveries/results is sanitized on render.
+  // Legacy plain-text values pass through untouched (no tags to purify).
+  const RICH_OPTS = {
+    ALLOWED_TAGS: ["p","br","strong","em","u","a","ul","ol","li","span","h2","h3","h4","code"],
+    ALLOWED_ATTR: ["href","target","rel","style","class"],
+    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/)/i,
+  };
+  const looksLikeHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
+  const sanitize = (s) => DOMPurify.sanitize(String(s || ""), RICH_OPTS);
+  const stripTags = (s) => String(s || "").replace(/<[^>]*>/g, " ");
 
   // "Próximos projetos" — next 4 cases in the sequence, wrapping to start if at the end
   const nextProjects = useMemo(() => {
@@ -181,25 +213,42 @@ export default function CaseDetail() {
 
           <div className="md:col-span-8 space-y-12">
             {blocks.map((b) => {
-              const isDeliveries = b.t === BL.deliveries;
+              const isDeliveries = b.k === "deliveries";
+              const titleColor = colorFor(b.k);
+              const titleStyle = titleColor ? { color: titleColor } : undefined;
+              // Deliveries can be either rich HTML (with <ul><li>) or a plain text with separators
+              const isHtml = looksLikeHtml(b.v);
               return (
                 <Reveal key={b.t}>
                   <div className="grid md:grid-cols-12 gap-6">
-                    <div className="md:col-span-3 text-xs uppercase tracking-widest text-accent-orange">{b.t}</div>
+                    <div
+                      data-testid={`case-title-${b.k}`}
+                      className={`md:col-span-3 text-xs uppercase tracking-widest ${titleColor ? "" : "text-accent-orange"}`}
+                      style={titleStyle}
+                    >{b.t}</div>
                     {isDeliveries ? (
-                      <ul className="md:col-span-9 space-y-1.5 text-base md:text-lg text-neutral-800">
-                        {(b.v || "").split(/[\n;,]+|(?<!\d)[\.\u2022](?!\d)/)
-                          .map((line) => line.replace(/^[\s\-•·▪.,;]+/, "").trim())
-                          .filter(Boolean)
-                          .map((line, i) => (
-                            <li key={i} className="flex gap-2 leading-snug">
-                              <span className="text-accent-orange mt-1.5 shrink-0" aria-hidden>•</span>
-                              <span>{line}</span>
-                            </li>
-                          ))}
-                      </ul>
+                      isHtml ? (
+                        <DeliveriesHtml html={sanitize(b.v)} bulletColor={bulletColor} />
+                      ) : (
+                        <ul className="md:col-span-9 space-y-1.5 text-base md:text-lg text-neutral-800" data-testid="case-deliveries-list">
+                          {(b.v || "").split(/[\n;,]+|(?<!\d)[\.\u2022](?!\d)/)
+                            .map((line) => line.replace(/^[\s\-•·▪.,;]+/, "").trim())
+                            .filter(Boolean)
+                            .map((line, i) => (
+                              <li key={i} className="flex gap-2 leading-snug">
+                                <span className={bulletColor ? "" : "text-accent-orange"} style={bulletColor ? { color: bulletColor, marginTop: "0.375rem" } : { marginTop: "0.375rem" }} aria-hidden>•</span>
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                        </ul>
+                      )
                     ) : (
-                      <div className="md:col-span-9 text-lg leading-relaxed text-neutral-800">{b.v}</div>
+                      isHtml ? (
+                        <div className="md:col-span-9 case-rich text-lg leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}
+                          dangerouslySetInnerHTML={{ __html: sanitize(b.v) }} />
+                      ) : (
+                        <div className="md:col-span-9 text-lg leading-relaxed text-neutral-800" data-testid={`case-body-${b.k}`}>{b.v}</div>
+                      )
                     )}
                   </div>
                 </Reveal>
