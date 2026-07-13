@@ -23,13 +23,16 @@ import ClienteApp from "@/cliente/ClienteApp";
 import { LOCALE_PREFIXES, DEFAULT_LOCALE, findLocaleByPrefix } from "@/lib/locales";
 
 /** Guard: if the current URL prefix is not one of the supported locales, redirect
- * to the default (pt-br) equivalent, preserving the remaining path + query. */
+ * to the default (pt-br) equivalent, preserving the remaining path + query.
+ * NOTE: no longer used at the top level — explicit /pt-br/*, /pt-pt/*, /es-py/*
+ * routes replaced /:locale/* to avoid collision with /admin/* and /cliente/*
+ * (react-router v6 route scoring outranked our splat). Kept for potential future
+ * reuse if we need a runtime prefix guard. */
 function LocaleGate({ children }) {
   const { locale: prefixParam } = useParams();
   const { search, hash, pathname } = useLocation();
   const found = findLocaleByPrefix(prefixParam);
   if (!found) {
-    // Not a valid regional prefix — 301-style redirect the whole path under /pt-br/
     return <Navigate to={`/${DEFAULT_LOCALE.prefix}${pathname}${search}${hash}`} replace />;
   }
   return children;
@@ -62,21 +65,25 @@ function App() {
               <Route path="/admin/*" element={<AdminApp />} />
               <Route path="/cliente/*" element={<ClienteApp />} />
 
-              {/* NEW — regional prefix routes: /pt-br/*, /pt-pt/*, /es-py/* */}
-              <Route path="/:locale/*" element={<LocaleGate><Layout /></LocaleGate>}>
-                <Route index element={<Home />} />
-                <Route path="sobre" element={<Sobre />} />
-                {SERVICES_SLUGS.map((s) => (<Route key={`sv-${s}`} path={s} element={<Servicos />} />))}
-                {CASES_SLUGS.map((s) => (<Route key={`c-${s}`} path={s} element={<Cases />} />))}
-                {CASES_SLUGS.map((s) => (<Route key={`cs-${s}`} path={`${s}/:slug`} element={<CaseDetail />} />))}
-                <Route path="insights" element={<Insights />} />
-                <Route path="insights/:slug" element={<InsightDetail />} />
-                {CAREERS_SLUGS.map((s) => (<Route key={`k-${s}`} path={s} element={<Carreiras />} />))}
-                {CONTACT_SLUGS.map((s) => (<Route key={`ct-${s}`} path={s} element={<Contato />} />))}
-                <Route path="38-anos" element={<Timeline38Page />} />
-                {PRIVACY_SLUGS.map((s) => (<Route key={`p-${s}`} path={s} element={<Privacidade />} />))}
-                <Route path="*" element={<NotFound />} />
-              </Route>
+              {/* NEW — explicit regional prefix routes: /pt-br/*, /pt-pt/*, /es-py/*.
+                  IMPORTANT: three explicit routes (not /:locale/*) so /admin/* and
+                  /cliente/* are not stolen by react-router v6 route scoring. */}
+              {LOCALE_PREFIXES.map((prefix) => (
+                <Route key={`loc-${prefix}`} path={`/${prefix}/*`} element={<Layout />}>
+                  <Route index element={<Home />} />
+                  <Route path="sobre" element={<Sobre />} />
+                  {SERVICES_SLUGS.map((s) => (<Route key={`sv-${prefix}-${s}`} path={s} element={<Servicos />} />))}
+                  {CASES_SLUGS.map((s) => (<Route key={`c-${prefix}-${s}`} path={s} element={<Cases />} />))}
+                  {CASES_SLUGS.map((s) => (<Route key={`cs-${prefix}-${s}`} path={`${s}/:slug`} element={<CaseDetail />} />))}
+                  <Route path="insights" element={<Insights />} />
+                  <Route path="insights/:slug" element={<InsightDetail />} />
+                  {CAREERS_SLUGS.map((s) => (<Route key={`k-${prefix}-${s}`} path={s} element={<Carreiras />} />))}
+                  {CONTACT_SLUGS.map((s) => (<Route key={`ct-${prefix}-${s}`} path={s} element={<Contato />} />))}
+                  <Route path="38-anos" element={<Timeline38Page />} />
+                  {PRIVACY_SLUGS.map((s) => (<Route key={`p-${prefix}-${s}`} path={s} element={<Privacidade />} />))}
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+              ))}
 
               {/* LEGACY — old unprefixed routes redirect (soft 301) to /pt-br/* preserving path + query */}
               <Route path="/" element={<Navigate to={`/${DEFAULT_LOCALE.prefix}`} replace />} />

@@ -1,0 +1,33 @@
+{
+  "summary": "Iter24 verified: (a) App.js route fix (explicit /pt-br/*, /pt-pt/*, /es-py/*) resolves iter23 regression — ALL /admin/* + /cliente/* routes stay put (no more /pt-br/admin/... redirect). (b) /admin/insights/new opens the editor with all 6 InsightBlocksEditor buttons + testids present. (c) Full E2E: created insight via /api/admin/insights with 6 block types (richtext/youtube/image/colored_list/quote/audio) — all persisted (backend GET verified) and rendered on public /pt-br/insights/{slug} with data-testid insight-blocks-render + ib-{type}-{i}, colored_list bg = rgb(212,255,0)=#D4FF00 (yellow Places), audio has <audio controls>, quote has SVG icon. (d) /admin/hero-cases shows 'Títulos alternantes (N)' with no /4 limit — added 6+ titles OK; up/down testids present; first up disabled. (e) PUT /api/content/kv/home_sections with 6-item hero_rotation persists. (f) All locale routes and legacy redirects return 200. Backend pytest 4/4 pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "InsightDetail.jsx", "issue": "Direct navigation to /pt-br/insights/{slug} triggers Navigate('/insights') if hydration hasn't completed yet (INSIGHTS.find fails before /api/content/insights resolves). Deep-linking to an insight from external source will redirect to list page on first load. Client-side click navigation (from list page) works. This is an existing race condition not introduced by iter24 but worth noting. Also Navigate target should be locale-aware ('/pt-br/insights') instead of '/insights' (relies on LegacyRedirect chain).", "selector": "n/a", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_23_insights_hero.py",
+    "/app/test_reports/pytest/iter24.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: In /app/frontend/src/pages/InsightDetail.jsx, add a loading state (or wait for content hydration) before Navigate — currently deep-links to insight pages redirect to list page until ContentProvider is hydrated. Recommend checking a `contentReady` flag from useContent() before the Navigate fallback.",
+    "OPTIONAL: Use locale-prefixed navigation target ('/${locale}/insights') in InsightDetail's Navigate fallback for consistency."
+  ],
+  "critical_code_review_comments": [
+    "App.js route fix using LOCALE_PREFIXES.map is correct and safe — explicit prefixes cannot collide with /admin/* or /cliente/*.",
+    "InsightBlocksEditor + InsightBlocks components are well-structured (DOMPurify allowlist, palette shared via named export, testids on every interactive element, DnD wiring correct).",
+    "HeroCasesEditor unlimited titles works end-to-end (UI adds without limit; PUT KV persists arbitrary length).",
+    "InsightDetail deep-link race condition: `INSIGHTS.find` runs on first render before ContentProvider hydration completes; Navigate('/insights') fires immediately. Recommend gating on a `hydrated` flag."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (4/4 pytest + PUT KV hero + POST insight + public GET all confirmed)", "frontend": "100% for iter24 scope (route regression fixed; all 6 block buttons + renderer testids + palette color + unlimited hero titles all verified)"},
+  "test_credentials": "Admin: session_token=TEST_SESSION_bc27f040c4be (cms_sessions, expires 2026-07-20).",
+  "seed_data_creation": "Created + deleted TEST insight slug=iter24-blocks-e2e with all 6 block types. Hero rotation temporarily set to 6 items via PUT then restored to original 3-item content.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter23 routing regression is FIXED. If revisiting: use session cookie TEST_SESSION_bc27f040c4be for admin. Note the InsightDetail deep-link race issue (not blocking, exists since before iter24) — clicking from list page works fine. Cloudflare rate-limits burst navigation (~10 pages/min) with 429s; space out browser tests.",
+  "rca of the issue": "Iter23 root cause (react-router v6 scoring /:locale/* higher than /admin/*) is now fixed via three explicit routes (/pt-br/*, /pt-pt/*, /es-py/*) in App.js lines 71-86. Verified across 11 admin/cliente routes."
+}
