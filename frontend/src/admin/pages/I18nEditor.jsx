@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import { Save, RotateCcw, ChevronDown, ChevronRight } from "lucide-react";
+import { I18N as I18N_DEFAULT } from "@/data/site";
 
 const LANGS = ["pt", "en", "es"];
 
@@ -33,6 +34,28 @@ function setAt(obj, path, value) {
   return copy;
 }
 
+// Deep-merge remote i18n on top of built-in defaults so newly introduced keys
+// show up in the editor immediately with their PT default pre-filled.
+function mergeI18n(defaults, remote) {
+  if (!remote || typeof remote !== "object") return JSON.parse(JSON.stringify(defaults));
+  const out = {};
+  for (const lang of Object.keys(defaults)) {
+    out[lang] = deepMerge(defaults[lang], remote[lang]);
+  }
+  return out;
+}
+function deepMerge(a, b) {
+  if (b === undefined || b === null) return JSON.parse(JSON.stringify(a));
+  if (typeof a !== "object" || Array.isArray(a) || typeof b !== "object" || Array.isArray(b)) {
+    return b === "" ? a : b;
+  }
+  const out = { ...a };
+  for (const k of Object.keys(b || {})) {
+    out[k] = deepMerge(a?.[k], b[k]);
+  }
+  return out;
+}
+
 export default function I18nEditor() {
   const [data, setData] = useState(null);
   const [original, setOriginal] = useState(null);
@@ -41,10 +64,16 @@ export default function I18nEditor() {
   const [openGroups, setOpenGroups] = useState({});
 
   useEffect(() => {
-    api.get("/content/kv/i18n").then(({ data: d }) => { setData(d); setOriginal(JSON.parse(JSON.stringify(d))); }).finally(() => setLoading(false));
+    api.get("/content/kv/i18n").then(({ data: d }) => {
+      // Merge remote i18n with built-in defaults so newly introduced keys appear
+      // as editable rows immediately, without requiring a manual DB seed.
+      const merged = mergeI18n(I18N_DEFAULT, d);
+      setData(merged);
+      setOriginal(JSON.parse(JSON.stringify(merged)));
+    }).finally(() => setLoading(false));
   }, []);
 
-  const paths = useMemo(() => (data?.pt ? extractPaths(data.pt) : []), [data]);
+  const paths = useMemo(() => (data?.pt ? extractPaths(data.pt) : (I18N_DEFAULT.pt ? extractPaths(I18N_DEFAULT.pt) : [])), [data]);
 
   const groups = useMemo(() => {
     const g = {};

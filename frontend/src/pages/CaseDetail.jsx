@@ -47,7 +47,7 @@ const FICHA = {
 export default function CaseDetail() {
   const { slug } = useParams();
   const { cases: CASES, cases_config = {} } = useContent();
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   const L = FICHA[lang] || FICHA.pt;
   const BL = BLOCK_LABELS[lang] || BLOCK_LABELS.pt;
 
@@ -299,12 +299,23 @@ export default function CaseDetail() {
         </section>
       ) : c.gallery?.length > 0 && (
         <section className="theme-light py-16 space-y-8" style={contentStyle}>
-          {(c.gallery || []).map((g, i) => (<Reveal key={`gallery-${c.slug}-${i}`}><div className="max-w-[1440px] mx-auto px-6 md:px-12"><div className="aspect-[16/9] overflow-hidden"><img src={g} alt={c.cover_alt || c.title} loading="lazy" className="w-full h-full object-cover" /></div></div></Reveal>))}
+          {(c.gallery || []).map((g, i) => (
+            <Reveal key={`gallery-${c.slug}-${i}`}>
+              {/* Full-bleed: each legacy gallery image spans the entire container
+                  width edge-to-edge (no side padding), matching the "wide canvas"
+                  the client asked for. */}
+              <div className="w-full">
+                <div className="aspect-[16/9] overflow-hidden">
+                  <img src={g} alt={c.cover_alt || c.title} loading="lazy" className="w-full h-full object-cover" />
+                </div>
+              </div>
+            </Reveal>
+          ))}
         </section>
       )}
 
       <section className="theme-dark py-24 text-center"><div className="max-w-[1440px] mx-auto px-6 md:px-12">
-        <Reveal><div className="font-display text-4xl md:text-6xl mb-8">{L.quero}</div><div className="flex flex-wrap justify-center gap-3"><Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full hover:bg-white transition-colors" data-testid="case-cta-client">{L.client}</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black transition-colors">{L.seeAll}</Link></div></Reveal>
+        <Reveal><div className="font-display text-4xl md:text-6xl mb-8">{t.case?.ctaHeadline || L.quero}</div><div className="flex flex-wrap justify-center gap-3"><Link to="/contato?intent=client" className="bg-accent-yellow text-black btn-sharp rounded-full border border-transparent hover:bg-white transition-colors" data-testid="case-cta-client">{t.cta?.client || L.client}</Link><Link to="/cases" className="border border-white/30 btn-sharp rounded-full hover:bg-white hover:text-black transition-colors" data-testid="case-cta-see-all">{t.cta?.allCases || L.seeAll}</Link></div></Reveal>
       </div></section>
 
       {/* Próximos projetos — mantém a sequência da grid principal */}
@@ -313,10 +324,10 @@ export default function CaseDetail() {
           <div className="max-w-[1440px] mx-auto px-6 md:px-12">
             <div className="flex items-center justify-between mb-10 flex-wrap gap-4">
               <div>
-                <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">Próximos projetos</div>
-                <h2 className="font-display text-3xl md:text-5xl leading-tight">Continue a jornada.</h2>
+                <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">{t.case?.nextProjectsEyebrow || "Próximos projetos"}</div>
+                <h2 className="font-display text-3xl md:text-5xl leading-tight">{t.case?.continueJourneyTitle || "Continue a jornada."}</h2>
               </div>
-              <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full">Ver tudo</Link>
+              <Link to="/cases" className="text-xs uppercase tracking-widest border border-black/15 hover:border-black hover:bg-black hover:text-white transition-colors px-5 py-3 rounded-full" data-testid="case-next-see-all">{t.case?.continueJourneySeeAll || "Ver tudo"}</Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {nextProjects.map((n, i) => (

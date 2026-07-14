@@ -4,6 +4,30 @@ import { I18N as I18N_DEFAULT } from "@/data/site";
 import { useContent } from "@/lib/content";
 import { LOCALES, DEFAULT_LOCALE, findLocaleByShort, findLocaleByPrefix, detectLocaleFromPath } from "@/lib/locales";
 
+/**
+ * mergeI18n — deep-merges the remote (DB) translation dictionary on top of the
+ * built-in defaults, so a newly added key in `site.js` never renders empty
+ * while the CMS document still lacks it. Remote non-empty strings win; empty
+ * strings / undefined fall back to the default.
+ */
+function mergeI18n(defaults, remote) {
+  if (!remote || typeof remote !== "object") return defaults;
+  const out = {};
+  for (const lang of Object.keys(defaults)) {
+    out[lang] = mergeDeep(defaults[lang], remote[lang]);
+  }
+  return out;
+}
+function mergeDeep(a, b) {
+  if (b === undefined || b === null) return a;
+  if (typeof a !== "object" || Array.isArray(a)) return b === "" ? a : b;
+  const out = { ...a };
+  for (const k of Object.keys(b || {})) {
+    out[k] = mergeDeep(a?.[k], b[k]);
+  }
+  return out;
+}
+
 const LangContext = createContext({
   lang: "pt",
   locale: DEFAULT_LOCALE,        // full locale object (with market, prefix, htmlLang, etc.)
@@ -47,8 +71,10 @@ export function LangProvider({ children }) {
   }, [locale]);
 
   const { i18n } = useContent();
-  const remoteValid = !!(i18n && i18n.pt && i18n.pt.nav && i18n.pt.cta);
-  const I18N = remoteValid ? i18n : I18N_DEFAULT;
+  // Deep-merge remote i18n on top of the built-in defaults. This guarantees
+  // that newly introduced keys (added in code) always fall back to their PT
+  // default even before the CMS document is re-saved.
+  const I18N = mergeI18n(I18N_DEFAULT, i18n);
   const t = I18N[lang] || I18N_DEFAULT.pt;
 
   return (

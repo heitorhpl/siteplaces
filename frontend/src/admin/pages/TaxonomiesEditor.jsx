@@ -10,6 +10,8 @@ const TAXONOMIES = [
   { key: "padroes", label: "Padrão", hint: "Ex: Popular, Alto Padrão, Luxo, Triple A…" },
   { key: "countries", label: "Países", hint: "Aparece no dropdown de País do case." },
   { key: "team_roles", label: "Funções da equipe", hint: "Autocomplete no campo Equipe Principal. Ex: Designer, Diretor de Arte, Mídia Digital…" },
+  { key: "insight_topics", label: "Assuntos dos Insights", hint: "Assuntos/tópicos disponíveis no editor e no filtro público de Insights. Ex: Branding, IA, Mercado…" },
+  { key: "case_categories", label: "Categorias de Case", hint: "Rótulos gerais dos cases (exibidos como badges). Ex: Lançamento, Rebranding, Campanha…" },
 ];
 
 export default function TaxonomiesEditor() {

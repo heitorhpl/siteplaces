@@ -137,8 +137,22 @@ export default function ContentBlocks({ blocks }) {
             // width; items keep their natural aspect ratio. We compute per-item
             // aspect (video = 16/9; images use naturalWidth/Height via onLoad) and
             // set flex-grow proportional so rows expand to full width.
+            // Full-bleed: the gallery breaks out of its constrained parent to span
+            // the entire viewport width (edge-to-edge), regardless of any
+            // max-w / px-* wrapper above. This gives the "big canvas" feel the
+            // client asked for and removes any right-side gap coming from the
+            // container's padding.
+            const fullBleed = {
+              width: "100vw",
+              position: "relative",
+              left: "50%",
+              right: "50%",
+              marginLeft: "-50vw",
+              marginRight: "-50vw",
+              ...gap,
+            };
             return (
-              <div key={b.id || i} style={gap} className="flex flex-wrap gap-2 justify-start" data-testid={`cb-gallery-${i}`}>
+              <div key={b.id || i} style={fullBleed} className="flex flex-wrap gap-2 w-screen" data-testid={`cb-gallery-${i}`}>
                 {items.map((it, k) => {
                   if (!it || !it.src) return null;
                   const isVideo = it.kind === "video" || isVideoUrl(it.src);
@@ -165,19 +179,27 @@ export default function ContentBlocks({ blocks }) {
 
 /**
  * Single item inside a justified gallery. Videos have a fixed 16:9 aspect; images
- * detect their natural aspect ratio on load. The flex properties expand each row
- * to fill the container width while preserving item aspect.
+ * detect their natural aspect ratio on load. Every row STRETCHES to fill the full
+ * container width by using `flex-grow` proportional to each item's aspect ratio,
+ * so items within the same row all share the same visual height and there is no
+ * trailing right-side gap.
  */
 function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
   const [ratio, setRatio] = React.useState(isVideo ? 16 / 9 : 4 / 3);
   const targetH = 240;
-  // Consistent-size gallery: every item is rendered at its natural aspect × targetH,
-  // with NO flex-grow. This guarantees every row (including the last orphan row)
-  // has items at exactly the same visual height and each item is at its natural
-  // width — no stretching, no shrinking. Rows may leave a small right gap when
-  // the aspects don't sum to 100% — that is acceptable (and consistent across rows).
+  // Proportional flex-grow: item grows by weight = aspect ratio.
+  // Flex-basis proportional to aspect too, so within a row all items share the
+  // same computed height. `aspectRatio` CSS keeps intrinsic ratio while width
+  // is determined by the flex algorithm. `maxHeight` caps the last (orphan)
+  // row so a single item doesn't blow up huge to fill the entire row.
+  const grow = Math.max(1, Math.round(ratio * 100));
   const basisPx = Math.round(ratio * targetH);
-  const boxStyle = { flex: `0 0 ${basisPx}px`, width: `${basisPx}px`, height: `min(${targetH}px, 32vh)`, minWidth: 120 };
+  const boxStyle = {
+    flex: `${grow} 1 ${basisPx}px`,
+    aspectRatio: String(ratio),
+    maxHeight: `${Math.round(targetH * 1.6)}px`,
+    minWidth: 120,
+  };
 
   if (isVideo) {
     return (
@@ -205,9 +227,10 @@ function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
           const h = e.currentTarget.naturalHeight;
           if (w && h) setRatio(w / h);
         }}
-        // object-contain preserves the full image (no cropping on portraits) — Places
-        // brief asked for the tall "Aldeia do Vale" photos to render intact.
-        className="w-full h-full object-contain block transition-transform duration-500 group-hover:scale-[1.02]"
+        // object-cover fills the box entirely. Since the parent box's
+        // aspectRatio matches the image's natural ratio (set on load), the
+        // image is not cropped — it fits perfectly edge-to-edge.
+        className="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
       />
     </button>
   );

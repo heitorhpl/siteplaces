@@ -151,7 +151,7 @@ export default function Home() {
               data-testid="home-cases-see-all"
               className="group inline-flex items-center gap-2 text-sm uppercase tracking-widest font-semibold border border-black/15 hover:border-black hover:bg-black hover:text-white rounded-full px-6 py-3 transition-colors"
             >
-              Ver tudo
+              {t.cta?.seeAll || "Ver tudo"}
               <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
             </Link>
           </div>
