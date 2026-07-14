@@ -181,3 +181,37 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 - Campo `section_styles` em `cms_cases`
 - Campo `is_hidden` em `cms_cases`
 
+
+## Iteração 32 (2026-02-14) — CMS gaps + galeria full-bleed
+
+### Galerias full-bleed edge-to-edge
+- **Legacy gallery path** (`c.gallery` no `CaseDetail.jsx`): removido o wrapper `max-w-[1440px] mx-auto px-6 md:px-12`. Imagens agora ocupam 100% da largura do viewport.
+- **ContentBlocks gallery**: container recebe `width:100vw; left:50%; margin-left:-50vw` para quebrar do container `max-w-[1440px]` do pai.
+- **JustifiedGalleryItem**: cada item usa `flex: ${ratio*100} 1 ${ratio*targetH}px` + `aspectRatio: ratio` — linhas cheias esticam 100% sem gap direito; última linha órfã limitada por `maxHeight: 1.6*targetH`.
+- Imagem interna passa a `object-cover` (box já tem `aspectRatio` correto → sem crop nem letterbox).
+
+### Novos textos editáveis via CMS
+- Adicionadas em `site.js` I18N pt/en/es:
+  - `cta.seeAll` ("Ver tudo" / "See all" / "Ver todo")
+  - `case.nextProjectsEyebrow` ("Próximos projetos")
+  - `case.continueJourneyTitle` ("Continue a jornada.")
+  - `case.continueJourneySeeAll` ("Ver tudo")
+- `CaseDetail.jsx` passou a usar `t.case.ctaHeadline`, `t.cta.client`, `t.cta.allCases` (em vez do array local FICHA). Textos "Continue a jornada.", "Próximos projetos", "Ver tudo" e o CTA final agora saem do I18N.
+- `Home.jsx`: botão "Ver tudo" da seção Cases passa a usar `t.cta.seeAll`.
+
+### Botões CaseDetail padronizados
+- CTA "Quero ser cliente" ganhou `border border-transparent` para casar exatamente com "Veja todos os cases" (`border border-white/30`). Ambos agora medem 57px de altura (0px de diferença).
+
+### I18nEditor + LangProvider — deep-merge de defaults
+- `lib/lang.jsx` faz `mergeI18n(I18N_DEFAULT, remoteI18n)` — novas chaves adicionadas em código nunca renderizam vazio, mesmo antes do KV ser resalvo.
+- `admin/pages/I18nEditor.jsx` importa `I18N_DEFAULT` e mescla no load — o admin vê imediatamente as novas chaves como linhas editáveis (com PT default pre-preenchido).
+
+### TaxonomiesEditor — assuntos de Insights
+- Adicionadas duas novas seções ao `TaxonomiesEditor.jsx`:
+  - `insight_topics` ("Assuntos dos Insights") — filtro público de Insights lê dessa lista.
+  - `case_categories` ("Categorias de Case").
+- Ambas usam o mesmo padrão de CRUD com reorder já existente.
+
+### Testes iter32 (todos passando)
+- Frontend regression 6/6: galeria full-bleed, CTA equal-height, i18n merge, textos via t.*, taxonomias.
+
