@@ -31,7 +31,7 @@ export default function Carreiras() {
       <section className="theme-light pt-32 pb-24 md:pt-40 md:pb-32 relative overflow-hidden" data-testid="carreiras-hero">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="text-xs uppercase tracking-widest text-accent-orange mb-6 flex items-center gap-2">
-            <Sparkles className="w-3 h-3" /> Trabalhe conosco
+            <Sparkles className="w-3 h-3" /> {careers_config.hero_eyebrow || "Trabalhe conosco"}
           </div>
           <h1 className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-8xl leading-[0.95] max-w-5xl">
             {careers_config.hero_title || "Venha ser Placer:"} <span className="text-accent-orange">{careers_config.hero_highlight || "faça parte do nosso time."}</span>
@@ -46,7 +46,7 @@ export default function Carreiras() {
       <section className="theme-light border-t border-black/10 py-20 md:py-28">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid md:grid-cols-12 gap-8">
           <Reveal className="md:col-span-4">
-            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Sobre nós</div>
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">{careers_config.about_eyebrow || "Sobre nós"}</div>
             <h2 className="font-display text-3xl md:text-4xl leading-tight">{careers_config.about_title || "Um time. Um propósito."}</h2>
           </Reveal>
           <Reveal className="md:col-span-8" delay={0.15}>
@@ -64,7 +64,7 @@ export default function Carreiras() {
       <section className="theme-dark grain py-20 md:py-28">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal>
-            <div className="text-xs uppercase tracking-widest text-accent-orange mb-4">Cultura</div>
+            <div className="text-xs uppercase tracking-widest text-accent-orange mb-4">{careers_config.culture_eyebrow || "Cultura"}</div>
             <h2 className="font-display text-3xl md:text-5xl leading-tight max-w-3xl mb-12">
               {careers_config.culture_title || "Independente da vaga, você é a pessoa ideal se…"}
             </h2>
@@ -88,13 +88,13 @@ export default function Carreiras() {
       <section className="theme-light py-20 md:py-28 border-t border-black/10" data-testid="jobs-section">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <Reveal>
-            <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center gap-2"><Briefcase className="w-3 h-3" /> Oportunidades</div>
-            <h2 className="font-display text-3xl md:text-5xl leading-tight mb-12">Vagas Abertas <span className="text-neutral-400 text-2xl md:text-3xl">({openJobs.length})</span></h2>
+            <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center gap-2"><Briefcase className="w-3 h-3" /> {careers_config.jobs_eyebrow || "Oportunidades"}</div>
+            <h2 className="font-display text-3xl md:text-5xl leading-tight mb-12">{careers_config.jobs_title || "Vagas Abertas"} <span className="text-neutral-400 text-2xl md:text-3xl">({openJobs.length})</span></h2>
           </Reveal>
           {openJobs.length === 0 ? (
             <div className="border border-dashed border-black/15 rounded-xl p-12 text-center text-sm text-neutral-500">
-              Não há vagas abertas no momento. Envie seu currículo mesmo assim pelo e-mail{" "}
-              <a href="mailto:pessoas@agenciaplaces.com.br" className="text-accent-orange hover:underline">pessoas@agenciaplaces.com.br</a>.
+              {careers_config.jobs_empty_prefix || "Não há vagas abertas no momento. Envie seu currículo mesmo assim pelo e-mail"}{" "}
+              <a href={`mailto:${careers_config.jobs_email || "pessoas@agenciaplaces.com.br"}`} className="text-accent-orange hover:underline">{careers_config.jobs_email || "pessoas@agenciaplaces.com.br"}</a>.
             </div>
           ) : (
             <div className="space-y-3">
@@ -113,7 +113,7 @@ export default function Carreiras() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs uppercase tracking-widest text-neutral-500">Saiba mais</span>
+                      <span className="text-xs uppercase tracking-widest text-neutral-500">{careers_config.job_expand_label || "Saiba mais"}</span>
                       <motion.div animate={{ rotate: expandedJob === j.id ? 180 : 0 }}><ChevronDown className="w-5 h-5" /></motion.div>
                     </div>
                   </button>
@@ -123,17 +123,17 @@ export default function Carreiras() {
                         <div className="p-5 md:p-6 pt-0 border-t border-black/5 bg-black/[0.02]">
                           {j.overview && (
                             <div className="mb-6">
-                              <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">Visão geral do cargo</div>
+                              <div className="text-xs uppercase tracking-widest text-accent-orange mb-2">{careers_config.job_overview_label || "Visão geral do cargo"}</div>
                               <p className="text-sm text-neutral-700 leading-relaxed">{j.overview}</p>
                             </div>
                           )}
                           <div className="grid md:grid-cols-3 gap-6">
-                            <JobList title="Responsabilidades" items={j.responsibilities || []} />
-                            <JobList title="Requisitos" items={j.requirements || []} />
-                            <JobList title="Informações adicionais" items={j.extras || []} />
+                            <JobList title={careers_config.job_responsibilities_label || "Responsabilidades"} items={j.responsibilities || []} />
+                            <JobList title={careers_config.job_requirements_label || "Requisitos"} items={j.requirements || []} />
+                            <JobList title={careers_config.job_extras_label || "Informações adicionais"} items={j.extras || []} />
                           </div>
                           <button onClick={() => setApplying(j)} data-testid={`job-apply-${j.id}`} className="mt-6 inline-flex items-center gap-2 bg-black hover:bg-accent-orange text-white font-bold px-6 py-3 rounded-full text-sm transition">
-                            APLICAR <Send className="w-4 h-4" />
+                            {careers_config.job_apply_label || "APLICAR"} <Send className="w-4 h-4" />
                           </button>
                         </div>
                       </motion.div>
@@ -151,8 +151,8 @@ export default function Carreiras() {
         <section className="theme-dark grain py-20 md:py-28 border-t border-white/10" data-testid="section-culture-videos">
           <div className="max-w-[1440px] mx-auto px-6 md:px-12">
             <Reveal>
-              <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center gap-2"><PlayCircle className="w-3 h-3" /> Bastidores</div>
-              <h2 className="font-display text-3xl md:text-5xl leading-tight mb-12">Como é trabalhar aqui.</h2>
+              <div className="text-xs uppercase tracking-widest text-accent-orange mb-4 flex items-center gap-2"><PlayCircle className="w-3 h-3" /> {careers_config.videos_eyebrow || "Bastidores"}</div>
+              <h2 className="font-display text-3xl md:text-5xl leading-tight mb-12">{careers_config.videos_title || "Como é trabalhar aqui."}</h2>
             </Reveal>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
               {careers_videos.map((v, i) => (

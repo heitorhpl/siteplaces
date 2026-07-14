@@ -1,0 +1,20 @@
+{
+  "summary": "iter34 CareersConfigEditor expansion + Carreiras.jsx consumption verified 100%. /carreiras renders all defaults. Editor uses dynamic testids `careers-${k}` covering all 15 requested fields + list items + save. Backend GET /api/content/kv/careers_config returns 200. No regression on /cases, /insights, /cases/level-home-resort (no console/page errors).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "carreiras_defaults_rendered": ["TRABALHE CONOSCO", "Venha ser Placer", "faça parte do nosso time", "Um time. Um propósito.", "Independente da vaga", "Vagas Abertas", "Não há vagas abertas no momento", "pessoas@agenciaplaces.com.br (mailto link present)"],
+    "careers_config_fields_used_in_Carreiras_jsx": ["hero_eyebrow","hero_title","hero_highlight","hero_subtitle","about_eyebrow","about_title","about_paragraphs","culture_eyebrow","culture_title","culture_bullets","jobs_eyebrow","jobs_title","jobs_empty_prefix","jobs_email","job_expand_label","job_overview_label","job_responsibilities_label","job_requirements_label","job_extras_label","job_apply_label","videos_eyebrow","videos_title"],
+    "editor_testid_pattern": "Dynamic `data-testid={`careers-${k}`}` covers all 15 requested field testids + `careers-about_paragraphs-<i>` + `careers-culture_bullets-<i>` + `careers-cfg-save`.",
+    "kv_get_status": 200,
+    "regression_pages": {"/cases": "OK", "/insights": "OK", "/cases/level-home-resort": "OK"}
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"frontend": "100%"},
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "iter34 verified. Editor testids are dynamic template literals; static grep will only find careers-cfg-save. All fields present in SECTIONS array (CareersConfigEditor.jsx lines 48-89)."
+}
