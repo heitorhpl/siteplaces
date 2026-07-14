@@ -43,8 +43,15 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
         await a.play();
         setPlaying(true);
       } catch (e) {
-        setError("Falha ao gerar áudio. Tente novamente em alguns instantes.");
-        setLoading(false);
+        // Autoplay may reject when the source is still buffering. If it's a
+        // NotSupportedError or NotAllowedError we only surface the error when
+        // the audio itself signals a real load failure (onError handler).
+        // Otherwise we stay in the loading state — Chrome will trigger onError
+        // if the server returns a 5xx.
+        if (e?.name === "NotAllowedError") {
+          setError("Toque no botão de play novamente para iniciar a narração.");
+          setLoading(false);
+        }
       }
     } else {
       a.pause();
@@ -83,7 +90,11 @@ export default function CaseAudioPlayer({ slug, defaultLang = "pt" }) {
           {loading && !duration ? <Loader2 className="w-5 h-5 animate-spin" /> : playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" fill="currentColor" />}
         </button>
         <div className="flex-1">
-          <div className="text-xs text-neutral-400 mb-1.5">{(Ci.listenSub || "Narração em {lang} · voz feminina").replace("{lang}", LANG_LABELS[lang])}</div>
+          <div className="text-xs text-neutral-400 mb-1.5">
+            {loading && !duration
+              ? "Gerando narração… pode levar até 1 minuto na primeira vez."
+              : (Ci.listenSub || "Narração em {lang} · voz feminina").replace("{lang}", LANG_LABELS[lang])}
+          </div>
           <div onClick={seek} className="h-2 bg-white/10 rounded-full cursor-pointer overflow-hidden" data-testid="audio-bar">
             <div className="h-full bg-accent-yellow transition-[width] duration-150" style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} />
           </div>

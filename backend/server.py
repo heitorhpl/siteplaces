@@ -743,6 +743,25 @@ async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Di
     payload.pop("_id", None)
     await db[f"cms_{coll}"].update_one({"id": item_id}, {"$set": payload})
     out = await db[f"cms_{coll}"].find_one({"id": item_id}, {"_id": 0})
+    # Auto-invalidate cached audio narration whenever a narrative field of a
+    # case changes — otherwise visitors would keep hearing the old MP3 until
+    # someone manually clicks "invalidate cache" in the CMS.
+    if coll == "cases":
+        AUDIO_FIELDS = {"title", "developer", "city", "situation", "solution", "strategy", "deliveries", "results"}
+        changed = any(prev.get(k) != payload.get(k) for k in AUDIO_FIELDS if k in payload)
+        if changed and out and out.get("slug"):
+            try:
+                slug = out["slug"]
+                key = init_storage()
+                if key:
+                    for lang in ("pt", "en", "es"):
+                        path = f"{APP_NAME}/audio/case-{slug}-{lang}.mp3"
+                        try:
+                            requests.delete(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=10)
+                        except Exception:
+                            pass
+            except Exception as e:
+                logger.warning(f"Auto audio-cache invalidation failed: {e}")
     return out
 
 @api_router.delete("/admin/{coll}/{item_id}")
@@ -983,11 +1002,19 @@ async def tts_case(slug: str, lang: str = "pt"):
     lang_key = lang if lang in labels else "pt"
     lbl = labels[lang_key]
     parts = [intros[lang_key]]
+    # Strip HTML tags (case fields go through TinyMCE and may contain markup)
+    # so the TTS voice reads clean text — much faster and more natural.
+    strip_html = re.compile(r"<[^>]+>")
     for k in ("situation", "solution", "strategy", "deliveries", "results"):
-        v = (case.get(k) or "").strip()
-        if v:
-            parts.append(f"{lbl[k]} {v}")
-    full_text = "\n".join(parts)[:4000]
+        raw = (case.get(k) or "").strip()
+        if raw:
+            clean = strip_html.sub(" ", raw)
+            clean = re.sub(r"\s+", " ", clean).strip()
+            parts.append(f"{lbl[k]} {clean}")
+    # Cap at ~1800 chars → about 1 minute of speech. Keeps generation < 15s on
+    # the first hit and total MP3 under 1.5 MB, which the browser can start
+    # playing quickly. Fields that don't fit are simply omitted from the end.
+    full_text = " ".join(parts)[:1800]
     if not full_text:
         raise HTTPException(400, "Case has no narratable content")
 

@@ -77,7 +77,20 @@ export default function CaseDetail() {
   }, [slug, cCtx, fetched]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Pre-warm the TTS cache in the background: on case page load, kick off a
+  // fetch to the audio endpoint so by the time the visitor clicks Play the
+  // MP3 is already generated and cached in object storage. Fully silent —
+  // no UI feedback, no error if it fails. Must be declared BEFORE any early
+  // return to satisfy the Rules of Hooks (React error if placed later).
+  useEffect(() => {
+    if (!c?.slug) return;
+    try {
+      fetch(`${API}/ai/tts/case/${c.slug}?lang=${lang}`, { method: "GET", keepalive: true }).catch(() => {});
+    } catch {}
+  }, [c?.slug, lang]);
 
   const blocks = useMemo(() => c ? [
     { t: BL.situation, v: c.situation, k: "situation" },
@@ -138,11 +151,24 @@ export default function CaseDetail() {
 
   const generateSummary = async () => {
     setLoading(true);
+    setSummaryError("");
     try {
-      const { data } = await axios.post(`${API}/ai/summarize-case`, {
-        title: c.title, situation: c.situation, solution: c.solution, strategy: c.strategy, deliveries: c.deliveries, results: c.results || "",
-      });
+      // 30s hard timeout — the LLM call typically finishes in 5-10s, but the
+      // cloud proxy may drop long connections. If we hit the timeout we show
+      // an actionable error instead of spinning forever.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+      const { data } = await axios.post(
+        `${API}/ai/summarize-case`,
+        { title: c.title, situation: c.situation, solution: c.solution, strategy: c.strategy, deliveries: c.deliveries, results: c.results || "" },
+        { signal: controller.signal, timeout: 30000 }
+      );
+      clearTimeout(timer);
       setSummary(data.points || []);
+    } catch (e) {
+      setSummaryError(e?.name === "CanceledError" || e?.code === "ECONNABORTED"
+        ? "A geração demorou mais que o esperado. Tente novamente."
+        : "Não conseguimos gerar o resumo agora. Tente em alguns instantes.");
     } finally { setLoading(false); }
   };
 
@@ -220,7 +246,8 @@ export default function CaseDetail() {
                 {c.vgv_estimado && <div data-testid="case-vgv"><dt className="text-neutral-500 text-xs">VGV Estimado</dt><dd className="font-semibold text-accent-orange">{c.vgv_estimado}</dd></div>}
                 <div><dt className="text-neutral-500 text-xs">{L.services}</dt><dd className="flex flex-wrap gap-1 mt-1">{(c.services || []).map((s) => <span key={s} className="text-[10px] bg-black text-white px-2 py-0.5">{s}</span>)}</dd></div>
               </dl>
-              <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs hover:bg-accent-yellow hover:text-black transition-colors">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> {L.summarize}</>}</button>
+              <button onClick={generateSummary} disabled={loading} data-testid="ai-summary-btn" className="mt-6 w-full btn-sharp bg-black text-white rounded-full justify-center text-xs hover:bg-accent-yellow hover:text-black transition-colors">{loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Gerando resumo…</> : <><Sparkles className="w-4 h-4 text-accent-yellow" /> {L.summarize}</>}</button>
+              {summaryError && <div className="mt-3 text-xs text-red-500 border border-red-200 bg-red-50 px-3 py-2 rounded" data-testid="ai-summary-error">{summaryError} <button className="underline ml-1" onClick={generateSummary}>Tentar novamente</button></div>}
               {summary && (<ul className="mt-4 space-y-2" data-testid="ai-summary-result">{summary.map((p, i) => (<li key={`pt-${i}-${p.slice(0,10)}`} className="text-xs border-l-2 border-accent-yellow pl-3">{p}</li>))}</ul>)}
             </div>
             {/* Audio player fica horizontalmente alinhado com a ficha/summary — bloco lateral */}
