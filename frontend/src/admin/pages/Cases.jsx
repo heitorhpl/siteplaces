@@ -9,7 +9,7 @@ import TranslationTabs from "../components/TranslationTabs";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus, Edit, Trash2, Save, ArrowLeft, GripVertical, X, Eye, EyeOff, Palette } from "lucide-react";
+import { Plus, Edit, Trash2, Save, ArrowLeft, GripVertical, X, Eye, EyeOff, Palette, Wrench } from "lucide-react";
 import { Editor as TinyEditor } from "@tinymce/tinymce-react";
 
 const EMPTY_CASE = {
@@ -54,18 +54,20 @@ function resolveSrc(u) {
 
 /* ============ LIST WITH DRAG-REORDER ============ */
 
-function SortableCaseRow({ c, onEdit, onRemove, onToggleHidden }) {
+function SortableCaseRow({ c, onEdit, onRemove, onToggleHidden, onToggleImpl }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
   const hidden = !!c.is_hidden;
+  const inImpl = !!c.is_in_implementation;
   return (
     <div ref={setNodeRef} style={style} className={`flex items-center gap-4 border ${hidden ? "border-black/20 bg-neutral-100" : "border-black/10 bg-white"} p-3 rounded-md hover:bg-black/[0.02]`} data-testid={`case-row-${c.slug}`}>
       <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-neutral-400 hover:text-black transition-colors" title="Arrastar para reordenar" data-testid={`case-drag-${c.slug}`}>
         <GripVertical className="w-4 h-4" />
       </button>
       <div className={`w-24 h-16 bg-neutral-200 overflow-hidden rounded relative ${hidden ? "opacity-50" : ""}`}>
-        {c.cover && <img src={resolveSrc(c.cover)} alt={c.cover_alt || ""} className="w-full h-full object-cover" />}
+        {c.cover && <img src={resolveSrc(c.cover)} alt={c.cover_alt || ""} className={`w-full h-full object-cover ${inImpl ? "grayscale opacity-70" : ""}`} />}
         {hidden && <span className="absolute inset-0 bg-black/40 flex items-center justify-center"><EyeOff className="w-4 h-4 text-white" /></span>}
+        {inImpl && !hidden && <span className="absolute top-0.5 left-0.5 text-[8px] font-bold text-white px-1 py-0.5 rounded uppercase" style={{ backgroundColor: "#5B0F1A" }}>impl.</span>}
       </div>
       <div className="flex-1 min-w-0">
         <div className={`font-semibold truncate ${hidden ? "text-neutral-500" : ""}`}>{c.title}</div>
@@ -73,12 +75,19 @@ function SortableCaseRow({ c, onEdit, onRemove, onToggleHidden }) {
           {c.developer} · {c.year} · {c.city}/{c.state}
           {c.featured && <span className="ml-2 text-accent-orange">★ destaque</span>}
           {hidden && <span className="ml-2 text-neutral-500 uppercase tracking-widest text-[10px]">· oculto</span>}
+          {inImpl && <span className="ml-2 uppercase tracking-widest text-[10px]" style={{ color: "#5B0F1A" }}>· em implementação</span>}
         </div>
       </div>
       <button onClick={onToggleHidden} data-testid={`case-toggle-hidden-${c.slug}`}
         title={hidden ? "Case oculto — clique para mostrar no site" : "Ocultar do site (mantém no CMS)"}
         className={`text-xs border px-3 py-1.5 rounded transition-colors ${hidden ? "border-black/20 text-neutral-500 hover:bg-black/5" : "border-black/15 hover:bg-black/5"}`}>
         {hidden ? <EyeOff className="w-4 h-4 inline" /> : <Eye className="w-4 h-4 inline" />}
+      </button>
+      <button onClick={onToggleImpl} data-testid={`case-toggle-impl-${c.slug}`}
+        title={inImpl ? "Em implementação — clique para liberar como case público" : "Marcar como 'em implementação' (não clicável no site, selo vinho)"}
+        className={`text-xs border px-3 py-1.5 rounded transition-colors ${inImpl ? "text-white" : "border-black/15 hover:bg-black/5"}`}
+        style={inImpl ? { backgroundColor: "#5B0F1A", borderColor: "#5B0F1A" } : undefined}>
+        <Wrench className="w-4 h-4 inline" />
       </button>
       <button onClick={onEdit} className="text-xs border border-black/15 px-3 py-1.5 rounded hover:bg-black/5 transition-colors" data-testid={`case-edit-${c.slug}`}><Edit className="w-3 h-3 inline" /> Editar</button>
       <button onClick={onRemove} className="text-xs text-red-500 px-3 py-1.5 hover:bg-red-50 rounded transition-colors"><Trash2 className="w-3 h-3 inline" /></button>
@@ -115,6 +124,18 @@ export function CasesList() {
     }
   };
 
+  const toggleImpl = async (c) => {
+    const next = !c.is_in_implementation;
+    setItems((arr) => arr.map((it) => it.id === c.id ? { ...it, is_in_implementation: next } : it));
+    try {
+      await api.put(`/admin/cases/${c.id}`, { ...c, is_in_implementation: next });
+      toast.success(next ? "Case marcado como 'em implementação'." : "Case liberado (não é mais 'em implementação').");
+    } catch {
+      setItems((arr) => arr.map((it) => it.id === c.id ? { ...it, is_in_implementation: !next } : it));
+      toast.error("Não foi possível alterar o estado.");
+    }
+  };
+
   const handleReorder = async (e) => {
     const { active, over } = e;
     if (!over || active.id === over.id) return;
@@ -142,7 +163,7 @@ export function CasesList() {
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             <div className="space-y-2" data-testid="cases-list">
               {items.map((c) => (
-                <SortableCaseRow key={c.id} c={c} onEdit={() => navigate(`/admin/cases/${c.id}`)} onRemove={() => remove(c.id)} onToggleHidden={() => toggleHidden(c)} />
+                <SortableCaseRow key={c.id} c={c} onEdit={() => navigate(`/admin/cases/${c.id}`)} onRemove={() => remove(c.id)} onToggleHidden={() => toggleHidden(c)} onToggleImpl={() => toggleImpl(c)} />
               ))}
               {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum case ainda. Use &quot;Importar conteúdo inicial&quot; no dashboard.</div>}
             </div>
@@ -330,6 +351,7 @@ export function CaseEditor() {
 
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.featured} onChange={(e) => upd("featured", e.target.checked)} data-testid="case-featured" /> Marcar como case em destaque na Home</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_hidden} onChange={(e) => upd("is_hidden", e.target.checked)} data-testid="case-hidden" /> <span className="inline-flex items-center gap-1"><span aria-hidden>👁️</span> Esconder do site (mantém no CMS, não aparece publicamente)</span></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_in_implementation} onChange={(e) => upd("is_in_implementation", e.target.checked)} data-testid="case-in-implementation" /> <span className="inline-flex items-center gap-1"><Wrench className="w-3.5 h-3.5" style={{ color: "#5B0F1A" }} /> Em implementação (mostra selo vinho, thumb com filtro esmaecido, não clicável)</span></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!item.is_classic} onChange={(e) => upd("is_classic", e.target.checked)} data-testid="case-classic" /> <span className="inline-flex items-center gap-1"><span className="text-accent-yellow">👑</span> Clássicos Places (mostra coroa dourada no thumb)</span></label>
 
           <div>

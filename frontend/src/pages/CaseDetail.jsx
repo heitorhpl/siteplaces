@@ -9,6 +9,7 @@ import SEO from "@/components/places/SEO";
 import VideoEmbed from "@/components/places/VideoEmbed";
 import ContentBlocks from "@/components/places/ContentBlocks";
 import ClassicBadge from "@/components/places/ClassicBadge";
+import { ImplementationWrapper } from "@/components/places/InImplementationBadge";
 import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { Sparkles, ChevronRight, Loader2, Quote as QuoteIcon } from "lucide-react";
 import axios from "axios";
@@ -332,17 +333,19 @@ export default function CaseDetail() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {nextProjects.map((n, i) => (
                 <Reveal key={n.slug} delay={i * 0.05}>
-                  <Link to={`/cases/${n.slug}`} className="group block" data-testid={`next-case-${n.slug}`}>
-                    <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
-                      <ClassicBadge show={!!n.is_classic} size="sm" />
-                      <img src={n.cover} alt={n.title} title={n.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                    </div>
-                    <div className="pt-3">
-                      <div className="text-[10px] uppercase tracking-widest text-neutral-500">{n.developer}</div>
-                      <div className="font-display text-lg md:text-xl leading-tight mt-1">{n.title}</div>
-                      <div className="text-[11px] text-neutral-500 mt-0.5">{n.city}/{n.state} · {n.year}</div>
-                    </div>
-                  </Link>
+                  <ImplementationWrapper active={!!n.is_in_implementation} badgeSize="sm">
+                    <Link to={`/cases/${n.slug}`} className="group block" data-testid={`next-case-${n.slug}`}>
+                      <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
+                        <ClassicBadge show={!!n.is_classic} size="sm" />
+                        <img src={n.cover} alt={n.title} title={n.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                      </div>
+                      <div className="pt-3">
+                        <div className="text-[10px] uppercase tracking-widest text-neutral-500">{n.developer}</div>
+                        <div className="font-display text-lg md:text-xl leading-tight mt-1">{n.title}</div>
+                        <div className="text-[11px] text-neutral-500 mt-0.5">{n.city}/{n.state} · {n.year}</div>
+                      </div>
+                    </Link>
+                  </ImplementationWrapper>
                 </Reveal>
               ))}
             </div>

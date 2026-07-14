@@ -170,3 +170,9 @@ html { scroll-behavior: smooth; }
 /* Deliveries — allow CSS variable override for bullet color coming from the CMS section_styles.deliveries_bullet_color */
 .case-deliveries-rich ul li::before,
 .case-deliveries-rich ol li::before { color: var(--case-bullet, var(--accent-orange)); }
+
+/* Cases marked "em implementação" — subtle washed effect on the thumb.
+   Uses a CSS class on the wrapper so the card content (title, developer) stays
+   fully readable while the image is dimmed. */
+.case-in-impl img { filter: grayscale(60%) brightness(0.95); opacity: 0.7; }
+.case-in-impl .aspect-\[4\/3\], .case-in-impl .aspect-\[16\/9\] { background-color: #f0e7e7; }

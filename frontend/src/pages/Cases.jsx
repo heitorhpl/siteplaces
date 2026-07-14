@@ -6,6 +6,7 @@ import Reveal from "@/components/places/Reveal";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
 import ClassicBadge from "@/components/places/ClassicBadge";
+import { ImplementationWrapper } from "@/components/places/InImplementationBadge";
 import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 import { Search, X, Grid2x2, Grid3x3, LayoutGrid, LayoutList } from "lucide-react";
 
@@ -168,27 +169,31 @@ export default function Cases() {
 
           {showFeatured && (
             <Reveal>
-              <Link to={`/cases/${first.slug}`} onClick={saveScrollAndGo} className="group block relative aspect-[4/3] md:aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
-                <ClassicBadge show={!!first.is_classic} size="lg" />
-                <img src={first.cover} alt={first.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl"><div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{(first.categories || []).join(" · ")}</div><div className="font-display text-3xl md:text-5xl">{first.title}</div><div className="text-sm opacity-80 mt-1">{first.developer} · {first.city}/{first.state} · {first.year}</div></div>
-              </Link>
+              <ImplementationWrapper active={!!first.is_in_implementation} badgeSize="lg">
+                <Link to={`/cases/${first.slug}`} onClick={saveScrollAndGo} className="group block relative aspect-[4/3] md:aspect-[16/9] overflow-hidden mb-6" data-testid={`case-feat-${first.slug}`}>
+                  <ClassicBadge show={!!first.is_classic} size="lg" />
+                  <img src={first.cover} alt={first.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                  <div className="absolute bottom-0 left-0 p-6 md:p-10 text-white max-w-3xl"><div className="text-xs uppercase tracking-widest mb-2 text-accent-yellow">{(first.categories || []).join(" · ")}</div><div className="font-display text-3xl md:text-5xl">{first.title}</div><div className="text-sm opacity-80 mt-1">{first.developer} · {first.city}/{first.state} · {first.year}</div></div>
+                </Link>
+              </ImplementationWrapper>
             </Reveal>
           )}
 
           <div className={`grid gap-6 ${gridCls}`} data-testid="cases-grid">
             {gridItems.map((c, i) => (
               <Reveal key={c.slug} delay={i * 0.05}>
-                <Link to={`/cases/${c.slug}`} onClick={saveScrollAndGo} className="group block" data-testid={`case-${c.slug}`}>
-                  <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
-                    <ClassicBadge show={!!c.is_classic} size="sm" />
-                    <img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  </div>
-                  <div className="pt-4 flex flex-wrap gap-2"><span className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</span><span className="text-xs text-neutral-400">· {c.year} · {c.city}/{c.state}</span></div>
-                  <div className="font-display text-2xl mt-1">{c.title}</div>
-                  <div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")}</div>
-                </Link>
+                <ImplementationWrapper active={!!c.is_in_implementation} badgeSize="sm">
+                  <Link to={`/cases/${c.slug}`} onClick={saveScrollAndGo} className="group block" data-testid={`case-${c.slug}`}>
+                    <div className="aspect-[4/3] overflow-hidden bg-neutral-200 relative">
+                      <ClassicBadge show={!!c.is_classic} size="sm" />
+                      <img src={c.cover} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                    </div>
+                    <div className="pt-4 flex flex-wrap gap-2"><span className="text-xs uppercase tracking-widest text-neutral-500">{c.developer}</span><span className="text-xs text-neutral-400">· {c.year} · {c.city}/{c.state}</span></div>
+                    <div className="font-display text-2xl mt-1">{c.title}</div>
+                    <div className="text-xs text-neutral-500 mt-1">{(c.categories || []).join(" · ")}</div>
+                  </Link>
+                </ImplementationWrapper>
               </Reveal>
             ))}
           </div>
