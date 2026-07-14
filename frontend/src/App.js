@@ -45,14 +45,16 @@ function LegacyRedirect({ to }) {
   return <Navigate to={`/${DEFAULT_LOCALE.prefix}${to}${search}${hash}`} replace />;
 }
 
-/** Regional slug groups — we accept BOTH the canonical BR slugs AND their
- * localized aliases (contacto/contato, projetos/cases/casos, servicios/servicos).
+/** Regional slug groups — accept BOTH the canonical BR slugs AND their localized
+ * aliases (including the EN ones so the /en/* prefix reaches the right page).
  * This gives clean regional URLs while keeping a single React tree. */
 const CASES_SLUGS   = ["cases", "projetos", "casos"];
-const SERVICES_SLUGS = ["servicos", "servicios"];
-const CONTACT_SLUGS = ["contato", "contacto"];
-const CAREERS_SLUGS = ["carreiras", "carreras"];
-const PRIVACY_SLUGS = ["privacidade", "privacidad"];
+const SERVICES_SLUGS = ["servicos", "servicios", "services"];
+const SOBRE_SLUGS = ["sobre", "about"];
+const CONTACT_SLUGS = ["contato", "contacto", "contact"];
+const CAREERS_SLUGS = ["carreiras", "carreras", "careers"];
+const PRIVACY_SLUGS = ["privacidade", "privacidad", "privacy"];
+const TIMELINE_SLUGS = ["38-anos", "38-years"];
 
 function App() {
   return (
@@ -71,7 +73,7 @@ function App() {
               {LOCALE_PREFIXES.map((prefix) => (
                 <Route key={`loc-${prefix}`} path={`/${prefix}/*`} element={<Layout />}>
                   <Route index element={<Home />} />
-                  <Route path="sobre" element={<Sobre />} />
+                  {SOBRE_SLUGS.map((s) => (<Route key={`ab-${prefix}-${s}`} path={s} element={<Sobre />} />))}
                   {SERVICES_SLUGS.map((s) => (<Route key={`sv-${prefix}-${s}`} path={s} element={<Servicos />} />))}
                   {CASES_SLUGS.map((s) => (<Route key={`c-${prefix}-${s}`} path={s} element={<Cases />} />))}
                   {CASES_SLUGS.map((s) => (<Route key={`cs-${prefix}-${s}`} path={`${s}/:slug`} element={<CaseDetail />} />))}
@@ -79,7 +81,7 @@ function App() {
                   <Route path="insights/:slug" element={<InsightDetail />} />
                   {CAREERS_SLUGS.map((s) => (<Route key={`k-${prefix}-${s}`} path={s} element={<Carreiras />} />))}
                   {CONTACT_SLUGS.map((s) => (<Route key={`ct-${prefix}-${s}`} path={s} element={<Contato />} />))}
-                  <Route path="38-anos" element={<Timeline38Page />} />
+                  {TIMELINE_SLUGS.map((s) => (<Route key={`t-${prefix}-${s}`} path={s} element={<Timeline38Page />} />))}
                   {PRIVACY_SLUGS.map((s) => (<Route key={`p-${prefix}-${s}`} path={s} element={<Privacidade />} />))}
                   <Route path="*" element={<NotFound />} />
                 </Route>

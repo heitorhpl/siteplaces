@@ -1,0 +1,23 @@
+{
+  "summary": "Iteration 31 — Retest of the sole regression from iter30 (EN routing 404s). ALL FIXED. Verified: (1) 9/9 EN routes now render correct components without NotFound: /en (Home h1='Seu empreendimento...'), /en/about (Sobre h1='Um legado imobiliário'), /en/services (Servicos h1='End-to-end solutions for developers.'), /en/cases (Cases h1='Explore our case portfolio.'), /en/careers (Carreiras h1='Venha ser Placer...'), /en/contact (Contato h1='Vem conhecer'), /en/privacy (Privacidade h1='Política de Privacidade'), /en/38-years (Timeline38Page h1='38 anos'), /en/insights (Insights h1='Get inspired by our insights.'). Global <title> still uniformly 'Places · Real Estate Marketing Agency' (regression from iter30 preserved). (2) useLangKV overlay works — /en/about renders 'Four pillars of Value Placemaking' from sobre.translations.en.pillars_title KV; /pt-br/sobre renders PT fallback 'Quatro pilares'. (3) Header language selector [data-testid=lang-selector] is a native <select> with options PT/EN/ES. Switching to EN from /pt-br/sobre → /en/about (PASS), /pt-br/carreiras → /en/careers (PASS), /pt-br/contato → /en/contact (PASS), /pt-br/servicos → /en/services (PASS). None hit NotFound. Iter30 regression is fully closed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "App.js still hardcodes slug arrays (SOBRE_SLUGS/SERVICES_SLUGS/CASES_SLUGS/CONTACT_SLUGS/CAREERS_SLUGS/PRIVACY_SLUGS/TIMELINE_SLUGS) which duplicate ROUTE_MAP in locales.js. The fix works but this split-source-of-truth is fragile — a future ROUTE_MAP change (e.g., ES slug rename) will regress silently. Recommended refactor: derive Route registrations by iterating LOCALE_PREFIXES × ROUTE_MAP entries. Non-blocking, technical debt only.",
+    "Fallback behavior: pages without EN translations in KV still render PT content under /en/* (e.g., /en/careers shows 'Venha ser Placer', /en/privacy shows 'Política de Privacidade', /en/38-years shows '38 anos construindo o futuro do marketing imobiliário'). That is by design (useLangKV fallback to PT) but content team should add EN copies for those keys to complete the localization."
+  ],
+  "updated_files": ["/app/test_reports/iteration_31.json"],
+  "success_rate": {"backend": "n/a (frontend-only)", "frontend": "100% (9/9 routes render, 4/4 lang-switch, overlay + fallback both correct)"},
+  "test_credentials": "TEST_SESSION_bc27f040c4be (still valid)",
+  "seed_data_creation": "Existing seed from iter30 still present in Mongo — verified /api/content/kv/sobre still returns {pillars_eyebrow, pillars_title:'Quatro pilares', translations.en.pillars_title:'Four pillars of Value Placemaking'}. Also confirmed contact_extras hero_title='Vem conhecer' still rendering. No new seed created.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "iter30 blocker (EN routing 404) fully resolved by App.js SOBRE_SLUGS/TIMELINE_SLUGS additions + extending SERVICES/CONTACT/CAREERS/PRIVACY slug arrays with EN aliases. The entire iter28-30 batch is now green. Careers still has no active job seeded — ApplyModal E2E still untested (SKIP, not FAIL). Preview URL is behind Cloudflare bot check; hitting KV endpoints too rapidly triggers 429 rate-limit and eventually a challenge page — pace tests with ≥1s gaps between goto() calls.",
+  "rca of the issue": "N/A — regression fixed. Root cause (single-source-of-truth violation between App.js slug arrays and locales.js ROUTE_MAP) still stands as tech-debt code-review item."
+}
