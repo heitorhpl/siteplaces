@@ -1309,7 +1309,14 @@ async def robots_txt_api(request: Request):
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    # CORS_ORIGINS env: comma-separated list of explicit origins that get
+    # allowed IN ADDITION TO the regex below. When `allow_credentials=True`,
+    # the response MUST echo back the exact Origin (not `*`) or the browser
+    # rejects the request. The regex covers the Places production domain, all
+    # Emergent-managed subdomains (preview + deploy) and local dev — so the
+    # Google Auth callback works out-of-the-box after any custom-domain change.
+    allow_origins=[o.strip() for o in os.environ.get('CORS_ORIGINS', '').split(',') if o.strip() and o.strip() != '*'],
+    allow_origin_regex=r"^https?://(localhost(:\d+)?|127\.0\.0\.1(:\d+)?|(.+\.)?agenciaplaces\.com\.br|(.+\.)?emergent\.host|(.+\.)?emergentagent\.com)$",
     allow_methods=["*"],
     allow_headers=["*"],
 )
