@@ -32,8 +32,11 @@ export default function Home() {
         <AnimatedBlob className="bg-accent-orange bottom-0 right-0 w-[500px] h-[500px] opacity-30" delay={3} />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9 }}>
-            <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-neutral-500 mb-6">
-              <span className="w-8 h-px bg-black/30" /> The Real Estate Legacy <span className="px-2 py-0.5 bg-black text-white text-[10px]">Google Partner</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-widest text-neutral-500 mb-6">
+              <span className="w-8 h-px bg-black/30" />
+              <span className="text-black font-semibold">BRANDING E MARKETING IMOBILIÁRIO</span>
+              <span className="px-2 py-0.5 bg-black text-white text-[10px]">Google Partner</span>
+              <span className="text-neutral-500">The Real Estate Legacy</span>
             </div>
             <RotatingHero
               items={home_sections?.hero_rotation || []}

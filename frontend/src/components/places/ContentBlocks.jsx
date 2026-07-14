@@ -138,7 +138,7 @@ export default function ContentBlocks({ blocks }) {
             // aspect (video = 16/9; images use naturalWidth/Height via onLoad) and
             // set flex-grow proportional so rows expand to full width.
             return (
-              <div key={b.id || i} style={gap} className="flex flex-wrap gap-2" data-testid={`cb-gallery-${i}`}>
+              <div key={b.id || i} style={gap} className="flex flex-wrap gap-2 justify-start" data-testid={`cb-gallery-${i}`}>
                 {items.map((it, k) => {
                   if (!it || !it.src) return null;
                   const isVideo = it.kind === "video" || isVideoUrl(it.src);
@@ -151,12 +151,6 @@ export default function ContentBlocks({ blocks }) {
                     />
                   );
                 })}
-                {/* Ghost item — absorbs whitespace on the LAST row so orphaned
-                    items stay at their natural size (flex-basis) instead of
-                    stretching to fill the whole row width. Uses a huge flex-grow
-                    so it dominates over the per-item ratio-based grow on rows
-                    that don't already fill 100%. */}
-                <div aria-hidden style={{ flex: "999 0 0", height: 0 }} />
               </div>
             );
           }
@@ -176,13 +170,14 @@ export default function ContentBlocks({ blocks }) {
  */
 function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
   const [ratio, setRatio] = React.useState(isVideo ? 16 / 9 : 4 / 3);
-  const targetH = 240; // px — grows on wide screens, shrinks on mobile via CSS
-  // flex: <grow> <shrink> <basis>
-  //   grow=ratio → items with wider aspect take more space
-  //   shrink=1   → allow shrinking on very small screens
-  //   basis=ratio*targetH → natural width at target height
-  const flex = `${ratio} 1 ${Math.round(ratio * targetH)}px`;
-  const boxStyle = { flex, height: `min(${targetH}px, 32vh)`, minWidth: 120 };
+  const targetH = 240;
+  // Consistent-size gallery: every item is rendered at its natural aspect × targetH,
+  // with NO flex-grow. This guarantees every row (including the last orphan row)
+  // has items at exactly the same visual height and each item is at its natural
+  // width — no stretching, no shrinking. Rows may leave a small right gap when
+  // the aspects don't sum to 100% — that is acceptable (and consistent across rows).
+  const basisPx = Math.round(ratio * targetH);
+  const boxStyle = { flex: `0 0 ${basisPx}px`, width: `${basisPx}px`, height: `min(${targetH}px, 32vh)`, minWidth: 120 };
 
   if (isVideo) {
     return (
@@ -195,7 +190,7 @@ function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
     <button
       type="button"
       onClick={() => onOpenLightbox(item.src, item.alt || "")}
-      className="group overflow-hidden bg-neutral-100 rounded-sm"
+      className="group overflow-hidden bg-neutral-100 rounded-sm relative"
       style={boxStyle}
       title={item.alt || ""}
       data-testid="cb-gallery-item"
@@ -210,7 +205,9 @@ function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
           const h = e.currentTarget.naturalHeight;
           if (w && h) setRatio(w / h);
         }}
-        className="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
+        // object-contain preserves the full image (no cropping on portraits) — Places
+        // brief asked for the tall "Aldeia do Vale" photos to render intact.
+        className="w-full h-full object-contain block transition-transform duration-500 group-hover:scale-[1.02]"
       />
     </button>
   );

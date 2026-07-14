@@ -7,10 +7,12 @@ import VideoEmbed from "@/components/places/VideoEmbed";
 import SEO from "@/components/places/SEO";
 import ApplyModal from "@/components/places/ApplyModal";
 import { useLang } from "@/lib/lang";
+import { useLangKV } from "@/lib/useLangKV";
 import { pickLangObj, TRANSLATABLE_FIELDS } from "@/lib/pickLang";
 
 export default function Carreiras() {
-  const { jobs: RAW_JOBS = [], careers_videos = [], careers_config = {} } = useContent();
+  const { jobs: RAW_JOBS = [], careers_videos = [] } = useContent();
+  const careers_config = useLangKV("careers_config") || {};
   const { lang } = useLang();
   const jobs = React.useMemo(
     () => (RAW_JOBS || []).map((j) => pickLangObj(j, lang, TRANSLATABLE_FIELDS.job)),

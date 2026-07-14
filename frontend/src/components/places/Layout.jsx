@@ -10,16 +10,16 @@ import Popups from "./Popups";
 import BackToTop from "./BackToTop";
 import CommandPalette from "./CommandPalette";
 import SmoothScroll from "./SmoothScroll";
+import ScrollToTop from "./ScrollToTop";
 import ChatBubble from "./ChatBubble";
 
 export default function Layout() {
   const [cmdOpen, setCmdOpen] = useState(false);
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   return (
     <>
       <SmoothScroll />
+      <ScrollToTop />
       <Header onOpenCommand={() => setCmdOpen(true)} />
       <main className="min-h-screen">
         <Outlet />

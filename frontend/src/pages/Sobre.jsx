@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import DOMPurify from "dompurify";
 import Reveal from "@/components/places/Reveal";
+import { useLangKV } from "@/lib/useLangKV";
 import CountUp from "@/components/places/CountUp";
 import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
@@ -26,7 +27,8 @@ function isoToFlag(iso2) {
 
 export default function Sobre() {
   // Auto-compute Brazil map state counts from HISTORY (city format: "Cidade/UF")
-  const { pillars: PILLARS, team: TEAM, founders: FOUNDERS_COLL = [], reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre: SO = {}, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
+  const { pillars: PILLARS, team: TEAM, founders: FOUNDERS_COLL = [], reasons: REASONS, stats: STATS, history: HISTORY, home_sections, sobre_videos: sobreVideos = [], certifications = [], brazil_states_map = {}, international_presence = {}, pillar_icons = {} } = useContent();
+  const SO = useLangKV("sobre") || {};
   const computedStates = useMemo(() => {
     const counts = {};
     for (const h of (HISTORY || [])) {
@@ -54,6 +56,12 @@ export default function Sobre() {
     if (year === "anterior" && h.year >= 2020) return false;
     if (kw && !`${h.developer} ${h.project} ${h.city} ${h.type} ${(h.types || []).join(" ")}`.toLowerCase().includes(kw.toLowerCase())) return false;
     return true;
+  }).sort((a, b) => {
+    // Newest year first, then alphabetical within each year (by project name, fallback to developer).
+    if (a.year !== b.year) return (b.year || 0) - (a.year || 0);
+    const an = String(a.project || a.developer || "").toLocaleLowerCase("pt-BR");
+    const bn = String(b.project || b.developer || "").toLocaleLowerCase("pt-BR");
+    return an.localeCompare(bn, "pt-BR", { sensitivity: "base" });
   }), [year, kw, HISTORY]);
 
   // Sum of cities and projects for the current filter — displayed as a discreet counter.
@@ -112,7 +120,7 @@ export default function Sobre() {
           {sobreVideos.length > 0 && (
             <Reveal delay={0.25}>
               <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="sobre-videos">
-                {sobreVideos.slice(0, 3).map((v, i) => (
+                {sobreVideos.map((v, i) => (
                   <div key={`${v.title}-${i}`} data-testid={`sobre-video-${i}`}>
                     {v.url && (v.url.startsWith("/api/media/") || /youtube|youtu\.be|vimeo/i.test(v.url) || /\.(mp4|webm|mov)/i.test(v.url)) ? (
                       <div>
@@ -150,7 +158,7 @@ export default function Sobre() {
       {/* PILARES */}
       <section className="theme-dark py-24 md:py-32 grain relative overflow-hidden">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{SO.pillars_eyebrow || "Nosso Método"}</div><h2 className="font-display text-4xl md:text-6xl mb-16 max-w-3xl">{SO.pillars_title || "Quatro pilares da Construção de Valor do Lugar."}</h2></Reveal>
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(SO.pillars_eyebrow || "Nosso Método", { ALLOWED_TAGS: ["b","strong","em","i","u","span"], ALLOWED_ATTR: ["class","style"] }) }} /><h2 className="font-display text-4xl md:text-6xl mb-16 max-w-3xl" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(SO.pillars_title || "Quatro pilares da Construção de Valor do Lugar.", { ALLOWED_TAGS: ["b","strong","em","i","u","span"], ALLOWED_ATTR: ["class","style"] }) }} /></Reveal>
           <div className="grid md:grid-cols-2 gap-6">
             {PILLARS.map((p, i) => {
               const ICONS = { compass: Compass, lightbulb: Lightbulb, target: Target, rocket: Rocket, award: Award, mapPin: MapPin };

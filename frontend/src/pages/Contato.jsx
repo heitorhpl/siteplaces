@@ -6,6 +6,7 @@ import AnimatedBlob from "@/components/places/AnimatedBlob";
 import SEO from "@/components/places/SEO";
 import { useContent } from "@/lib/content";
 import { useLang } from "@/lib/lang";
+import { useLangKV } from "@/lib/useLangKV";
 import { detectLocaleFromPath } from "@/lib/locales";
 import { MessageCircle, Send, MapPin } from "lucide-react";
 
@@ -16,8 +17,20 @@ const maskPhone = (v) => {
 };
 
 export default function Contato() {
-  const { site: SITE, services: SERVICES, contact_extras: CX = {} } = useContent();
+  const { site: SITE, services: SERVICES, presence_extended: PE_RAW = {} } = useContent();
+  const CX = useLangKV("contact_extras") || {};
+  const PE = PE_RAW || {};
   const { t } = useLang();
+  // Prefer CMS-managed `presence_extended` (Onde estamos / Onde já fomos / Internacional).
+  // Falls back to the static SITE.presence array if the KV is empty. Both shapes accept
+  // string arrays like ["SP","MG","GO"].
+  const presenceActive = (Array.isArray(PE.active) && PE.active.length ? PE.active : SITE.presence.active) || [];
+  const presencePast = (Array.isArray(PE.past) && PE.past.length ? PE.past : SITE.presence.past) || [];
+  const presenceIntl = (Array.isArray(PE.international) && PE.international.length ? PE.international : SITE.presence.international) || [];
+  // Editable hero titles for the Contato page (CMS: contact_extras.hero / subhero / hero_success).
+  const contactHeroTitle = CX.hero_title || t.pages?.contatoTitle || SITE.i18n?.[t?.lang]?.contact?.hero || "Venha tomar um café.";
+  const contactHeroSubtitle = CX.hero_subtitle || t.pages?.contatoSubtitle || "Vamos tornar o seu produto imobiliário mais forte para o mercado?";
+  const contactSuccessTitle = CX.success_title || "Te esperamos para um café.";
   const [sp] = useSearchParams();
   const [form, setForm] = useState({ name: "", email: "", phone: "", company: "", intent: sp.get("intent") === "partner" ? "Quero ser parceiro" : "Quero ser cliente", service: sp.get("service") || "", message: "", lgpd: false });
   const [errors, setErrors] = useState({});
@@ -83,7 +96,7 @@ export default function Contato() {
       <section className="theme-light pt-36 pb-16 md:pt-44 grain relative overflow-hidden">
         <AnimatedBlob className="bg-accent-orange top-10 right-0 w-[400px] h-[400px] opacity-30" />
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative">
-          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{t.pages?.contatoEyebrow || "Contato"}</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]">{t.pages?.contatoTitle || "Venha tomar um café."}</h1><p className="mt-6 max-w-xl text-lg text-neutral-700">{t.pages?.contatoSubtitle || "Vamos tornar o seu produto imobiliário mais forte para o mercado?"}</p></Reveal>
+          <Reveal><div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">{t.pages?.contatoEyebrow || "Contato"}</div><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95]" data-testid="contact-hero-title">{contactHeroTitle}</h1><p className="mt-6 max-w-xl text-lg text-neutral-700" data-testid="contact-hero-subtitle">{contactHeroSubtitle}</p></Reveal>
         </div>
       </section>
 
@@ -92,7 +105,7 @@ export default function Contato() {
           <Reveal>
             <div className="text-xs uppercase tracking-widest text-neutral-500 mb-4">Onde estamos</div>
             <div className="space-y-6">{SITE.units.map((u) => (<div key={u.city} className="flex gap-3 border-b border-black/10 pb-4"><MapPin className="w-5 h-5 text-accent-green flex-shrink-0 mt-1" /><div><div className="font-semibold">{u.city}/{u.state} {u.role !== "Unidade" && <span className="text-xs text-accent-orange">— {u.role}</span>}</div><div className="text-xs text-neutral-600 mt-1">{u.address}</div><div className="text-xs text-neutral-600">{u.phone}</div></div></div>))}</div>
-            <div className="mt-8"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Atuação</div><div className="text-sm"><strong>Onde já fomos:</strong> {SITE.presence.past.join(", ")}</div><div className="text-sm mt-2"><strong>Internacional:</strong> {SITE.presence.international.join(", ")}</div></div>
+            <div className="mt-8" data-testid="contact-presence"><div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">Atuação</div><div className="text-sm" data-testid="contact-presence-past"><strong>Onde já fomos:</strong> {presencePast.join(", ")}</div><div className="text-sm mt-2" data-testid="contact-presence-international"><strong>Internacional:</strong> {presenceIntl.join(", ")}</div></div>
             <a href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener noreferrer" data-testid="contact-whatsapp-direct" className="mt-8 inline-flex items-center gap-2 bg-accent-green text-black btn-sharp rounded-full hover:bg-accent-yellow transition-colors"><MessageCircle className="w-4 h-4" /> WhatsApp direto</a>
           </Reveal>
 
@@ -122,7 +135,7 @@ export default function Contato() {
           <div className="max-w-[1440px] mx-auto px-6 md:px-12">
             <Reveal>
               <div className="text-xs uppercase tracking-widest text-neutral-500 mb-3">{t.sections?.ourHQ || "Nossa sede"}</div>
-              <h2 className="font-display text-3xl md:text-5xl mb-10 leading-tight">{t.sections?.ourHQHeadline || "Te esperamos para um café."}</h2>
+              <h2 className="font-display text-3xl md:text-5xl mb-10 leading-tight" data-testid="contact-success-title">{contactSuccessTitle}</h2>
             </Reveal>
             <div className="grid md:grid-cols-12 gap-4 md:gap-6">
               {CX.google_maps_embed && (

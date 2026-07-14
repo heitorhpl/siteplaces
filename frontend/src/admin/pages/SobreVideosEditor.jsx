@@ -15,12 +15,12 @@ export default function SobreVideosEditor() {
   }, []);
 
   const upd = (i, k, v) => setItems((arr) => { const a = [...arr]; a[i] = { ...a[i], [k]: v }; return a; });
-  const add = () => setItems((arr) => arr.length >= 6 ? arr : [...arr, { title: "", poster: "", url: "" }]);
+  const add = () => setItems((arr) => [...arr, { title: "", poster: "", url: "" }]);
   const remove = (i) => setItems((arr) => arr.filter((_, j) => j !== i));
 
   const save = async () => {
     setSaving(true);
-    try { await api.put("/content/kv/sobre_videos", { value: items.slice(0, 6) }); toast.success("Vídeos da Sobre salvos."); }
+    try { await api.put("/content/kv/sobre_videos", { value: items }); toast.success("Vídeos da Sobre salvos."); }
     catch { toast.error("Erro ao salvar."); }
     finally { setSaving(false); }
   };
@@ -37,8 +37,8 @@ export default function SobreVideosEditor() {
 
       <section className="border border-black/10 p-5 rounded">
         <div className="flex justify-between items-center mb-4">
-          <div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Vídeos ({items.length} / 3 recomendados)</div>
-          <button onClick={add} disabled={items.length >= 6} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold disabled:opacity-50" data-testid="sobre-video-add"><Plus className="w-3 h-3 inline" /> Adicionar</button>
+          <div className="font-semibold text-sm uppercase tracking-widest text-neutral-700">Vídeos ({items.length}) · 3 por linha</div>
+          <button onClick={add} className="text-xs bg-accent-yellow px-3 py-1 rounded-full font-semibold" data-testid="sobre-video-add"><Plus className="w-3 h-3 inline" /> Adicionar</button>
         </div>
         <div className="grid md:grid-cols-2 gap-4">
           {items.map((v, i) => (

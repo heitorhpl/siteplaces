@@ -65,7 +65,9 @@ export default function ClientsCarousel({ CLIENTS = [], home_sections = {}, tSec
                   {c.logo ? (
                     <img src={c.logo.startsWith("http") ? c.logo : `${process.env.REACT_APP_BACKEND_URL}${c.logo}`} alt={c.name} loading="lazy" className="max-h-10 md:max-h-12 max-w-[80%] object-contain filter brightness-0 invert opacity-70 group-hover:opacity-100 group-hover:filter-none transition" />
                   ) : (
-                    <span className="text-xs text-neutral-400 group-hover:text-white transition">{c.name}</span>
+                    // No logo image → render the client name with the same visual weight
+                    // as the logo images (filter brightness-0 invert makes logos white).
+                    <span className="font-display font-semibold text-sm md:text-base text-white/70 group-hover:text-white transition tracking-tight" data-testid={`client-name-${i}`}>{c.name}</span>
                   )}
                 </div>
               ))}

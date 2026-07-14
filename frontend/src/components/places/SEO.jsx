@@ -49,10 +49,17 @@ export default function SEO({
   })();
 
   const g = seo; // global SEO
+  // User request: ALL pages must use the same <title> as the home page. When
+  // `home_title_all_pages` is enabled (default true), we ignore per-page titles
+  // and render `home_title`. If disabled, fall back to the previous template
+  // behaviour for finer per-page control.
+  const homeTitleAll = g.home_title_all_pages !== false;
+  const homeTitle = g.home_title || g.default_title || "Places · Branding e Marketing Imobiliário · The Real Estate Legacy";
   const template = g.title_template || "%s | Places";
-  const finalTitle = title
+  const perPageTitle = title
     ? (template.includes("%s") ? template.replace("%s", title) : `${title} | ${g.site_name || "Places"}`)
-    : (g.default_title || "Places · Real Estate Marketing Agency");
+    : homeTitle;
+  const finalTitle = homeTitleAll ? homeTitle : perPageTitle;
   const finalDesc = description || g.default_description || "";
   const finalImage = image || g.default_og_image || branding?.logo_url || "";
   // siteUrl priority: env PUBLIC_SITE_URL → CMS seo.site_url → current origin
@@ -132,7 +139,50 @@ export default function SEO({
     })),
   } : null;
 
-  const lds = [websiteLd, orgLd, articleLd, breadcrumbsLd, jsonLd].filter(Boolean);
+  // JSON-LD: LocalBusiness — richer than Organization for a physical HQ.
+  const localBusinessLd = g.enable_jsonld_localbusiness !== false ? {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "@id": `${siteUrl}#business`,
+    name: g.organization_name || "Places",
+    image: g.organization_logo || branding?.logo_url || finalImage || undefined,
+    url: siteUrl || undefined,
+    telephone: site.whatsapp ? `+${site.whatsapp}` : undefined,
+    email: site.email || undefined,
+    description: finalDesc,
+    priceRange: g.price_range || "$$$",
+    address: site.address ? {
+      "@type": "PostalAddress",
+      streetAddress: site.address.street || site.address,
+      addressLocality: site.address.city || "Goiânia",
+      addressRegion: site.address.state || "GO",
+      postalCode: site.address.zip,
+      addressCountry: site.address.country || "BR",
+    } : undefined,
+    areaServed: [
+      { "@type": "Country", name: "Brazil" },
+      { "@type": "Country", name: "Portugal" },
+      { "@type": "Country", name: "Paraguay" },
+    ],
+    sameAs: (g.social_urls || []).filter(Boolean),
+    knowsAbout: ["Real Estate Marketing", "Real Estate Branding", "Marketing Imobiliário", "Branding Imobiliário", "Campanhas Imobiliárias"],
+  } : null;
+
+  // JSON-LD: WebPage — attaches breadcrumbs + primary entity to any page.
+  const webPageLd = g.enable_jsonld_webpage !== false ? {
+    "@context": "https://schema.org",
+    "@type": article ? "Article" : "WebPage",
+    "@id": canonUrl ? `${canonUrl}#webpage` : undefined,
+    url: canonUrl,
+    name: finalTitle,
+    description: finalDesc,
+    isPartOf: siteUrl ? { "@id": `${siteUrl}#website` } : undefined,
+    inLanguage: locale.replace("_", "-"),
+    primaryImageOfPage: finalImage ? { "@type": "ImageObject", url: finalImage } : undefined,
+    about: localBusinessLd ? { "@id": `${siteUrl}#business` } : undefined,
+  } : null;
+
+  const lds = [websiteLd, orgLd, localBusinessLd, webPageLd, articleLd, breadcrumbsLd, jsonLd].filter(Boolean);
   const robots = noindex ? "noindex, nofollow" : (g.default_robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1");
 
   return (

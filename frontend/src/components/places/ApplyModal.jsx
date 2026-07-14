@@ -14,6 +14,16 @@ export default function ApplyModal({ job, onClose }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  // ESC key closes the modal
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    document.addEventListener("keydown", onKey);
+    // Freeze body scroll while modal is open
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+
   const upd = (k, v) => setForm((s) => ({ ...s, [k]: v }));
 
   const submit = async () => {
@@ -29,16 +39,22 @@ export default function ApplyModal({ job, onClose }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] flex items-center justify-center p-4" data-testid="apply-modal">
       <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={onClose} />
-      <motion.div initial={{ y: 40, scale: 0.95 }} animate={{ y: 0, scale: 1 }} className="relative bg-[#0e0e0e] border border-white/10 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto no-scrollbar">
-        <div className="sticky top-0 z-10 bg-[#0e0e0e] border-b border-white/10 p-5 flex justify-between items-center">
+      <motion.div initial={{ y: 40, scale: 0.95 }} animate={{ y: 0, scale: 1 }} className="relative bg-[#0e0e0e] border border-white/10 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+        <div className="sticky top-0 z-20 bg-[#0e0e0e] border-b border-white/10 p-5 flex justify-between items-center shrink-0">
           <div>
             <div className="text-[10px] uppercase tracking-widest text-accent-orange">Candidatura</div>
             <div className="font-display text-2xl">{job.title}</div>
             {job.location && <div className="text-xs text-neutral-500 mt-0.5">{job.location}</div>}
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} data-testid="apply-close"
+            aria-label="Fechar candidatura"
+            className="p-2.5 bg-white/10 hover:bg-accent-orange hover:text-black rounded-full transition-colors">
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
+        {/* Scrollable body — data-lenis-prevent stops Lenis from stealing wheel events */}
+        <div className="flex-1 overflow-y-auto" data-lenis-prevent data-testid="apply-scroll">
         {done ? (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="p-8 md:p-12 text-center" data-testid="apply-success">
             <div className="w-16 h-16 rounded-full bg-accent-orange/20 text-accent-orange mx-auto flex items-center justify-center mb-6">
@@ -87,6 +103,7 @@ export default function ApplyModal({ job, onClose }) {
             <p className="text-[10px] text-neutral-500 text-center">Ao enviar, você concorda com a política de privacidade da Places.</p>
           </div>
         )}
+        </div>
       </motion.div>
     </motion.div>
   );

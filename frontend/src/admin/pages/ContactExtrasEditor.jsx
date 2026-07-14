@@ -7,6 +7,7 @@ import DropZone from "../components/DropZone";
 function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; if (u.startsWith("/api/media/")) return `${process.env.REACT_APP_BACKEND_URL}${u}`; return u; }
 
 const DEFAULTS = {
+  hero_title: "", hero_subtitle: "", success_title: "",
   google_maps_embed: "",
   facade_image_1: "", facade_caption_1: "",
   facade_image_2: "", facade_caption_2: "",
@@ -38,6 +39,31 @@ export default function ContactExtrasEditor() {
         </div>
         <button onClick={save} disabled={saving} data-testid="contact-extras-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50"><Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}</button>
       </div>
+
+      <section className="border border-black/10 p-5 rounded mb-6">
+        <div className="font-semibold text-sm uppercase tracking-widest text-neutral-700 mb-3">Cabeçalhos da página</div>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs text-neutral-500">Título do hero</label>
+            <input value={data.hero_title} onChange={(e) => upd("hero_title", e.target.value)} data-testid="contact-hero-title-input"
+              placeholder='Ex: "Venha tomar um café."'
+              className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500">Subtítulo do hero</label>
+            <input value={data.hero_subtitle} onChange={(e) => upd("hero_subtitle", e.target.value)} data-testid="contact-hero-subtitle-input"
+              placeholder="Ex: Vamos tornar o seu produto imobiliário..."
+              className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-neutral-500">Título da seção "Sede" (acima do mapa)</label>
+            <input value={data.success_title} onChange={(e) => upd("success_title", e.target.value)} data-testid="contact-success-title-input"
+              placeholder='Ex: "Te esperamos para um café."'
+              className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+          </div>
+        </div>
+        <p className="text-[11px] text-neutral-400 mt-2">Deixe vazio para usar os textos padrão em cada idioma.</p>
+      </section>
 
       <section className="border border-black/10 p-5 rounded mb-6">
         <div className="font-semibold text-sm uppercase tracking-widest text-neutral-700 mb-3">Google Maps</div>
