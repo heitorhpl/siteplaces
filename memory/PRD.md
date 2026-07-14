@@ -215,3 +215,24 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 ### Testes iter32 (todos passando)
 - Frontend regression 6/6: galeria full-bleed, CTA equal-height, i18n merge, textos via t.*, taxonomias.
 
+
+## Iteração 33 (2026-02-14) — Mobile/Filtros/Carreiras
+
+### Mobile: featured case com mesmo tamanho dos outros
+- `Cases.jsx` linha ~171: `aspect-[16/9]` → `aspect-[4/3] md:aspect-[16/9]`. Em mobile o thumb do case destaque tem a mesma proporção 4:3 do grid → alturas casam visualmente. Em desktop (≥768px) mantém o 16:9 cinematográfico.
+
+### Insights — layout de filtros
+- Trocou `flex flex-wrap gap-3` por `grid grid-cols-2 md:grid-cols-4 gap-3`.
+- Mobile: 2×2 (linha 1: Assunto + Autor · linha 2: **Ano + Palavra-chave**).
+- Desktop: 4 colunas em linha única.
+- Botão Limpar movido para fora da grid, em linha própria alinhada à direita.
+
+### CareersConfigEditor (novo)
+- `/app/frontend/src/admin/pages/CareersConfigEditor.jsx` — editor form-based dedicado (substitui o antigo raw-JSON KVEditor).
+- Campos: hero_title / hero_highlight (parte laranja) / hero_subtitle, about_title + lista de parágrafos, culture_title + lista de bullets.
+- Salva no mesmo `careers_config` KV → página `/carreiras` (que lê via `useLangKV`) atualiza imediatamente.
+- Menu lateral `Config Carreiras` agora aponta para `/admin/careers-config` e nova rota registrada em `AdminApp.jsx`.
+
+### Testes iter33 (todos passando)
+- 3/3 checks: aspect ratio responsivo, grid de filtros, arquivos/rotas do editor.
+
