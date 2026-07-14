@@ -49,6 +49,7 @@ import InternationalPresenceEditor from "./pages/InternationalPresenceEditor";
 import Timeline38Editor from "./pages/Timeline38Editor";
 import ChatbotConfigEditor from "./pages/ChatbotConfigEditor";
 import ChatbotLeadsList from "./pages/ChatbotLeadsList";
+import CareersConfigEditor from "./pages/CareersConfigEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -109,6 +110,7 @@ export default function AdminApp() {
           <Route path="concierge" element={<ConciergeLogs />} />
           <Route path="chatbot" element={<ChatbotConfigEditor />} />
           <Route path="chatbot-leads" element={<ChatbotLeadsList />} />
+          <Route path="careers-config" element={<CareersConfigEditor />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />

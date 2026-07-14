@@ -39,7 +39,7 @@ const NAV_ITEMS = [
   { to: "/admin/history", label: "Histórico", icon: History },
   { to: "/admin/jobs", label: "Vagas (Carreiras)", icon: Briefcase },
   { to: "/admin/careers_videos", label: "Vídeos Carreiras", icon: Film },
-  { to: "/admin/kv/careers_config", label: "Config Carreiras", icon: PenSquare },
+  { to: "/admin/careers-config", label: "Config Carreiras", icon: PenSquare },
   { to: "/admin/concierge", label: "Mordomo — Leads", icon: Sparkles, group: "Engajamento" },
   { to: "/admin/chatbot", label: "Chatbot Marina", icon: MessageSquare },
   { to: "/admin/chatbot-leads", label: "Leads do Chatbot", icon: BellRing },

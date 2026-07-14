@@ -78,12 +78,20 @@ export default function Insights() {
               ))}
             </div>
           )}
-          <div className="border border-black/10 p-4 md:p-5 mb-10 flex flex-wrap items-center gap-3">
-            <select value={topic} onChange={(e) => setTopic(e.target.value)} data-testid="insight-topic" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Assunto</option>{INSIGHT_TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
-            <select value={author} onChange={(e) => setAuthor(e.target.value)} data-testid="insight-author" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Autor</option>{authors.map((a) => <option key={a}>{a}</option>)}</select>
-            <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="insight-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
-            <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 flex-1 min-w-[200px]"><Search className="w-4 h-4 text-neutral-500" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1" data-testid="insight-kw" /></div>
-            <button onClick={clear} className="text-xs flex items-center gap-1 px-3 py-2 hover:bg-black/5 rounded-md" data-testid="insight-clear"><X className="w-3 h-3" /> Limpar</button>
+          {/* Filtros — layout responsivo:
+              mobile: 2 colunas (assunto+autor / ano+palavra-chave)
+              desktop: 4 colunas em linha única (assunto / autor / ano / palavra-chave)
+              Botão "Limpar" sai da grid e vai ao final. */}
+          <div className="border border-black/10 p-4 md:p-5 mb-10">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <select value={topic} onChange={(e) => setTopic(e.target.value)} data-testid="insight-topic" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white w-full"><option value="">Assunto</option>{INSIGHT_TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
+              <select value={author} onChange={(e) => setAuthor(e.target.value)} data-testid="insight-author" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white w-full"><option value="">Autor</option>{authors.map((a) => <option key={a}>{a}</option>)}</select>
+              <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="insight-year" className="text-sm border border-black/15 px-3 py-2 rounded-md bg-white w-full"><option value="">Ano</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
+              <div className="flex items-center gap-2 border border-black/15 rounded-md px-3 py-2 w-full"><Search className="w-4 h-4 text-neutral-500 shrink-0" /><input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="Palavra-chave..." className="bg-transparent outline-none text-sm flex-1 min-w-0" data-testid="insight-kw" /></div>
+            </div>
+            <div className="flex justify-end mt-3">
+              <button onClick={clear} className="text-xs flex items-center gap-1 px-3 py-1.5 hover:bg-black/5 rounded-md border border-black/10" data-testid="insight-clear"><X className="w-3 h-3" /> Limpar</button>
+            </div>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map((i, idx) => (
