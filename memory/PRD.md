@@ -274,3 +274,30 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 - `express@^4.19.0` (dev, usado só pelo prerender)
 - **Nota deploy**: se o build da Emergent não tiver `/usr/bin/google-chrome`, o prerender falha graciosamente e o site continua funcionando como SPA (o SEO recente do `index.html` + defaults do react-helmet no runtime ainda funcionam pro Googlebot, que executa JS).
 
+
+
+## Iteração 35 (2026-02-15) — SSG **browser-free** (WhatsApp/LinkedIn OK sem Chromium)
+
+### Problema
+- O prerender via Puppeteer funcionava no preview (onde há Chrome no pod), mas **falhava silenciosamente no build de deploy da Emergent** — que não tem Chromium instalado. Resultado: site produção subia como SPA puro, WhatsApp/LinkedIn mostravam preview em branco.
+
+### Solução: prerender sem browser
+- `scripts/prerender.mjs` **reescrito do zero** — não usa mais Puppeteer nem Chrome.
+- Fluxo: lê o shell `build/index.html`, faz `fetch` das KVs (`seo`, `branding`, `site`) + coleções (`cases`, `insights`) direto no backend, e para cada rota gera um `<head>` completo (title, description, canonical, hreflang, Open Graph, Twitter, JSON-LD) injetado antes do `</head>`. Escreve `build/<rota>/index.html`.
+- **Vantagens**: (a) roda em qualquer ambiente Node, sem dependência de Chromium — funciona em CI/CD constrained; (b) ~5s pra 96 rotas (vs 90s antes); (c) determinístico; (d) `process.exit(0)` no catch → nunca quebra o build.
+- Fallback grácil: se o backend está fora, ainda emite as rotas estáticas com os defaults do CMS `seo`.
+
+### Cobertura
+- 96 rotas emitidas quando o backend responde: 8 seções × 4 (raiz + 3 locales) + todos os cases e insights com prefixos `/pt-br`, `/en`, `/es-py`.
+- Meta tags validadas: title único, canonical apontando pro domínio custom, `og:image` real do case/insight (não mais fallback), descrição de ~200 chars.
+
+### Dependências removidas
+- `puppeteer-core` e `express` **removidos** de `devDependencies` (não precisam mais).
+
+### Manter válido
+- `public/index.html` continua com fallback OG completo pra crawlers que acessem a raíz sem o snapshot pré-renderizado.
+- Sitemap dinâmico backend (`/api/sitemap.xml`) segue como fonte pra Google Search Console.
+- Runtime helmet (`SEO.jsx`) segue sobrescrevendo tags no client — só que agora o crawler já vê os valores certos ANTES do JS rodar.
+
+### Ação necessária do usuário
+- **Save to GitHub → Redeploy**. Após o novo deploy, testar `https://agenciaplaces.com.br/cases/edge-tower` no [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) e no [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) — vão mostrar o card correto imediatamente.

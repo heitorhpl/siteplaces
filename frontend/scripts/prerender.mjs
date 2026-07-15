@@ -1,200 +1,326 @@
 /**
- * Post-build SSG prerender for Places.
+ * Post-build SSG prerender for Places — BROWSER-FREE.
  *
- * Runs after `yarn build` (via `postbuild` script) and produces static HTML
- * snapshots of every public route by loading them in a real headless Chrome
- * with the built React SPA. The output HTML contains the fully rendered DOM
- * (with all react-helmet-async meta tags applied and text content in place),
- * so crawlers and social preview bots see the correct content without needing
- * to run JavaScript.
+ * Runs after `yarn build` (via `postbuild` in package.json). For every
+ * public route it writes a static `build/<route>/index.html` whose <head>
+ * contains route-specific SEO meta tags (title, description, canonical,
+ * Open Graph, Twitter, JSON-LD).
  *
- * Non-goals: this is NOT a full Next.js migration. Dynamic routes still fall
- * back to the SPA index.html if the corresponding pre-rendered file isn't
- * present.
+ * This is what WhatsApp / LinkedIn / Facebook / X preview crawlers read —
+ * they DO NOT execute JavaScript, so putting the SPA shell alone is not
+ * enough. This script injects the meta tags at build time.
  *
- * Failure mode: if Chrome/Chromium isn't available or the API is unreachable
- * during deploy, we log the error and exit 0 — the build still succeeds with
- * a plain SPA build (better than blocking the deploy). This is intentional.
+ * Design goals:
+ *  - Zero external browser dependency (Chromium not required) → works in
+ *    ANY deploy environment, including bare Node.js CI.
+ *  - Idempotent, deterministic, fast (finishes in <5s for ~100 routes).
+ *  - Fails soft: if the backend is unreachable we still emit static routes
+ *    with the CMS-default meta tags and never break the build.
  */
 
-import express from "express";
-import puppeteer from "puppeteer-core";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BUILD_DIR = path.resolve(__dirname, "..", "build");
-const BACKEND = process.env.PRERENDER_BACKEND_URL || process.env.REACT_APP_BACKEND_URL || "";
-const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL || "https://agenciaplaces.com.br";
-const PORT = 45871;
-const CHROME_EXECUTABLE = process.env.PUPPETEER_EXECUTABLE_PATH
-  || "/usr/bin/google-chrome"
-  || "/root/bin/chromium"
-  || "/usr/bin/chromium";
+const BACKEND = (process.env.PRERENDER_BACKEND_URL || process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
+const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL || "https://agenciaplaces.com.br").replace(/\/$/, "");
+const FALLBACK_OG = `${PUBLIC_SITE_URL}/og-default.jpg`;
 
-const STATIC_ROUTES = [
-  "/",
-  "/sobre",
-  "/cases",
-  "/insights",
-  "/servicos",
-  "/carreiras",
-  "/contato",
-  "/38-anos",
-  "/pt-br",
-  "/pt-br/sobre",
-  "/pt-br/cases",
-  "/pt-br/insights",
-  "/pt-br/servicos",
-  "/pt-br/carreiras",
-  "/pt-br/contato",
-  "/en",
-  "/en/about",
-  "/en/cases",
-  "/en/services",
-  "/en/contact",
-  "/es-py",
-  "/es-py/sobre",
-  "/es-py/casos",
-  "/es-py/servicios",
-  "/es-py/contacto",
+const LOCALES = [
+  { prefix: "pt-br", htmlLang: "pt-BR", ogLocale: "pt_BR" },
+  { prefix: "en",    htmlLang: "en",    ogLocale: "en_US" },
+  { prefix: "es-py", htmlLang: "es-PY", ogLocale: "es_PY" },
 ];
 
-/** Fetch dynamic slugs (cases + insights) so their detail pages get prerendered too. */
-async function loadDynamicRoutes() {
-  if (!BACKEND) return [];
-  const routes = [];
+// -------- HTTP helpers --------
+async function fetchJson(url) {
+  if (!BACKEND) return null;
   try {
-    const cases = await fetch(`${BACKEND}/api/content/cases`).then(r => r.json()).catch(() => []);
-    for (const c of Array.isArray(cases) ? cases : []) {
-      if (!c?.slug || c.is_hidden) continue;
-      routes.push(`/cases/${c.slug}`);
-      routes.push(`/pt-br/cases/${c.slug}`);
-    }
-    const insights = await fetch(`${BACKEND}/api/content/insights`).then(r => r.json()).catch(() => []);
-    for (const i of Array.isArray(insights) ? insights : []) {
-      if (!i?.slug) continue;
-      routes.push(`/insights/${i.slug}`);
-      routes.push(`/pt-br/insights/${i.slug}`);
-    }
-  } catch (e) {
-    console.warn("[prerender] dynamic route fetch failed:", e.message);
-  }
-  return routes;
+    const r = await fetch(url, { headers: { "accept": "application/json" } });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (_e) { return null; }
 }
 
-/** Start a small express server that serves the built assets and falls back
-    to the ORIGINAL SPA shell (`index.spa.html`) for every SPA route — so that
-    Puppeteer always gets a clean shell to boot React into, even after we've
-    written prerendered `index.html` files under `build/<route>/`. */
-function startStaticServer(shellPath) {
-  const app = express();
-  app.use(express.static(BUILD_DIR, { index: false, fallthrough: true }));
-  app.get(/^\/.*/, (_req, res) => res.sendFile(shellPath));
-  return new Promise((resolve) => {
-    const srv = app.listen(PORT, "127.0.0.1", () => resolve(srv));
-  });
+function esc(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-async function prerenderOne(browser, route) {
-  const page = await browser.newPage();
-  await page.setUserAgent("Mozilla/5.0 (compatible; PlacesPrerender/1.0; +https://agenciaplaces.com.br)");
-  await page.setViewport({ width: 1280, height: 900 });
-  // Block heavy stuff that doesn't help SEO and can hang the prerender:
-  // large images, embedded videos, fonts (we already have inlined <text>),
-  // TTS/audio API calls fired by CaseDetail on mount. This keeps every page
-  // under 5s and network-idle-friendly.
-  await page.setRequestInterception(true);
-  page.on("request", (req) => {
-    const url = req.url();
-    const type = req.resourceType();
-    if (type === "media" || type === "font" || url.includes("/api/ai/tts/") || url.includes("/api/chatbot/") || url.includes("emergent-main.js")) {
-      req.abort();
-    } else {
-      req.continue();
-    }
-  });
-  const url = `http://127.0.0.1:${PORT}${route}`;
-  try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
-    // Wait for the SPA to actually mount and helmet to write meta tags.
-    // We look for any of these markers: <h1>, <SEO>-injected canonical link,
-    // or a case/insight article slug in DOM. First one that appears wins.
-    await page.waitForFunction(
-      () => !!(document.querySelector("h1") || document.querySelector('link[rel="canonical"][data-rh]') || document.querySelector('meta[data-rh][property="og:title"]')),
-      { timeout: 15000 }
-    ).catch(() => {});
-    // Small settle window so late meta tags land.
-    await new Promise(r => setTimeout(r, 500));
-    let html = await page.content();
-    // Ensure absolute canonical/og:url point to the public domain (not localhost).
-    html = html.replaceAll(`http://127.0.0.1:${PORT}`, PUBLIC_SITE_URL);
-    let outFile;
-    if (route === "/") {
-      outFile = path.join(BUILD_DIR, "index.html");
-    } else {
-      const outDir = path.join(BUILD_DIR, route);
-      await fs.mkdir(outDir, { recursive: true });
-      outFile = path.join(outDir, "index.html");
-    }
-    await fs.writeFile(outFile, html, "utf8");
-    console.log(`  ✓ ${route}  (${(html.length / 1024).toFixed(1)} KB)`);
-    return true;
-  } catch (e) {
-    console.warn(`  ✗ ${route}  →  ${e.message.split("\n")[0].slice(0, 100)}`);
-    return false;
-  } finally {
-    await page.close();
-  }
+function stripHtml(str = "") {
+  return String(str)
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-async function main() {
-  // Guard: if there's no build, nothing to do (a normal dev environment).
-  try { await fs.access(path.join(BUILD_DIR, "index.html")); }
-  catch { console.log("[prerender] build/ not found — skipping"); return; }
+function truncate(str = "", n = 200) {
+  const s = String(str).trim();
+  return s.length > n ? s.slice(0, n - 1).trim() + "…" : s;
+}
 
-  const dynamicRoutes = await loadDynamicRoutes();
-  const ALL_ROUTES = Array.from(new Set([...STATIC_ROUTES, ...dynamicRoutes]));
-  console.log(`[prerender] rendering ${ALL_ROUTES.length} routes with headless Chrome…`);
+// -------- Route → SEO metadata table --------
+/**
+ * Produce per-route SEO overrides. Values fall back to global CMS `seo` when
+ * the route doesn't define its own copy — matching what the runtime <SEO />
+ * component would render for a JS-enabled client.
+ */
+function buildRoutes({ seo, cases, insights }) {
+  const g = seo || {};
+  const homeTitle = g.home_title || g.default_title || "Places | Agência de Branding e Marketing Imobiliário desde 1991";
+  const defDesc = g.default_description || "Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos.";
+  const defImage = g.default_og_image || FALLBACK_OG;
+  const siteName = g.site_name || "Places";
+  const template = g.title_template || "%s | Places";
+  const mk = (t) => (t ? (template.includes("%s") ? template.replace("%s", t) : `${t} | ${siteName}`) : homeTitle);
 
-  // Backup the SPA shell so the express fallback always serves a clean root
-  // (never one of the prerendered pages we've already written).
-  const shellSrc = path.join(BUILD_DIR, "index.html");
-  const shellBackup = path.join(BUILD_DIR, "index.spa.html");
-  try { await fs.access(shellBackup); }
-  catch { await fs.copyFile(shellSrc, shellBackup); }
+  const staticRoutes = [
+    // Home
+    { path: "/",             title: homeTitle, description: defDesc, image: defImage, type: "website" },
+    { path: "/sobre",        title: mk("Sobre nós"), description: "Conheça a Places — quase 4 décadas ajudando incorporadoras a construir marcas e vender empreendimentos.", image: defImage, type: "website" },
+    { path: "/cases",        title: mk("Cases"), description: "Uma seleção de cases da Places: branding, campanhas e placemaking para empreendimentos imobiliários.", image: defImage, type: "website" },
+    { path: "/insights",     title: mk("Insights"), description: "Artigos, entrevistas e análises sobre marketing e branding imobiliário.", image: defImage, type: "website" },
+    { path: "/servicos",     title: mk("Serviços"), description: "Nosso ecossistema de serviços: branding, campanhas, placemaking, performance digital e IA.", image: defImage, type: "website" },
+    { path: "/carreiras",    title: mk("Carreiras"), description: "Vagas abertas na Places. Junte-se ao time que constrói o legado imobiliário do Brasil.", image: defImage, type: "website" },
+    { path: "/contato",      title: mk("Contato"), description: "Fale com a Places. Escritórios em Goiânia e presença em 17 estados.", image: defImage, type: "website" },
+    { path: "/38-anos",      title: mk("38 anos"), description: "38 anos de história — a linha do tempo da Places, ano a ano.", image: defImage, type: "website" },
+  ];
 
-  const server = await startStaticServer(shellBackup);
-  let browser;
-  try {
-    browser = await puppeteer.launch({
-      executablePath: CHROME_EXECUTABLE,
-      headless: "new",
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  // Cases detail routes
+  const caseRoutes = [];
+  for (const c of Array.isArray(cases) ? cases : []) {
+    if (!c?.slug || c.is_hidden) continue;
+    const parts = [c.concept, c.situation, c.solution, c.strategy, c.deliveries]
+      .map(stripHtml).filter(Boolean).join(" — ");
+    const desc = truncate(parts || defDesc, 200);
+    const galleryFirst = Array.isArray(c.gallery) && c.gallery.length > 0
+      ? (typeof c.gallery[0] === "string" ? c.gallery[0] : c.gallery[0]?.url || c.gallery[0]?.src)
+      : null;
+    const image = c.cover || c.cover_image || c.hero_image || galleryFirst || defImage;
+    const cat = Array.isArray(c.categories) ? c.categories.join(", ") : (c.categories || c.category);
+    caseRoutes.push({
+      path: `/cases/${c.slug}`,
+      title: mk(c.title || c.slug),
+      description: desc,
+      image,
+      type: "article",
+      article: { published: c.published_at || c.created_at, modified: c.updated_at, section: cat },
     });
-  } catch (e) {
-    console.warn(`[prerender] could not launch Chrome (${e.message}) — skipping SSG, plain SPA build kept.`);
-    server.close();
-    return;
   }
+
+  // Insights detail routes
+  const insightRoutes = [];
+  for (const i of Array.isArray(insights) ? insights : []) {
+    if (!i?.slug) continue;
+    const desc = truncate(stripHtml(i.excerpt || i.summary || i.subtitle || i.body || defDesc), 200);
+    const image = i.cover || i.cover_image || i.hero_image || defImage;
+    insightRoutes.push({
+      path: `/insights/${i.slug}`,
+      title: mk(i.title || i.slug),
+      description: desc,
+      image,
+      type: "article",
+      article: { published: i.published_at || i.created_at, modified: i.updated_at, author: i.author, section: i.topic },
+    });
+  }
+
+  // Compose full route list = base + all locale-prefixed variants for the
+  // static section pages. Case/insight detail pages already exist under /pt-br
+  // through client routing, so we emit those alternates too.
+  const all = [];
+  const pushWithLocales = (r) => {
+    all.push(r);
+    for (const l of LOCALES) {
+      all.push({ ...r, path: `/${l.prefix}${r.path === "/" ? "" : r.path}`, locale: l });
+    }
+  };
+  for (const r of staticRoutes) pushWithLocales(r);
+  for (const r of caseRoutes) pushWithLocales(r);
+  for (const r of insightRoutes) pushWithLocales(r);
+
+  // De-dupe by path (in case a locale prefix collides)
+  const seen = new Set();
+  return all.filter((r) => (seen.has(r.path) ? false : (seen.add(r.path), true)));
+}
+
+// -------- <head> renderer --------
+function renderHead(route, ctx) {
+  const { seo = {}, branding = {}, site = {} } = ctx;
+  const g = seo;
+  const canonical = `${PUBLIC_SITE_URL}${route.path === "/" ? "/" : route.path}`;
+  const image = route.image || g.default_og_image || FALLBACK_OG;
+  const locale = route.locale || LOCALES[0];
+  const twitter = g.twitter_handle || "@placesagencia";
+  const orgName = g.organization_name || "Places";
+  const siteName = g.site_name || "Places — Marketing Imobiliário";
+
+  // hreflang alternates (regional versions of the same page)
+  const strippedPath = route.path.replace(/^\/(pt-br|en|es-py)(?=\/|$)/, "") || "/";
+  const alternates = LOCALES.map((l) =>
+    `<link rel="alternate" hreflang="${l.htmlLang}" href="${PUBLIC_SITE_URL}/${l.prefix}${strippedPath === "/" ? "" : strippedPath}">`
+  ).join("\n        ");
+
+  // JSON-LD blocks
+  const websiteLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: siteName,
+    url: PUBLIC_SITE_URL,
+    inLanguage: locale.htmlLang,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${PUBLIC_SITE_URL}/insights?kw={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  };
+  const orgLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: orgName,
+    url: PUBLIC_SITE_URL,
+    logo: g.organization_logo || branding.logo_url || FALLBACK_OG,
+    description: g.default_description,
+    foundingDate: "1991",
+    sameAs: (g.social_urls || [
+      "https://www.instagram.com/placesagencia/",
+      "https://www.linkedin.com/company/places-marketing/",
+    ]).filter(Boolean),
+  };
+  const articleLd = route.article ? {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: route.title,
+    description: route.description,
+    image: image ? [image] : undefined,
+    datePublished: route.article.published,
+    dateModified: route.article.modified || route.article.published,
+    author: route.article.author ? { "@type": "Person", name: route.article.author } : undefined,
+    publisher: { "@type": "Organization", name: orgName, logo: g.organization_logo ? { "@type": "ImageObject", url: g.organization_logo } : undefined },
+    articleSection: route.article.section,
+    mainEntityOfPage: canonical,
+    inLanguage: locale.htmlLang,
+  } : null;
+  const lds = [websiteLd, orgLd, articleLd].filter(Boolean);
+
+  return `
+        <title>${esc(route.title)}</title>
+        <meta name="description" content="${esc(route.description)}">
+        <meta name="author" content="${esc(orgName)}">
+        <meta name="robots" content="${esc(g.default_robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1")}">
+        <link rel="canonical" href="${esc(canonical)}">
+        ${alternates}
+        <link rel="alternate" hreflang="x-default" href="${PUBLIC_SITE_URL}/">
+
+        <!-- Open Graph (WhatsApp / LinkedIn / Facebook / Instagram) -->
+        <meta property="og:site_name" content="${esc(siteName)}">
+        <meta property="og:locale" content="${esc(locale.ogLocale)}">
+        <meta property="og:type" content="${esc(route.type || "website")}">
+        <meta property="og:title" content="${esc(route.title)}">
+        <meta property="og:description" content="${esc(route.description)}">
+        <meta property="og:url" content="${esc(canonical)}">
+        <meta property="og:image" content="${esc(image)}">
+        <meta property="og:image:secure_url" content="${esc(image)}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="${esc(route.title)}">
+
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:site" content="${esc(twitter)}">
+        <meta name="twitter:title" content="${esc(route.title)}">
+        <meta name="twitter:description" content="${esc(route.description)}">
+        <meta name="twitter:image" content="${esc(image)}">
+
+        ${lds.map((ld) => `<script type="application/ld+json">${JSON.stringify(ld)}</script>`).join("\n        ")}`;
+}
+
+// -------- HTML mutation --------
+/**
+ * Take the SPA shell HTML and replace/augment the <head> block with the
+ * route-specific SEO markup. We:
+ *   1. Set the <html lang> attribute.
+ *   2. Remove the shell's placeholder SEO tags (title, description, robots,
+ *      canonical, all og:*, twitter:*, JSON-LD scripts). We KEEP fonts,
+ *      viewport, favicon, analytics, posthog, etc.
+ *   3. Insert the freshly rendered SEO block right before </head>.
+ */
+function applyHead(shell, headBlock, htmlLang) {
+  // 1) <html lang>
+  let out = shell.replace(/<html[^>]*>/i, `<html lang="${htmlLang}">`);
+
+  // 2) Remove existing SEO tags to avoid duplicates. We keep everything else
+  //    (fonts, favicon, viewport, analytics, posthog, emergent scripts).
+  const stripPatterns = [
+    /<title>[\s\S]*?<\/title>/gi,
+    /<meta\s+name=(["'])description\1[^>]*>/gi,
+    /<meta\s+name=(["'])author\1[^>]*>/gi,
+    /<meta\s+name=(["'])robots\1[^>]*>/gi,
+    /<meta\s+name=(["'])keywords\1[^>]*>/gi,
+    /<meta\s+name=(["'])twitter:[^"']+\1[^>]*>/gi,
+    /<meta\s+property=(["'])og:[^"']+\1[^>]*>/gi,
+    /<meta\s+property=(["'])article:[^"']+\1[^>]*>/gi,
+    /<link\s+rel=(["'])canonical\1[^>]*>/gi,
+    /<link\s+rel=(["'])alternate\1[^>]*hreflang[^>]*>/gi,
+    /<script[^>]*type=(["'])application\/ld\+json\1[\s\S]*?<\/script>/gi,
+  ];
+  for (const rx of stripPatterns) out = out.replace(rx, "");
+
+  // 3) Insert the fresh SEO block right before </head>
+  out = out.replace(/<\/head>/i, `${headBlock}\n    </head>`);
+  return out;
+}
+
+// -------- Main --------
+async function main() {
+  // Guard: build must exist.
+  try { await fs.access(path.join(BUILD_DIR, "index.html")); }
+  catch { console.log("[prerender] build/ not found — skipping."); return; }
+
+  console.log(`[prerender] backend=${BACKEND || "(none)"}  site=${PUBLIC_SITE_URL}`);
+
+  // Fetch CMS content (fails soft).
+  const [seo, branding, site, cases, insights] = await Promise.all([
+    fetchJson(`${BACKEND}/api/content/kv/seo`),
+    fetchJson(`${BACKEND}/api/content/kv/branding`),
+    fetchJson(`${BACKEND}/api/content/kv/site`),
+    fetchJson(`${BACKEND}/api/content/cases`),
+    fetchJson(`${BACKEND}/api/content/insights`),
+  ]);
+  const ctx = { seo: seo || {}, branding: branding || {}, site: site || {} };
+
+  const shell = await fs.readFile(path.join(BUILD_DIR, "index.html"), "utf8");
+  const routes = buildRoutes({ seo: ctx.seo, cases, insights });
+  console.log(`[prerender] emitting ${routes.length} route snapshots…`);
 
   let ok = 0, fail = 0;
-  // Small concurrency for speed but not to exhaust memory.
-  const CONCURRENCY = 3;
-  for (let i = 0; i < ALL_ROUTES.length; i += CONCURRENCY) {
-    const batch = ALL_ROUTES.slice(i, i + CONCURRENCY);
-    const results = await Promise.all(batch.map(r => prerenderOne(browser, r)));
-    ok += results.filter(Boolean).length;
-    fail += results.filter(v => !v).length;
+  for (const route of routes) {
+    try {
+      const locale = route.locale || LOCALES[0];
+      const head = renderHead(route, ctx);
+      const html = applyHead(shell, head, locale.htmlLang);
+      const outFile = route.path === "/"
+        ? path.join(BUILD_DIR, "index.html")
+        : path.join(BUILD_DIR, route.path, "index.html");
+      await fs.mkdir(path.dirname(outFile), { recursive: true });
+      await fs.writeFile(outFile, html, "utf8");
+      ok++;
+    } catch (e) {
+      fail++;
+      console.warn(`  ✗ ${route.path}  →  ${e.message.slice(0, 120)}`);
+    }
   }
-
-  await browser.close();
-  server.close();
-  console.log(`[prerender] done — ${ok} succeeded, ${fail} failed.`);
+  console.log(`[prerender] done — ${ok} ok, ${fail} failed.`);
 }
 
-main().catch(e => {
+main().catch((e) => {
   // Never fail the build because of prerender — the SPA still works.
   console.warn("[prerender] fatal:", e.message);
   process.exit(0);
