@@ -8,63 +8,19 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
 
-        <!-- ====== SEO defaults (fallback when JS/prerender not run) ======
-             react-helmet-async overrides these AT RUNTIME with route-specific
-             values on every navigation. When the prerender step (scripts/
-             prerender.mjs) runs successfully at build time, these get replaced
-             by the final helmet output baked as static HTML per route.
+        <!-- ====== SEO — managed exclusively at RUNTIME by react-helmet-async ======
+             Static SEO tags in this shell would cause duplication: helmet doesn't
+             remove pre-existing tags in the head, so keeping <title>/og:*/twitter:*
+             here results in TWO copies for every social crawler snapshot.
 
-             We KEEP them here as a safety net for crawlers that don't execute
-             JavaScript AND when prerender doesn't run in the deploy pipeline
-             (e.g. missing Chrome). Without these, WhatsApp / LinkedIn /
-             Facebook fall back to the empty SPA shell.
+             Deployment: Emergent's crawler-renderer boots the SPA for every social
+             bot UA (facebookexternalhit, WhatsApp, LinkedInBot, Twitterbot, etc.),
+             lets react-helmet-async populate the head with route-specific values,
+             then serves that HTML. So bots ALWAYS receive correct per-route SEO
+             via /app/frontend/src/components/places/SEO.jsx.
 
-             Note: react-helmet REPLACES tags with data-rh="true" on hydration,
-             so there's no duplication in the browser after JS boot. -->
-        <title>Places | Agência de Branding e Marketing Imobiliário desde 1991</title>
-        <meta name="description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos. Nossa metodologia entrega branding, performance digital e placemaking para incorporadoras." />
-        <meta name="author" content="Places" />
-        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-        <link rel="canonical" href="https://agenciaplaces.com.br/" />
-
-        <!-- Open Graph — critical for WhatsApp / LinkedIn / Facebook / Instagram share cards -->
-        <meta property="og:site_name" content="Places — Marketing Imobiliário" />
-        <meta property="og:locale" content="pt_BR" />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
-        <meta property="og:description" content="35 anos, 17 estados, R$15bi+ em VGV, 300+ empreendimentos assinados. A agência que constrói o legado imobiliário do Brasil." />
-        <meta property="og:url" content="https://agenciaplaces.com.br/" />
-        <meta property="og:image" content="https://agenciaplaces.com.br/og-default.jpg" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="Places — Agência de Branding e Marketing Imobiliário" />
-
-        <!-- Twitter Card -->
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:site" content="@placesagencia" />
-        <meta name="twitter:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
-        <meta name="twitter:description" content="35 anos, 17 estados, R$15bi+ em VGV, 300+ empreendimentos assinados. A agência que constrói o legado imobiliário do Brasil." />
-        <meta name="twitter:image" content="https://agenciaplaces.com.br/og-default.jpg" />
-
-        <!-- Schema.org JSON-LD — Organization -->
-        <script type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "Organization",
-          "name": "Places",
-          "alternateName": "Places Marketing Imobiliário",
-          "url": "https://agenciaplaces.com.br",
-          "logo": "https://agenciaplaces.com.br/og-default.jpg",
-          "description": "Agência de branding e marketing imobiliário com 35 anos de atuação. Atende incorporadoras em 17 estados do Brasil.",
-          "foundingDate": "1991",
-          "areaServed": {"@type": "Country", "name": "Brasil"},
-          "address": {"@type": "PostalAddress", "addressCountry": "BR", "addressRegion": "GO"},
-          "sameAs": [
-            "https://www.instagram.com/placesagencia/",
-            "https://www.linkedin.com/company/places-marketing/"
-          ]
-        }
-        </script>
+             Do NOT re-add <title>/description/og:*/twitter:*/canonical/JSON-LD
+             here — SEO.jsx already emits all of that at runtime. -->
 
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>

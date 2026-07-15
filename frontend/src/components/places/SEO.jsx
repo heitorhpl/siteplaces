@@ -70,12 +70,16 @@ export default function SEO({
   // guarantees WhatsApp / LinkedIn / Facebook always get *some* preview
   // image so links don't render as bare text.
   const FALLBACK_OG = "https://agenciaplaces.com.br/og-default.jpg";
-  const finalImage = image || g.default_og_image || branding?.logo_url || FALLBACK_OG;
+  const rawImage = image || g.default_og_image || branding?.logo_url || FALLBACK_OG;
   // siteUrl priority: env PUBLIC_SITE_URL → CMS seo.site_url → current origin
   const envSiteUrl = (process.env.REACT_APP_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const cmsSiteUrl = (g.site_url || "").replace(/\/$/, "");
   const originUrl = typeof window !== "undefined" ? window.location.origin : "";
   const siteUrl = envSiteUrl || cmsSiteUrl || originUrl;
+  // og:image MUST be an absolute URL — WhatsApp / LinkedIn / Facebook reject
+  // relative paths silently and render the card without an image. If the CMS
+  // stored `/api/media/xxx`, we prefix it with the canonical site URL.
+  const finalImage = /^https?:\/\//i.test(rawImage) ? rawImage : `${siteUrl || "https://agenciaplaces.com.br"}${rawImage.startsWith("/") ? "" : "/"}${rawImage}`;
   // Canonical: build from siteUrl + REGIONAL path (avoids leaking preview host + strips UTMs)
   const canonUrl = canonical || `${siteUrl}${pathname}`.split("#")[0].split("?")[0];
   // Use BCP-47 for OG locale + HTML lang.

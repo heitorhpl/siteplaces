@@ -165,7 +165,7 @@ function renderHead(route, ctx) {
   // hreflang alternates (regional versions of the same page)
   const strippedPath = route.path.replace(/^\/(pt-br|en|es-py)(?=\/|$)/, "") || "/";
   const alternates = LOCALES.map((l) =>
-    `<link rel="alternate" hreflang="${l.htmlLang}" href="${PUBLIC_SITE_URL}/${l.prefix}${strippedPath === "/" ? "" : strippedPath}">`
+    `<link data-rh="true" rel="alternate" hreflang="${l.htmlLang}" href="${PUBLIC_SITE_URL}/${l.prefix}${strippedPath === "/" ? "" : strippedPath}">`
   ).join("\n        ");
 
   // JSON-LD blocks
@@ -211,35 +211,35 @@ function renderHead(route, ctx) {
   const lds = [websiteLd, orgLd, articleLd].filter(Boolean);
 
   return `
-        <title>${esc(route.title)}</title>
-        <meta name="description" content="${esc(route.description)}">
-        <meta name="author" content="${esc(orgName)}">
-        <meta name="robots" content="${esc(g.default_robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1")}">
-        <link rel="canonical" href="${esc(canonical)}">
+        <title data-rh="true">${esc(route.title)}</title>
+        <meta data-rh="true" name="description" content="${esc(route.description)}">
+        <meta data-rh="true" name="author" content="${esc(orgName)}">
+        <meta data-rh="true" name="robots" content="${esc(g.default_robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1")}">
+        <link data-rh="true" rel="canonical" href="${esc(canonical)}">
         ${alternates}
-        <link rel="alternate" hreflang="x-default" href="${PUBLIC_SITE_URL}/">
+        <link data-rh="true" rel="alternate" hreflang="x-default" href="${PUBLIC_SITE_URL}/">
 
         <!-- Open Graph (WhatsApp / LinkedIn / Facebook / Instagram) -->
-        <meta property="og:site_name" content="${esc(siteName)}">
-        <meta property="og:locale" content="${esc(locale.ogLocale)}">
-        <meta property="og:type" content="${esc(route.type || "website")}">
-        <meta property="og:title" content="${esc(route.title)}">
-        <meta property="og:description" content="${esc(route.description)}">
-        <meta property="og:url" content="${esc(canonical)}">
-        <meta property="og:image" content="${esc(image)}">
-        <meta property="og:image:secure_url" content="${esc(image)}">
-        <meta property="og:image:width" content="1200">
-        <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="${esc(route.title)}">
+        <meta data-rh="true" property="og:site_name" content="${esc(siteName)}">
+        <meta data-rh="true" property="og:locale" content="${esc(locale.ogLocale)}">
+        <meta data-rh="true" property="og:type" content="${esc(route.type || "website")}">
+        <meta data-rh="true" property="og:title" content="${esc(route.title)}">
+        <meta data-rh="true" property="og:description" content="${esc(route.description)}">
+        <meta data-rh="true" property="og:url" content="${esc(canonical)}">
+        <meta data-rh="true" property="og:image" content="${esc(image)}">
+        <meta data-rh="true" property="og:image:secure_url" content="${esc(image)}">
+        <meta data-rh="true" property="og:image:width" content="1200">
+        <meta data-rh="true" property="og:image:height" content="630">
+        <meta data-rh="true" property="og:image:alt" content="${esc(route.title)}">
 
         <!-- Twitter Card -->
-        <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:site" content="${esc(twitter)}">
-        <meta name="twitter:title" content="${esc(route.title)}">
-        <meta name="twitter:description" content="${esc(route.description)}">
-        <meta name="twitter:image" content="${esc(image)}">
+        <meta data-rh="true" name="twitter:card" content="summary_large_image">
+        <meta data-rh="true" name="twitter:site" content="${esc(twitter)}">
+        <meta data-rh="true" name="twitter:title" content="${esc(route.title)}">
+        <meta data-rh="true" name="twitter:description" content="${esc(route.description)}">
+        <meta data-rh="true" name="twitter:image" content="${esc(image)}">
 
-        ${lds.map((ld) => `<script type="application/ld+json">${JSON.stringify(ld)}</script>`).join("\n        ")}`;
+        ${lds.map((ld) => `<script data-rh="true" type="application/ld+json">${JSON.stringify(ld)}</script>`).join("\n        ")}`;
 }
 
 // -------- HTML mutation --------
@@ -258,8 +258,12 @@ function applyHead(shell, headBlock, htmlLang) {
 
   // 2) Remove existing SEO tags to avoid duplicates. We keep everything else
   //    (fonts, favicon, viewport, analytics, posthog, emergent scripts).
+  //    Any tag with data-rh (from a previous helmet SSR pass) is also nuked.
   const stripPatterns = [
-    /<title>[\s\S]*?<\/title>/gi,
+    /<title[^>]*>[\s\S]*?<\/title>/gi,
+    /<meta[^>]*\sdata-rh=(["'])[^"']*\1[^>]*>/gi,
+    /<link[^>]*\sdata-rh=(["'])[^"']*\1[^>]*>/gi,
+    /<script[^>]*\sdata-rh=(["'])[^"']*\1[\s\S]*?<\/script>/gi,
     /<meta\s+name=(["'])description\1[^>]*>/gi,
     /<meta\s+name=(["'])author\1[^>]*>/gi,
     /<meta\s+name=(["'])robots\1[^>]*>/gi,

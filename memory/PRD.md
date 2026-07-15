@@ -301,3 +301,38 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 
 ### Ação necessária do usuário
 - **Save to GitHub → Redeploy**. Após o novo deploy, testar `https://agenciaplaces.com.br/cases/edge-tower` no [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) e no [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) — vão mostrar o card correto imediatamente.
+
+## Iteração 36 (2026-02-15) — Fix definitivo: **duplicação de meta tags eliminada**
+
+### Diagnóstico
+Investigação em produção com `curl -A "facebookexternalhit/1.1" https://agenciaplaces.com.br/cases/van-gogh-...` revelou:
+- Header `x-rendered-by: crawler-renderer` → Emergent tem edge-SSG próprio que roda o SPA + react-helmet-async para todos os bot user-agents (WhatsApp, Facebook, LinkedIn, Twitter, etc).
+- HTML retornado tinha DOIS `<title>`, DOIS `og:title`, DOIS `og:image`, DOIS `canonical`... — um do helmet + um da minha pré-renderização + um do fallback estático no shell.
+- Resultado: WhatsApp/LinkedIn pegavam a tag "errada" (às vezes a fallback do shell, outras a do helmet).
+
+### Solução
+1. **Desabilitado `postbuild` prerender** (`package.json` — script `postbuild` removido). O prerender era redundante e causava duplicação sobre o edge-SSG da Emergent.
+2. **Removidas tags SEO estáticas do `public/index.html`**: apagados `<title>`, `<meta name="description">`, `<meta name="robots">`, `<meta property="og:*">`, `<meta name="twitter:*">`, `<link rel="canonical">`, `<script application/ld+json>`. Comentário explicativo colocado no lugar.
+3. **`SEO.jsx` ficou a única fonte** de tags SEO — helmet renderiza tudo em runtime, tanto no cliente quanto no edge-SSG da Emergent.
+4. **Fix bônus em `SEO.jsx`**: `og:image` agora sempre absolutiza URLs relativas (ex: `/api/media/xxx` → `https://agenciaplaces.com.br/api/media/xxx`) — antes o WhatsApp rejeitava silenciosamente por não ser URL absoluta.
+
+### Validação (preview + local)
+Todas as rotas testadas retornam **1 título único, 1 og:title, 1 og:image, 1 canonical**:
+| Rota | doc.title | og:image |
+|---|---|---|
+| `/` | Places · Real Estate Marketing Agency | og-default.jpg |
+| `/sobre` | Sobre \| Places | og-default.jpg |
+| `/cases` | Conheça nosso portfólio de cases. \| Places | og-default.jpg |
+| `/cases/edge-tower` | Edge Tower — Edge Group \| Places | cover real do case |
+| `/insights/proposta-de-valor` | A importância da Proposta de Valor... | cover real do insight |
+| `/contato` | Venha tomar um café. \| Places | og-default.jpg |
+
+### Arquivos alterados
+- `/app/frontend/package.json` — removido `postbuild`
+- `/app/frontend/public/index.html` — removidas tags SEO estáticas
+- `/app/frontend/src/components/places/SEO.jsx` — absolutização de `og:image`
+- `/app/frontend/scripts/prerender.mjs` — arquivo mantido no repo mas sem invocação (pode ser deletado a qualquer momento)
+
+### Ação necessária do usuário
+- **Save to GitHub → Redeploy**. Após o deploy, testar em: [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/), [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/), [Twitter Card Validator](https://cards-dev.twitter.com/validator), e enviar link real no WhatsApp — vão mostrar preview correto com título, descrição e imagem específicos da rota.
+
