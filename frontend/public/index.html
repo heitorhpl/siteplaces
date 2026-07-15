@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,25 +7,70 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
-        <!--
-        manifest.json provides metadata used when your web app is installed on a
-        user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-        -->
-        <!--
-        Notice the use of %PUBLIC_URL% in the tags above.
-        It will be replaced with the URL of the `public` folder during the build.
-        Only files inside the `public` folder can be referenced from the HTML.
 
-        Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-        work correctly both with client-side routing and a non-root public URL.
-        Learn how to configure a non-root public URL by running `npm run build`.
-        -->
-        <title>Emergent | Fullstack App</title>
+        <!-- ====== SEO defaults (react-helmet-async overrides per route) ====== -->
+        <title>Places | Agência de Branding e Marketing Imobiliário desde 1991</title>
+        <meta name="description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
+        <meta name="keywords" content="marketing imobiliário, branding imobiliário, lançamento imobiliário, agência de marketing, incorporadora, empreendimentos imobiliários" />
+        <meta name="author" content="Places" />
+        <meta name="robots" content="index, follow, max-image-preview:large" />
+        <link rel="canonical" href="https://agenciaplaces.com.br/" />
+
+        <!-- Open Graph (Facebook, LinkedIn, WhatsApp) -->
+        <meta property="og:site_name" content="Places" />
+        <meta property="og:locale" content="pt_BR" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
+        <meta property="og:description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
+        <meta property="og:url" content="https://agenciaplaces.com.br/" />
+        <meta property="og:image" content="https://agenciaplaces.com.br/og-default.jpg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
+        <meta name="twitter:description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
+        <meta name="twitter:image" content="https://agenciaplaces.com.br/og-default.jpg" />
+
+        <!-- JSON-LD Organization (structured data for Google Knowledge Graph) -->
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Places",
+          "url": "https://agenciaplaces.com.br",
+          "logo": "https://agenciaplaces.com.br/logo.png",
+          "description": "Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil.",
+          "foundingDate": "1991",
+          "areaServed": {"@type": "Country", "name": "Brasil"},
+          "sameAs": [
+            "https://www.instagram.com/placesagencia/",
+            "https://www.linkedin.com/company/places-marketing/"
+          ]
+        }
+        </script>
+
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
     <body>
-        <noscript>You need to enable JavaScript to run this app.</noscript>
+        <noscript>
+            <div style="max-width:800px;margin:60px auto;padding:20px;font-family:sans-serif;">
+                <h1>Places — Agência de Marketing Imobiliário</h1>
+                <p>Somos a Places, uma agência com quase 4 décadas transformando empreendimentos imobiliários em cases de sucesso. Atuamos em 17 estados do Brasil, com mais de R$15 bilhões em VGV lançado e 300+ empreendimentos assinados.</p>
+                <p>Este site usa JavaScript para carregar. Habilite o JavaScript no seu navegador para ver o conteúdo completo, ou acesse diretamente:</p>
+                <ul>
+                    <li><a href="/sobre">Sobre a Places</a></li>
+                    <li><a href="/cases">Cases</a></li>
+                    <li><a href="/servicos">Serviços</a></li>
+                    <li><a href="/insights">Insights</a></li>
+                    <li><a href="/carreiras">Carreiras</a></li>
+                    <li><a href="/contato">Contato</a></li>
+                </ul>
+                <p>Fale conosco: <a href="mailto:contato@agenciaplaces.com.br">contato@agenciaplaces.com.br</a></p>
+            </div>
+        </noscript>
         <div id="root"></div>
         <!--
       This HTML file is a template.

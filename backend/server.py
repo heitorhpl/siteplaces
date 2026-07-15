@@ -1198,8 +1198,25 @@ LOCALES_META = [
 ]
 
 
-def _is_production_env() -> bool:
-    return (os.environ.get("APP_ENV") or "preview").lower() == "production"
+def _is_production_env(request: Request = None) -> bool:
+    """Return True when running in the production environment.
+    Detection order:
+      1. APP_ENV env var explicitly set to 'production' → always trust it.
+      2. Otherwise, inspect the request's Host header (or PUBLIC_SITE_URL) —
+         if it matches the Places custom production domain, treat as prod.
+      3. Fallback: preview.
+    This way the sitemap starts working the moment the custom domain is
+    connected, without requiring a manual env change on the deploy panel.
+    """
+    if (os.environ.get("APP_ENV") or "").lower() == "production":
+        return True
+    prod_hosts = ("agenciaplaces.com.br", "www.agenciaplaces.com.br")
+    if request is not None:
+        host = (request.headers.get("host") or "").lower()
+        if any(host == h or host.endswith("." + h) for h in prod_hosts):
+            return True
+    site_url = (os.environ.get("PUBLIC_SITE_URL") or "").lower()
+    return any(h in site_url for h in prod_hosts)
 
 
 async def _build_sitemap_xml(request: Request) -> str:
@@ -1210,11 +1227,24 @@ async def _build_sitemap_xml(request: Request) -> str:
     when APP_ENV != 'production' so the temporary domain never gets indexed."""
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
     seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
-    env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
-    base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+    # Base URL preference order (production-first):
+    #   1. Request Host header when it's the Places production custom domain →
+    #      guarantees the sitemap always advertises the canonical www-less URL
+    #      even if PUBLIC_SITE_URL wasn't updated after the domain was linked.
+    #   2. PUBLIC_SITE_URL env var (typically set to the Emergent hostname).
+    #   3. cms.seo.site_url document field.
+    #   4. Request base_url as last resort.
+    prod_hosts = ("agenciaplaces.com.br", "www.agenciaplaces.com.br")
+    req_host = (request.headers.get("host") or "").lower()
+    if any(req_host == h or req_host.endswith("." + h) for h in prod_hosts):
+        # Production always over HTTPS.
+        base = "https://agenciaplaces.com.br"
+    else:
+        env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
+        base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    if not _is_production_env():
+    if not _is_production_env(request):
         # Preview / staging — return a minimal empty sitemap so crawlers get nothing to index.
         return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>'
 
@@ -1295,10 +1325,15 @@ async def _build_robots_txt(request: Request) -> str:
     real robots.txt from CMS (or a safe default with all sitemaps referenced)."""
     seo_kv = await db.cms_kv.find_one({"key": "seo"}, {"_id": 0, "value": 1})
     seo = ((seo_kv or {}).get("value") or {}) if seo_kv else {}
-    env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
-    base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
+    prod_hosts = ("agenciaplaces.com.br", "www.agenciaplaces.com.br")
+    req_host = (request.headers.get("host") or "").lower()
+    if any(req_host == h or req_host.endswith("." + h) for h in prod_hosts):
+        base = "https://agenciaplaces.com.br"
+    else:
+        env_base = (os.environ.get("PUBLIC_SITE_URL") or "").rstrip("/")
+        base = env_base or (seo.get("site_url") or "").rstrip("/") or str(request.base_url).rstrip("/").replace("/api", "")
 
-    if not _is_production_env():
+    if not _is_production_env(request):
         return "User-agent: *\nDisallow: /\n"
 
     return seo.get("robots_txt") or (
@@ -1308,6 +1343,7 @@ async def _build_robots_txt(request: Request) -> str:
         "Disallow: /api\n"
         "Disallow: /cliente\n\n"
         f"Sitemap: {base}/sitemap.xml\n"
+        f"Sitemap: {base}/api/sitemap.xml\n"
     )
 
 
