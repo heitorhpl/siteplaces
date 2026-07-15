@@ -198,7 +198,7 @@ export default function CaseDetail() {
       <section className="theme-light pt-32 pb-8">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="flex items-center gap-2 text-xs text-neutral-500 mb-6" data-testid="breadcrumb"><Link to="/" className="hover:text-black">Home</Link><ChevronRight className="w-3 h-3" /><Link to="/cases" className="hover:text-black">Cases</Link><ChevronRight className="w-3 h-3" /><span className="text-black">{c.title}</span></div>
-          <Reveal><h1 className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95] max-w-5xl">{c.concept}</h1><p className="mt-6 text-xs uppercase tracking-widest text-neutral-500">{c.developer} · {c.city}/{c.state} · {c.year}</p></Reveal>
+          <Reveal><h1 data-testid="case-hero-title" className="font-display text-5xl md:text-7xl lg:text-8xl leading-[0.95] max-w-5xl">{c.concept || c.title}</h1><p className="mt-6 text-xs uppercase tracking-widest text-neutral-500">{c.developer} · {c.city}/{c.state} · {c.year}</p></Reveal>
         </div>
       </section>
 
