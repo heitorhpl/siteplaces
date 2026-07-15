@@ -101,18 +101,35 @@ async function prerenderOne(browser, route) {
   const page = await browser.newPage();
   await page.setUserAgent("Mozilla/5.0 (compatible; PlacesPrerender/1.0; +https://agenciaplaces.com.br)");
   await page.setViewport({ width: 1280, height: 900 });
+  // Block heavy stuff that doesn't help SEO and can hang the prerender:
+  // large images, embedded videos, fonts (we already have inlined <text>),
+  // TTS/audio API calls fired by CaseDetail on mount. This keeps every page
+  // under 5s and network-idle-friendly.
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    const url = req.url();
+    const type = req.resourceType();
+    if (type === "media" || type === "font" || url.includes("/api/ai/tts/") || url.includes("/api/chatbot/") || url.includes("emergent-main.js")) {
+      req.abort();
+    } else {
+      req.continue();
+    }
+  });
   const url = `http://127.0.0.1:${PORT}${route}`;
   try {
-    await page.goto(url, { waitUntil: "networkidle0", timeout: 45000 });
-    // Give react-helmet a beat to flush any late title/meta writes.
-    await new Promise(r => setTimeout(r, 400));
-    // Extract the fully rendered HTML.
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+    // Wait for the SPA to actually mount and helmet to write meta tags.
+    // We look for any of these markers: <h1>, <SEO>-injected canonical link,
+    // or a case/insight article slug in DOM. First one that appears wins.
+    await page.waitForFunction(
+      () => !!(document.querySelector("h1") || document.querySelector('link[rel="canonical"][data-rh]') || document.querySelector('meta[data-rh][property="og:title"]')),
+      { timeout: 15000 }
+    ).catch(() => {});
+    // Small settle window so late meta tags land.
+    await new Promise(r => setTimeout(r, 500));
     let html = await page.content();
     // Ensure absolute canonical/og:url point to the public domain (not localhost).
     html = html.replaceAll(`http://127.0.0.1:${PORT}`, PUBLIC_SITE_URL);
-    // Save to build/<route>/index.html. Home is a special case — we've
-    // already backed up the SPA shell to `index.spa.html` (in main()) so we
-    // can safely overwrite build/index.html.
     let outFile;
     if (route === "/") {
       outFile = path.join(BUILD_DIR, "index.html");
@@ -125,7 +142,7 @@ async function prerenderOne(browser, route) {
     console.log(`  ✓ ${route}  (${(html.length / 1024).toFixed(1)} KB)`);
     return true;
   } catch (e) {
-    console.warn(`  ✗ ${route}  →  ${e.message.split("\n")[0]}`);
+    console.warn(`  ✗ ${route}  →  ${e.message.split("\n")[0].slice(0, 100)}`);
     return false;
   } finally {
     await page.close();

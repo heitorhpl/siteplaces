@@ -65,7 +65,12 @@ export default function SEO({
     : homeTitle;
   const finalTitle = homeTitleAll ? homeTitle : perPageTitle;
   const finalDesc = description || g.default_description || "";
-  const finalImage = image || g.default_og_image || branding?.logo_url || "";
+  // Priority chain for the social preview image: explicit prop → CMS default
+  // (SEO settings) → branding logo → SPA hard fallback. The last option
+  // guarantees WhatsApp / LinkedIn / Facebook always get *some* preview
+  // image so links don't render as bare text.
+  const FALLBACK_OG = "https://agenciaplaces.com.br/og-default.jpg";
+  const finalImage = image || g.default_og_image || branding?.logo_url || FALLBACK_OG;
   // siteUrl priority: env PUBLIC_SITE_URL → CMS seo.site_url → current origin
   const envSiteUrl = (process.env.REACT_APP_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const cmsSiteUrl = (g.site_url || "").replace(/\/$/, "");
