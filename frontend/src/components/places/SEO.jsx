@@ -53,8 +53,12 @@ export default function SEO({
   // `home_title_all_pages` is enabled (default true), we ignore per-page titles
   // and render `home_title`. If disabled, fall back to the previous template
   // behaviour for finer per-page control.
-  const homeTitleAll = g.home_title_all_pages !== false;
-  const homeTitle = g.home_title || g.default_title || "Places · Branding e Marketing Imobiliário · The Real Estate Legacy";
+  // Per-route unique titles are the SEO best practice — Google wants each URL
+  // to carry a distinct, descriptive title. Set `home_title_all_pages: true`
+  // in the CMS SEO editor only if you deliberately want the same brand title
+  // on every page (rare, and hurts organic ranking).
+  const homeTitleAll = g.home_title_all_pages === true;
+  const homeTitle = g.home_title || g.default_title || "Places | Agência de Branding e Marketing Imobiliário desde 1991";
   const template = g.title_template || "%s | Places";
   const perPageTitle = title
     ? (template.includes("%s") ? template.replace("%s", title) : `${title} | ${g.site_name || "Places"}`)

@@ -8,48 +8,16 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
 
-        <!-- ====== SEO defaults (react-helmet-async overrides per route) ====== -->
-        <title>Places | Agência de Branding e Marketing Imobiliário desde 1991</title>
-        <meta name="description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
-        <meta name="keywords" content="marketing imobiliário, branding imobiliário, lançamento imobiliário, agência de marketing, incorporadora, empreendimentos imobiliários" />
-        <meta name="author" content="Places" />
+        <!-- ====== SEO defaults ======
+             All SEO tags (title, description, og:*, twitter:*, canonical, JSON-LD)
+             are managed by react-helmet-async at runtime (see
+             /components/places/SEO.jsx). This file has intentionally minimal
+             SEO because the prerender step (scripts/prerender.mjs) bakes the
+             final Helmet output into per-route static HTML — duplicating tags
+             here would cause conflicting og:title / og:description entries.
+             The <noscript> block below is our only static fallback (used by
+             crawlers that ignore JS + prerender). -->
         <meta name="robots" content="index, follow, max-image-preview:large" />
-        <link rel="canonical" href="https://agenciaplaces.com.br/" />
-
-        <!-- Open Graph (Facebook, LinkedIn, WhatsApp) -->
-        <meta property="og:site_name" content="Places" />
-        <meta property="og:locale" content="pt_BR" />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
-        <meta property="og:description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
-        <meta property="og:url" content="https://agenciaplaces.com.br/" />
-        <meta property="og:image" content="https://agenciaplaces.com.br/og-default.jpg" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-
-        <!-- Twitter Card -->
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Places | Agência de Branding e Marketing Imobiliário desde 1991" />
-        <meta name="twitter:description" content="Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil, R$15bi+ em VGV e mais de 300 lançamentos." />
-        <meta name="twitter:image" content="https://agenciaplaces.com.br/og-default.jpg" />
-
-        <!-- JSON-LD Organization (structured data for Google Knowledge Graph) -->
-        <script type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "Organization",
-          "name": "Places",
-          "url": "https://agenciaplaces.com.br",
-          "logo": "https://agenciaplaces.com.br/logo.png",
-          "description": "Agência de branding e marketing imobiliário com 35 anos de atuação em 17 estados do Brasil.",
-          "foundingDate": "1991",
-          "areaServed": {"@type": "Country", "name": "Brasil"},
-          "sameAs": [
-            "https://www.instagram.com/placesagencia/",
-            "https://www.linkedin.com/company/places-marketing/"
-          ]
-        }
-        </script>
 
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>

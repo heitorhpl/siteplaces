@@ -236,3 +236,41 @@ CRUD para clients-auth, client-products, client-campaigns, client-documents, cli
 ### Testes iter33 (todos passando)
 - 3/3 checks: aspect ratio responsivo, grid de filtros, arquivos/rotas do editor.
 
+
+## Iteração 34 (2026-02-14) — SEO técnico + SSG real via Puppeteer
+
+### Sitemap e Robots corrigidos
+- **Bug crítico**: `/api/sitemap.xml` retornava `<urlset></urlset>` vazio em produção porque `_is_production_env()` só olhava a env var `APP_ENV` (que estava "preview" no deploy). Agora detecta pelo `Host` header — se veio de `agenciaplaces.com.br`, é produção. Sitemap volta a ter 72+ URLs (todos cases + insights + páginas estáticas + hreflang pt/en/es).
+- Base URL forçada a `https://agenciaplaces.com.br` quando o host é o custom domain (não depende mais de env `PUBLIC_SITE_URL`).
+- Robots.txt do backend agora referencia AMBOS `/sitemap.xml` e `/api/sitemap.xml` com URLs absolutas.
+- `public/robots.txt` estático atualizado para apontar sitemap absoluto.
+
+### SSG (Static Site Generation) via Puppeteer
+- Novo script `/app/frontend/scripts/prerender.mjs`. Roda como `postbuild` após `yarn build`.
+- Usa `puppeteer-core` + Chrome do sistema (`/usr/bin/google-chrome`) — leve, sem download de Chromium.
+- Sobe um Express local servindo o build, e visita cada rota com headless Chrome, aguarda `networkidle0` + 400ms, captura o `document.documentElement.outerHTML` já com react-helmet-async aplicado, e escreve como `build/<rota>/index.html`.
+- Backup do SPA shell em `build/index.spa.html` para fallback de rotas dinâmicas não listadas.
+- Rotas cobertas: 57 (home, sobre, cases, insights, servicos, carreiras, contato, 38-anos + variantes pt-br/en/es-py + slugs dinâmicos de todos os cases e insights via API).
+- Tempo total: ~90s no ambiente atual.
+- Failsafe: se Chrome falhar durante deploy, `process.exit(0)` — build ainda entrega SPA normal, nada quebra.
+
+### index.html defaults limpos
+- Removidos title/description/og:*/canonical do `public/index.html` — geravam duplicação com as tags que react-helmet-async escreve. Ficam apenas `<meta name="robots">` + `<noscript>` de fallback (com H1 + links pras rotas principais para crawlers sem JS).
+- `<html lang>` mudou pra `pt-BR` (era `en`).
+
+### SEO.jsx — títulos únicos por rota
+- Default de `home_title_all_pages` invertido para `false` — cada rota agora tem título único.
+- Fallback do `default_title` atualizado para "Places | Agência de Branding e Marketing Imobiliário desde 1991".
+- Templates continuam configuráveis via `/admin/kv/seo`.
+
+### Validação (57 rotas × curl sem JS)
+- Home → título Places default (site padrão)
+- `/cases/marina-pontal` → "Marina Pontal — Águas Empreendimentos | Places" (1790 chars de body, ficha técnica completa visível)
+- `/insights/mercado-2026` → "Mercado imobiliário 2026: o que muda na decisão de compra | Places"
+- Todas com 1 título, 1 canonical, 1 og:title, 1 JSON-LD — sem duplicação.
+
+### Deps novas
+- `puppeteer-core@^22.0.0` (dev)
+- `express@^4.19.0` (dev, usado só pelo prerender)
+- **Nota deploy**: se o build da Emergent não tiver `/usr/bin/google-chrome`, o prerender falha graciosamente e o site continua funcionando como SPA (o SEO recente do `index.html` + defaults do react-helmet no runtime ainda funcionam pro Googlebot, que executa JS).
+
