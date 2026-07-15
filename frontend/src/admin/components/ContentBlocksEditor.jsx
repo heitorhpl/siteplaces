@@ -32,6 +32,10 @@ function SortableBlock({ block, index, onChange, onRemove }) {
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
 
   const upd = (patch) => onChange({ ...block, ...patch });
+  // Thumbnail shown IN THE HEADER — makes it easy to identify each block at a
+  // glance while drag-and-dropping (previously only the block type icon was
+  // visible, which is useless if you have 10 image blocks in the same case).
+  const headerThumb = getHeaderThumb(block);
 
   return (
     <div ref={setNodeRef} style={style} className="border border-black/10 rounded-md bg-white overflow-hidden" data-testid={`block-${block.type}-${index}`}>
@@ -40,8 +44,24 @@ function SortableBlock({ block, index, onChange, onRemove }) {
           <GripVertical className="w-4 h-4" />
         </button>
         <BlockIcon type={block.type} />
+        {headerThumb ? (
+          <div className="w-10 h-10 rounded overflow-hidden bg-neutral-200 border border-black/10 shrink-0" data-testid={`block-thumb-${index}`}>
+            {headerThumb.kind === "video" ? (
+              <video src={headerThumb.src} className="w-full h-full object-cover" muted preload="metadata" />
+            ) : (
+              <img src={headerThumb.src} alt="" className="w-full h-full object-cover" />
+            )}
+          </div>
+        ) : (
+          <div className="w-10 h-10 rounded bg-neutral-100 border border-dashed border-black/15 shrink-0 flex items-center justify-center" title="Sem imagem definida ainda">
+            <ImageIcon className="w-4 h-4 text-neutral-300" />
+          </div>
+        )}
         <span className="text-xs uppercase tracking-widest text-neutral-500 font-semibold">{TYPE_LABEL[block.type] || block.type}</span>
         <span className="text-[10px] font-mono text-neutral-400">#{index + 1}</span>
+        {block.type === "gallery" && (block.items?.length ?? 0) > 0 && (
+          <span className="text-[10px] font-mono text-neutral-400 ml-1">· {block.items.length} itens</span>
+        )}
         <div className="ml-auto flex items-center gap-3">
           <label className="text-[10px] text-neutral-500 flex items-center gap-1">
             Espaço abaixo:
@@ -60,6 +80,29 @@ function SortableBlock({ block, index, onChange, onRemove }) {
       </div>
     </div>
   );
+}
+
+/** Extract the best thumbnail candidate for a block, to show in the header. */
+function getHeaderThumb(block) {
+  const isVideo = (u) => /\.(mp4|webm|mov)/i.test(u || "");
+  if (block.type === "image" && block.src) return { src: resolveSrc(block.src), kind: isVideo(block.src) ? "video" : "image" };
+  if (block.type === "video") {
+    const src = block.poster || block.src;
+    if (src) return { src: resolveSrc(src), kind: block.poster ? "image" : "video" };
+  }
+  if (block.type === "dual") {
+    const left = block.left?.src, right = block.right?.src;
+    if (left) return { src: resolveSrc(left), kind: block.left?.kind === "video" ? "video" : "image" };
+    if (right) return { src: resolveSrc(right), kind: block.right?.kind === "video" ? "video" : "image" };
+  }
+  if (block.type === "gallery" && Array.isArray(block.items) && block.items.length > 0) {
+    const first = block.items.find((i) => i.src);
+    if (first) return { src: resolveSrc(first.src), kind: first.kind === "video" ? "video" : "image" };
+  }
+  if (block.type === "text" && (block.text || block.html)) {
+    return null; // text blocks use the type icon
+  }
+  return null;
 }
 
 function BlockIcon({ type }) {
@@ -165,6 +208,30 @@ function GalleryBlockEditor({ block, upd, index }) {
     <div className="space-y-3">
       <div className="text-[11px] text-neutral-500">
         Galeria estilo Behance. Arraste os cards para reordenar (drag-and-drop). A ordem em que aparecem aqui é exatamente a ordem no site (esquerda→direita, cima→baixo).
+      </div>
+      {/* Layout config: quantos itens por linha no SITE PÚBLICO. `auto` mantém
+          o algoritmo justificado (linhas cheias sem gap), enquanto 2/3/4/5/6
+          força uma grade fixa (mesma coluna em todas as linhas). */}
+      <div className="flex flex-wrap items-center gap-3 border border-black/10 rounded p-2 bg-neutral-50">
+        <label className="text-[11px] flex items-center gap-2">
+          <span className="uppercase tracking-widest text-neutral-500">Colunas no site:</span>
+          <select
+            value={block.per_row || "auto"}
+            onChange={(e) => upd({ per_row: e.target.value === "auto" ? undefined : Number(e.target.value) })}
+            data-testid={`gallery-per-row-${index}`}
+            className="text-xs border border-black/15 rounded px-2 py-1 bg-white"
+          >
+            <option value="auto">Automático (justificado)</option>
+            <option value="2">2 por linha</option>
+            <option value="3">3 por linha</option>
+            <option value="4">4 por linha</option>
+            <option value="5">5 por linha</option>
+            <option value="6">6 por linha</option>
+          </select>
+        </label>
+        <span className="text-[10px] text-neutral-400">
+          "Automático" preenche cada linha por proporção; forçar N colunas mantém tudo alinhado como grade.
+        </span>
       </div>
       {withIds.length > 0 && (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

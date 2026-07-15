@@ -133,15 +133,14 @@ export default function ContentBlocks({ blocks }) {
           if (b.type === "gallery") {
             const items = Array.isArray(b.items) ? b.items : [];
             if (items.length === 0) return null;
-            // Justified gallery — Behance/Unsplash style. Each row fills the container
-            // width; items keep their natural aspect ratio. We compute per-item
-            // aspect (video = 16/9; images use naturalWidth/Height via onLoad) and
-            // set flex-grow proportional so rows expand to full width.
-            // Full-bleed: the gallery breaks out of its constrained parent to span
-            // the entire viewport width (edge-to-edge), regardless of any
-            // max-w / px-* wrapper above. This gives the "big canvas" feel the
-            // client asked for and removes any right-side gap coming from the
-            // container's padding.
+            // Two layouts share the same full-bleed wrapper but differ on the
+            // inner arrangement:
+            //   • perRow (2..6) → hard grid, every row has EXACTLY N columns
+            //     regardless of image aspect ratio. Cropped to a square-ish
+            //     tile so heights align perfectly.
+            //   • auto (default) → justified Behance-style, items grow by
+            //     aspect ratio to fill each row.
+            const perRow = Number(b.per_row) || 0;
             const fullBleed = {
               width: "100vw",
               position: "relative",
@@ -151,6 +150,33 @@ export default function ContentBlocks({ blocks }) {
               marginRight: "-50vw",
               ...gap,
             };
+            if (perRow >= 2 && perRow <= 6) {
+              // Fixed grid — always N columns.
+              const gridCls = {
+                2: "grid-cols-1 sm:grid-cols-2",
+                3: "grid-cols-2 md:grid-cols-3",
+                4: "grid-cols-2 md:grid-cols-4",
+                5: "grid-cols-2 md:grid-cols-3 lg:grid-cols-5",
+                6: "grid-cols-2 md:grid-cols-3 lg:grid-cols-6",
+              }[perRow];
+              return (
+                <div key={b.id || i} style={fullBleed} className={`grid gap-2 w-screen ${gridCls}`} data-testid={`cb-gallery-${i}`}>
+                  {items.map((it, k) => {
+                    if (!it || !it.src) return null;
+                    const isVideo = it.kind === "video" || isVideoUrl(it.src);
+                    return (
+                      <GridGalleryItem
+                        key={k}
+                        item={it}
+                        isVideo={isVideo}
+                        onOpenLightbox={openLightbox}
+                      />
+                    );
+                  })}
+                </div>
+              );
+            }
+            // Justified (default).
             return (
               <div key={b.id || i} style={fullBleed} className="flex flex-wrap gap-2 w-screen" data-testid={`cb-gallery-${i}`}>
                 {items.map((it, k) => {
@@ -230,6 +256,40 @@ function JustifiedGalleryItem({ item, isVideo, onOpenLightbox }) {
         // object-cover fills the box entirely. Since the parent box's
         // aspectRatio matches the image's natural ratio (set on load), the
         // image is not cropped — it fits perfectly edge-to-edge.
+        className="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
+      />
+    </button>
+  );
+}
+
+
+/**
+ * GridGalleryItem — used when the CMS sets `per_row` on a gallery block.
+ * All items in the grid render as square-ish tiles (aspect-square) so the
+ * layout stays perfectly aligned regardless of source image proportions. The
+ * image itself uses `object-cover` (center-crop) to fill the tile cleanly.
+ */
+function GridGalleryItem({ item, isVideo, onOpenLightbox }) {
+  if (isVideo) {
+    return (
+      <div className="overflow-hidden bg-black rounded-sm aspect-square" data-testid="cb-gallery-item">
+        <VideoEmbed src={item.src} poster={item.poster} title={item.alt || ""} aspect="aspect-square" className="w-full h-full" />
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenLightbox(item.src, item.alt || "")}
+      className="group overflow-hidden bg-neutral-100 rounded-sm relative aspect-square"
+      title={item.alt || ""}
+      data-testid="cb-gallery-item"
+    >
+      <img
+        src={resolveSrc(item.src)}
+        alt={item.alt || ""}
+        title={item.alt || ""}
+        loading="lazy"
         className="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-[1.02]"
       />
     </button>
