@@ -3,7 +3,7 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from 
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Editor } from "@tinymce/tinymce-react";
-import { GripVertical, Trash2, Image as ImageIcon, Youtube, Quote, ListChecks, Music, FileText, Plus } from "lucide-react";
+import { GripVertical, Trash2, Image as ImageIcon, Youtube, Quote, ListChecks, Music, FileText, FileDown, Plus, MoveUp, MoveDown } from "lucide-react";
 import DropZone from "./DropZone";
 
 /**
@@ -11,12 +11,16 @@ import DropZone from "./DropZone";
  * ------------------------------------------------------------------
  * Dedicated editor for Insight article body blocks. Distinct from
  * ContentBlocksEditor (which powers Cases). Supported blocks:
- *   - richtext    { html, spacing_px }
- *   - youtube     { url, caption, spacing_px }
- *   - image       { src, alt, caption, spacing_px }
- *   - colored_list { items:string[], color_key, spacing_px }
- *   - quote       { text, author, spacing_px }
- *   - audio       { src, title, spacing_px }
+ *   - richtext     { html, spacing_px, position }
+ *   - youtube      { url, caption, spacing_px, position }
+ *   - image        { src, alt, caption, spacing_px, position }
+ *   - colored_list { items:string[], color_key, spacing_px, position }
+ *   - quote        { text, author, spacing_px, position }
+ *   - audio        { src, title, spacing_px, position }
+ *   - pdf          { src, thumb, title, caption, spacing_px, position }
+ *
+ * `position` = "before" | "after" — controls whether the block renders
+ * BEFORE the main article body text or AFTER it. Default: "after".
  */
 
 let _iid = 0;
@@ -46,6 +50,7 @@ const TYPE_META = {
   colored_list: { label: "Lista colorida",  Icon: ListChecks },
   quote:        { label: "Citação grande",  Icon: Quote },
   audio:        { label: "Áudio",           Icon: Music },
+  pdf:          { label: "PDF (thumb + título)", Icon: FileDown },
 };
 
 function SortableInsightBlock({ block, index, onChange, onRemove }) {
@@ -57,13 +62,32 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
 
   return (
     <div ref={setNodeRef} style={style} className="border border-black/10 rounded-md bg-white overflow-hidden" data-testid={`iblock-${block.type}-${index}`}>
-      <header className="flex items-center gap-2 px-3 py-2 bg-neutral-50 border-b border-black/10">
+      <header className="flex items-center gap-2 px-3 py-2 bg-neutral-50 border-b border-black/10 flex-wrap">
         <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-neutral-400 hover:text-black" title="Arrastar para reordenar">
           <GripVertical className="w-4 h-4" />
         </button>
         <Icon className="w-4 h-4 text-accent-orange" />
         <span className="text-xs uppercase tracking-widest text-neutral-500 font-semibold">{meta.label || block.type}</span>
         <span className="text-[10px] font-mono text-neutral-400">#{index + 1}</span>
+        {/* Position toggle — before/after the article body. Every block has one. */}
+        <div className="flex items-center gap-1 ml-2 border border-black/10 rounded-full p-0.5" data-testid={`iblock-position-${index}`}>
+          <button
+            type="button"
+            onClick={() => upd({ position: "before" })}
+            data-testid={`iblock-position-before-${index}`}
+            title="Renderizar antes do texto do post"
+            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "before" ? "bg-accent-orange text-white" : "text-neutral-500 hover:bg-black/5"}`}>
+            <MoveUp className="w-3 h-3" /> Antes do texto
+          </button>
+          <button
+            type="button"
+            onClick={() => upd({ position: "after" })}
+            data-testid={`iblock-position-after-${index}`}
+            title="Renderizar depois do texto do post"
+            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "after" ? "bg-black text-white" : "text-neutral-500 hover:bg-black/5"}`}>
+            <MoveDown className="w-3 h-3" /> Depois do texto
+          </button>
+        </div>
         <div className="ml-auto flex items-center gap-3">
           <label className="text-[10px] text-neutral-500 flex items-center gap-1">
             Espaço abaixo:
@@ -84,6 +108,7 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
         {block.type === "colored_list" && <ColoredListEditor block={block} upd={upd} index={index} />}
         {block.type === "quote"        && <QuoteEditor block={block} upd={upd} index={index} />}
         {block.type === "audio"        && <AudioEditor block={block} upd={upd} index={index} />}
+        {block.type === "pdf"          && <PdfEditor block={block} upd={upd} index={index} />}
       </div>
     </div>
   );
@@ -274,6 +299,64 @@ function AudioEditor({ block, upd, index }) {
   );
 }
 
+/* ============ PDF ============ */
+function PdfEditor({ block, upd, index }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="text-xs text-neutral-500">Título (aparece ao lado do thumb)</label>
+        <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })}
+          data-testid={`iblock-pdf-title-${index}`}
+          placeholder="Ex: Whitepaper — Mercado imobiliário 2026"
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+
+      <div>
+        <label className="text-xs text-neutral-500">Arquivo PDF</label>
+        {block.src && (
+          <div className="mt-1 mb-2 flex items-center gap-2 text-xs text-green-700">
+            <FileDown className="w-3.5 h-3.5" />
+            <a href={resolveSrc(block.src)} target="_blank" rel="noopener noreferrer" className="underline break-all">{block.src}</a>
+          </div>
+        )}
+        <input value={block.src || ""} onChange={(e) => upd({ src: e.target.value })}
+          placeholder="URL do PDF ou /api/media/..." data-testid={`iblock-pdf-src-${index}`}
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+        <div className="mt-2">
+          <DropZone multiple={false} accept={{ "application/pdf": [".pdf"] }}
+            hint="PDF · até 25MB"
+            onUploaded={(f) => upd({ src: f.url })} />
+        </div>
+      </div>
+
+      <div>
+        <label className="text-xs text-neutral-500">Thumbnail (imagem) — opcional</label>
+        {block.thumb && (
+          <div className="mt-1 mb-2 max-w-[140px]">
+            <img src={resolveSrc(block.thumb)} alt="" className="w-full aspect-[3/4] object-cover rounded border border-black/10" />
+          </div>
+        )}
+        <input value={block.thumb || ""} onChange={(e) => upd({ thumb: e.target.value })}
+          placeholder="URL da imagem thumb ou /api/media/..." data-testid={`iblock-pdf-thumb-${index}`}
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+        <div className="mt-2">
+          <DropZone multiple={false} accept={{ "image/*": [] }} hint="PNG/JPG/WEBP · até 25MB"
+            onUploaded={(f) => upd({ thumb: f.url })} />
+        </div>
+        <div className="text-[10px] text-neutral-400 mt-1">Se vazio, mostramos um ícone de PDF padrão.</div>
+      </div>
+
+      <div>
+        <label className="text-xs text-neutral-500">Legenda curta (opcional)</label>
+        <input value={block.caption || ""} onChange={(e) => upd({ caption: e.target.value })}
+          data-testid={`iblock-pdf-caption-${index}`}
+          placeholder="Ex: 24 páginas · 3.2 MB · Grátis"
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+    </div>
+  );
+}
+
 /* ============ Main ============ */
 export default function InsightBlocksEditor({ blocks = [], onChange, testidPrefix = "insight-blocks" }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -289,13 +372,14 @@ export default function InsightBlocksEditor({ blocks = [], onChange, testidPrefi
   const removeBlock = (id) => onChange(blocks.filter((b) => b.id !== id));
 
   const add = (type) => {
-    const base = { id: newInsightBlockId(), type, spacing_px: 24 };
+    const base = { id: newInsightBlockId(), type, spacing_px: 24, position: "after" };
     if (type === "richtext")     Object.assign(base, { html: "<p></p>" });
     if (type === "youtube")      Object.assign(base, { url: "", caption: "" });
     if (type === "image")        Object.assign(base, { src: "", alt: "", caption: "" });
     if (type === "colored_list") Object.assign(base, { color_key: "yellow", title: "", items: [""] });
     if (type === "quote")        Object.assign(base, { text: "", author: "" });
     if (type === "audio")        Object.assign(base, { src: "", title: "" });
+    if (type === "pdf")          Object.assign(base, { src: "", thumb: "", title: "", caption: "" });
     onChange([...blocks, base]);
   };
 
@@ -310,6 +394,7 @@ export default function InsightBlocksEditor({ blocks = [], onChange, testidPrefi
         <button onClick={() => add("colored_list")} data-testid={`${testidPrefix}-add-colored-list`} className={BTN}><ListChecks className="w-3 h-3 inline mr-1" /> Lista colorida</button>
         <button onClick={() => add("quote")}        data-testid={`${testidPrefix}-add-quote`}        className={BTN}><Quote     className="w-3 h-3 inline mr-1" /> Citação</button>
         <button onClick={() => add("audio")}        data-testid={`${testidPrefix}-add-audio`}        className={BTN}><Music     className="w-3 h-3 inline mr-1" /> Áudio</button>
+        <button onClick={() => add("pdf")}          data-testid={`${testidPrefix}-add-pdf`}          className={BTN}><FileDown  className="w-3 h-3 inline mr-1" /> PDF</button>
       </div>
 
       {blocks.length === 0 ? (

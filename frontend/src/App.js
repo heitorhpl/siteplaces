@@ -7,6 +7,8 @@ import { ContentProvider } from "@/lib/content";
 import Layout from "@/components/places/Layout";
 import AnalyticsLoader from "@/components/places/AnalyticsLoader";
 import Home from "@/pages/Home";
+import GeoLanding from "@/pages/GeoLanding";
+import LandingPage from "@/pages/LandingPage";
 import Sobre from "@/pages/Sobre";
 import Servicos from "@/pages/Servicos";
 import Cases from "@/pages/Cases";
@@ -99,6 +101,21 @@ function App() {
               <Route path="/contato" element={<LegacyRedirect to="/contato" />} />
               <Route path="/38-anos" element={<LegacyRedirect to="/38-anos" />} />
               <Route path="/privacidade" element={<LegacyRedirect to="/privacidade" />} />
+
+              {/* Landing Pages — sem Layout (LP tem seu próprio hero/rodapé livre). */}
+              <Route path="/lp/:slug" element={<LandingPage />} />
+
+              {/* GEO-SEO — landings de cidade.
+                  Duas rotas apontam pro mesmo componente:
+                    /:cidade                          (curta — ex: /goiania)
+                    /marketing-imobiliario-:cidade    (canonical, keyword-rich)
+                  React Router 6 não parseia `:param` grudado em prefixo com `-`,
+                  então usamos um único catch-all `/:citySlug` no fim e o próprio
+                  <GeoLanding> distingue os dois padrões via a string do slug. */}
+              <Route path="/:citySlug" element={<Layout />}>
+                <Route index element={<GeoLanding />} />
+              </Route>
+
               <Route path="*" element={<Navigate to={`/${DEFAULT_LOCALE.prefix}`} replace />} />
             </Routes>
           </LangProvider>

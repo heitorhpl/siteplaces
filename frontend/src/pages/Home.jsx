@@ -15,7 +15,7 @@ import { ImplementationWrapper } from "@/components/places/InImplementationBadge
 import { useLang } from "@/lib/lang";
 import { useContent } from "@/lib/content";
 
-export default function Home() {
+export default function Home({ skipSEO = false }) {
   const { t } = useLang();
   const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS, we_are_thumbnails: weAreThumbs = [], home_sections } = useContent();
   const featured = CASES.find((c) => c.featured) || CASES[0];
@@ -24,9 +24,11 @@ export default function Home() {
 
   return (
     <>
-      <SEO
-        breadcrumbs={[{ name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" }]}
-      />
+      {!skipSEO && (
+        <SEO
+          breadcrumbs={[{ name: "Home", url: typeof window !== "undefined" ? window.location.origin + "/" : "/" }]}
+        />
+      )}
       {/* HERO */}
       <section className="theme-light relative overflow-hidden grain pt-36 pb-24 md:pt-44 md:pb-32">
         <AnimatedBlob className="bg-accent-yellow top-20 -left-32 w-[400px] h-[400px]" />

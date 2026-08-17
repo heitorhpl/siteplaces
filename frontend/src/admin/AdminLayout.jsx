@@ -31,6 +31,8 @@ const NAV_ITEMS = [
   { to: "/admin/certifications", label: "Certificações", icon: Award },
   { to: "/admin/cases", label: "Cases", icon: Briefcase, group: "Conteúdo" },
   { to: "/admin/insights", label: "Insights", icon: Lightbulb },
+  { to: "/admin/insights-config", label: "Config Insights", icon: PenSquare },
+  { to: "/admin/landing-pages", label: "Landing Pages", icon: Zap, group: "Campanhas" },
   { to: "/admin/authors", label: "Autores (Insights)", icon: PenSquare },
   { to: "/admin/services", label: "Serviços", icon: FileText },
   { to: "/admin/team", label: "Equipe", icon: Users },

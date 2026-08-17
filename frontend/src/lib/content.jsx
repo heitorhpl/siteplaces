@@ -28,7 +28,7 @@ const defaults = {
 
 const ContentCtx = createContext(defaults);
 
-const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config", "chatbot_config"];
+const KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config", "chatbot_config", "insights_config"];
 const COLLS = ["cases", "insights", "services", "team", "founders", "clients", "history", "jobs", "careers_videos"];
 
 export function ContentProvider({ children }) {

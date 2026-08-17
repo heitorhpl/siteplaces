@@ -7,7 +7,7 @@ import { Save, RotateCcw, Sparkles, Loader2 } from "lucide-react";
 const TITLES = {
   site: "Configurações gerais", i18n: "Traduções PT/EN/ES", stats: "Números / Stats",
   timeline: "Linha do tempo", pillars: "4 Pilares", reasons: "15 Motivos",
-  marquee: "Marquee de serviços", case_categories: "Categorias de cases", insight_topics: "Tópicos de insights",
+  marquee: "Marquee de serviços", case_categories: "Categorias de cases", insight_topics: "Assuntos de insights",
   departments: "Departamentos", service_options: "Opções de contratação", client_categories: "Categorias de clientes",
   home_sections: "Textos / blocos da Home", sobre: "Textos da Sobre",
   careers_config: "Config Carreiras", contact_extras: "Extras do Contato",

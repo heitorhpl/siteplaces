@@ -112,11 +112,22 @@ export default function InsightDetail() {
       <section className="theme-light">
         <div className="max-w-3xl mx-auto px-6 md:px-12">
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
+          {/* Blocos posicionados ANTES do texto do post (ex: PDF em destaque no topo). */}
+          {(() => {
+            const before = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => b?.position === "before");
+            return before.length > 0 ? (
+              <Reveal><div className="mb-10" data-testid="insight-blocks-before"><InsightBlocks blocks={before} /></div></Reveal>
+            ) : null;
+          })()}
           {/* Article body is sanitized via DOMPurify (see safeBody memo above) with a strict tag/attribute allowlist. */}
           <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
-          {Array.isArray(insight.content_blocks) && insight.content_blocks.length > 0 && (
-            <Reveal><div className="mt-10"><InsightBlocks blocks={insight.content_blocks} /></div></Reveal>
-          )}
+          {/* Blocos posicionados DEPOIS do texto (default). Mantém retro-compat com blocos antigos sem `position`. */}
+          {(() => {
+            const after = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => !b?.position || b.position === "after");
+            return after.length > 0 ? (
+              <Reveal><div className="mt-10" data-testid="insight-blocks-after"><InsightBlocks blocks={after} /></div></Reveal>
+            ) : null;
+          })()}
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
             <div className="text-xs uppercase tracking-widest text-accent-yellow mb-4">{I.keyLearnings || "Principais aprendizados"}</div>
             <ul className="space-y-2">{(insight.keyLearnings || []).map((k, i) => (<li key={`${insight.slug}-kl-${i}`} className="flex gap-3"><span className="text-accent-yellow font-display">{String(i + 1).padStart(2, "0")}</span><span className="text-sm">{k}</span></li>))}</ul>

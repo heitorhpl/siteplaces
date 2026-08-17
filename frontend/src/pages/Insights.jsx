@@ -12,11 +12,23 @@ const LANG_LABELS = { pt: "Português", en: "English", es: "Español" };
 const LANG_FLAGS = { pt: "🇧🇷", en: "🇺🇸", es: "🇪🇸" };
 
 export default function Insights() {
-  const { insights: RAW_INSIGHTS, insight_topics: INSIGHT_TOPICS } = useContent();
+  const { insights: RAW_INSIGHTS, insight_topics: INSIGHT_TOPICS, insights_config } = useContent();
   const { t, lang: activeLang } = useLang();
+  // CMS-controlled sort order: "newest" (default) shows most recent first, "oldest" reverses.
+  // Falls back gracefully if the KV is unset.
+  const sortMode = (insights_config?.sort || "newest").toLowerCase();
   const INSIGHTS = useMemo(
-    () => (RAW_INSIGHTS || []).map((i) => pickLangObj(i, activeLang, TRANSLATABLE_FIELDS.insight)),
-    [RAW_INSIGHTS, activeLang]
+    () => {
+      const localized = (RAW_INSIGHTS || []).map((i) => pickLangObj(i, activeLang, TRANSLATABLE_FIELDS.insight));
+      // Sort by publish year, then created_at as tiebreaker (falls back to 0 when absent).
+      const keyOf = (i) => `${String(i.year || "0000").padStart(4, "0")}_${i.created_at || i.updated_at || ""}`;
+      const sorted = [...localized].sort((a, b) => {
+        const ka = keyOf(a); const kb = keyOf(b);
+        return sortMode === "oldest" ? ka.localeCompare(kb) : kb.localeCompare(ka);
+      });
+      return sorted;
+    },
+    [RAW_INSIGHTS, activeLang, sortMode]
   );
   const I = t.insight || {};
   const [topic, setTopic] = useState("");

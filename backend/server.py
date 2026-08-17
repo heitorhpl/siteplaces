@@ -215,7 +215,7 @@ async def auth_logout(response: Response, session_token: Optional[str] = Cookie(
 
 
 # ============ KV CONTENT (single-doc) ============
-KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config", "chatbot_config"]
+KV_KEYS = ["site", "i18n", "stats", "timeline", "pillars", "reasons", "marquee", "case_categories", "insight_topics", "departments", "service_options", "remuneration_options", "client_categories", "home_sections", "branding", "analytics", "footer_config", "ecosystem", "presence_extended", "utm_templates", "sobre", "sobre_videos", "testimonials", "contact_extras", "we_are_thumbnails", "author_bios", "certifications", "seo", "popups", "concierge_questions", "verticals", "padroes", "case_projects", "team_roles", "countries", "brazil_states_map", "international_presence", "pillar_icons", "careers_config", "timeline_38", "cases_config", "chatbot_config", "insights_config"]
 
 
 @api_router.get("/content/public-config")
@@ -257,7 +257,7 @@ async def put_kv(key: str, payload: Dict[str, Any], user: Dict = Depends(get_cur
 
 
 # ============ COLLECTIONS (cases, insights, services, team, clients, history) ============
-COLLECTIONS = {"cases", "insights", "services", "team", "founders", "clients", "history", "jobs", "careers_videos"}
+COLLECTIONS = {"cases", "insights", "services", "team", "founders", "clients", "history", "jobs", "careers_videos", "landing_pages"}
 
 def _strip_id(d):
     d.pop("_id", None)
@@ -287,6 +287,81 @@ async def public_careers_videos():
     return await db.cms_careers_videos.find(
         {"is_deleted": {"$ne": True}}, {"_id": 0}
     ).sort("order", 1).to_list(200)
+
+
+# ---- Landing Pages (LP CMS) — public read + form submission ----
+@api_router.get("/lp/{slug}")
+async def public_lp(slug: str):
+    """Public LP fetch — only returns published, non-deleted pages."""
+    lp = await db.cms_landing_pages.find_one(
+        {"slug": slug, "published": True, "is_deleted": {"$ne": True}},
+        {"_id": 0},
+    )
+    if not lp:
+        raise HTTPException(404, "Landing page not found")
+    return lp
+
+
+class LPSubmission(BaseModel):
+    form_id: Optional[str] = None  # multiple forms per LP → this identifies which
+    values: Dict[str, Any] = {}
+    utm: Optional[Dict[str, Any]] = None
+    referrer: Optional[str] = None
+
+
+@api_router.post("/lp/{slug}/submit")
+async def submit_lp_form(slug: str, payload: LPSubmission, request: Request):
+    """Capture LP form submission. Persists a `cms_lp_submissions` row AND
+    forwards a lead-shaped copy to `cms_leads` so it shows in the standard
+    lead pipeline. Never rejects due to soft-validation errors — we prefer to
+    over-capture and let the sales team clean the data later."""
+    lp = await db.cms_landing_pages.find_one(
+        {"slug": slug, "is_deleted": {"$ne": True}},
+        {"_id": 0, "id": 1, "slug": 1, "title": 1, "notify_emails": 1, "published": 1},
+    )
+    if not lp or not lp.get("published"):
+        raise HTTPException(404, "Landing page not found")
+
+    now = datetime.now(timezone.utc).isoformat()
+    sub_id = str(uuid.uuid4())
+    values = payload.values or {}
+    doc = {
+        "id": sub_id,
+        "lp_id": lp["id"],
+        "lp_slug": lp["slug"],
+        "lp_title": lp.get("title", ""),
+        "form_id": payload.form_id or "default",
+        "values": values,
+        "utm": payload.utm or {},
+        "referrer": payload.referrer or request.headers.get("referer", ""),
+        "user_agent": request.headers.get("user-agent", ""),
+        "ip": (request.client.host if request.client else "") or "",
+        "created_at": now,
+    }
+    await db.cms_lp_submissions.insert_one(doc)
+
+    # Also mirror as a Lead row so the sales pipeline picks it up.
+    await db.cms_leads.insert_one({
+        "id": str(uuid.uuid4()),
+        "source": f"lp:{lp['slug']}",
+        "name": values.get("name") or values.get("nome") or "",
+        "email": values.get("email") or "",
+        "phone": values.get("phone") or values.get("telefone") or values.get("whatsapp") or "",
+        "company": values.get("company") or values.get("empresa") or "",
+        "message": values.get("message") or values.get("mensagem") or "",
+        "extras": values,
+        "utm": payload.utm or {},
+        "created_at": now,
+    })
+    return {"ok": True, "id": sub_id}
+
+
+@api_router.get("/admin/lp-submissions/{slug}")
+async def admin_lp_submissions(slug: str, user: Dict = Depends(get_current_admin)):
+    """Admin — list all submissions received by a given LP (most recent first)."""
+    return await db.cms_lp_submissions.find(
+        {"lp_slug": slug}, {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
 
 
 @api_router.get("/content/{coll}")
@@ -1311,6 +1386,36 @@ async def _build_sitemap_xml(request: Request) -> str:
                 f"<url><loc>{base}{path}</loc><lastmod>{lm}</lastmod>"
                 f"<changefreq>monthly</changefreq><priority>0.6</priority>{alts_for(route_paths)}</url>"
             )
+
+    # ---- GEO-SEO: landings por cidade ----
+    # Duas URLs por cidade (curta + keyword-rich). A keyword-rich é o canonical,
+    # a curta declara <link rel=canonical> apontando pra ela — evita duplicação.
+    try:
+        from geo_cities import CITY_SLUGS as _CITY_SLUGS
+    except Exception:
+        _CITY_SLUGS = []
+    for cslug in _CITY_SLUGS:
+        # canonical (keyword-rich)
+        urls.append(
+            f"<url><loc>{base}/marketing-imobiliario-{cslug}</loc>"
+            f"<lastmod>{now}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>"
+        )
+        # curta (aponta rel=canonical pra keyword-rich internamente; incluída
+        # aqui pra descoberta mais rápida do Google, mas com prio menor).
+        urls.append(
+            f"<url><loc>{base}/{cslug}</loc>"
+            f"<lastmod>{now}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>"
+        )
+
+    # ---- LP CMS: landings pages publicadas ----
+    async for lp in db.cms_landing_pages.find({"is_deleted": {"$ne": True}, "published": True, "noindex": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}):
+        if not lp.get("slug"):
+            continue
+        lm = (lp.get("updated_at") or "")[:10] or now
+        urls.append(
+            f"<url><loc>{base}/lp/{lp['slug']}</loc>"
+            f"<lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>"
+        )
 
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'

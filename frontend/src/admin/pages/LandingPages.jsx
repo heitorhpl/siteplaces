@@ -1,0 +1,269 @@
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "../lib/api";
+import { toast } from "sonner";
+import LPBlocksEditor from "../components/LPBlocksEditor";
+import { Plus, Edit, Trash2, Save, ArrowLeft, ExternalLink, Copy, Eye } from "lucide-react";
+
+const EMPTY = {
+  slug: "",
+  title: "",
+  description: "",
+  published: false,
+  noindex: false,
+  meta_title: "",
+  meta_description: "",
+  og_image: "",
+  favicon: "",
+  primary_color: "",
+  ga_id: "",
+  meta_pixel_id: "",
+  gtm_id: "",
+  notify_emails: "",
+  utm_default: {},
+  blocks: [],
+};
+
+/* ============ List ============ */
+export function LandingPagesList() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api.get("/admin/collection/landing_pages")
+      .then(({ data }) => setItems(data))
+      .finally(() => setLoading(false));
+  }, []);
+  const remove = async (id) => {
+    if (!window.confirm("Excluir esta LP? Ela sai do ar imediatamente.")) return;
+    await api.delete(`/admin/landing_pages/${id}`);
+    setItems(items.filter(i => i.id !== id));
+    toast.success("Excluído.");
+  };
+  const copyUrl = (slug) => {
+    const url = `${window.location.origin}/lp/${slug}`;
+    navigator.clipboard?.writeText(url);
+    toast.success("URL copiada para a área de transferência.");
+  };
+  return (
+    <div>
+      <div className="flex justify-between items-end mb-6">
+        <div>
+          <h1 className="font-display text-4xl">Landing Pages</h1>
+          <p className="text-sm text-neutral-500 mt-1">Páginas dedicadas de alta conversão para campanhas. URL: <code>/lp/&lt;slug&gt;</code></p>
+        </div>
+        <Link to="/admin/landing-pages/new" className="bg-accent-yellow text-black text-sm font-semibold px-4 py-2 rounded-full" data-testid="lp-new"><Plus className="w-4 h-4 inline mr-1" /> Nova LP</Link>
+      </div>
+      {loading ? (
+        <div className="text-sm text-neutral-500 text-center py-12">Carregando…</div>
+      ) : (
+        <div className="space-y-2" data-testid="lp-list">
+          {items.map((lp) => (
+            <div key={lp.id} className="flex items-center gap-4 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
+              <div className={`w-2 h-10 rounded-full ${lp.published ? "bg-green-500" : "bg-neutral-300"}`} title={lp.published ? "Publicada" : "Rascunho"} />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold truncate">{lp.title || <span className="text-neutral-400">Sem título</span>}</div>
+                <div className="text-xs text-neutral-500 font-mono">/lp/{lp.slug}</div>
+              </div>
+              <span className="text-[10px] uppercase font-semibold tracking-widest text-neutral-500">
+                {lp.blocks?.length || 0} blocos
+              </span>
+              <button onClick={() => copyUrl(lp.slug)} title="Copiar URL"
+                className="text-xs border border-black/15 px-3 py-1.5 rounded flex items-center gap-1">
+                <Copy className="w-3 h-3" />
+              </button>
+              <a href={`/lp/${lp.slug}`} target="_blank" rel="noopener noreferrer" title="Ver ao vivo"
+                className="text-xs border border-black/15 px-3 py-1.5 rounded flex items-center gap-1">
+                <Eye className="w-3 h-3" />
+              </a>
+              <Link to={`/admin/landing-pages/${lp.id}`} className="text-xs border border-black/15 px-3 py-1.5 rounded"><Edit className="w-3 h-3 inline" /></Link>
+              <button onClick={() => remove(lp.id)} className="text-xs text-red-500 px-3 py-1.5"><Trash2 className="w-3 h-3 inline" /></button>
+            </div>
+          ))}
+          {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhuma landing page ainda. Crie uma para começar.</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============ Editor ============ */
+export function LandingPageEditor() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isNew = id === "new";
+  const [item, setItem] = useState(EMPTY);
+  const [saving, setSaving] = useState(false);
+  const [submissions, setSubmissions] = useState([]);
+  const [showSubs, setShowSubs] = useState(false);
+
+  useEffect(() => {
+    if (isNew) return;
+    api.get(`/content/landing_pages/${id}`).then(({ data }) => {
+      setItem({ ...EMPTY, ...data });
+    });
+  }, [id, isNew]);
+
+  const upd = (k, v) => setItem((s) => ({ ...s, [k]: v }));
+
+  const loadSubmissions = async () => {
+    if (!item.slug) return;
+    const { data } = await api.get(`/admin/lp-submissions/${item.slug}`);
+    setSubmissions(data);
+    setShowSubs(true);
+  };
+
+  const save = async () => {
+    if (!item.slug || !item.title) {
+      toast.error("Slug e título são obrigatórios.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = { ...item };
+      if (isNew) {
+        const { data } = await api.post("/admin/landing_pages", payload);
+        toast.success("LP criada.");
+        navigate(`/admin/landing-pages/${data.id}`);
+      } else {
+        await api.put(`/admin/landing_pages/${id}`, payload);
+        toast.success("LP salva.");
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erro ao salvar.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div data-testid="lp-editor">
+      <div className="flex justify-between items-center mb-6">
+        <div className="flex items-center gap-3">
+          <Link to="/admin/landing-pages" className="text-sm border border-black/15 px-3 py-1.5 rounded flex items-center gap-1">
+            <ArrowLeft className="w-3 h-3" /> Voltar
+          </Link>
+          <h1 className="font-display text-3xl">{isNew ? "Nova Landing Page" : "Editar LP"}</h1>
+          {item.published && <span className="text-[10px] uppercase font-semibold tracking-widest bg-green-100 text-green-800 px-2 py-1 rounded-full">Publicada</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          {!isNew && (
+            <>
+              <button onClick={loadSubmissions} className="text-xs border border-black/15 px-3 py-2 rounded">Submissions</button>
+              <a href={`/lp/${item.slug}`} target="_blank" rel="noopener noreferrer"
+                className="text-xs border border-black/15 px-3 py-2 rounded flex items-center gap-1">
+                <ExternalLink className="w-3 h-3" /> Preview
+              </a>
+            </>
+          )}
+          <button onClick={save} disabled={saving} data-testid="lp-save"
+            className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange disabled:opacity-50">
+            <Save className="w-3 h-3 inline mr-1" /> {saving ? "Salvando…" : "Salvar"}
+          </button>
+        </div>
+      </div>
+
+      {showSubs && (
+        <div className="border border-black/10 rounded-md p-4 mb-6 bg-neutral-50">
+          <div className="flex justify-between items-center mb-3">
+            <div className="text-sm uppercase font-semibold tracking-widest text-neutral-700">Submissions ({submissions.length})</div>
+            <button onClick={() => setShowSubs(false)} className="text-xs text-neutral-500">Fechar</button>
+          </div>
+          {submissions.length === 0 && <div className="text-xs text-neutral-500">Nenhuma submissão ainda.</div>}
+          <div className="space-y-2 max-h-96 overflow-auto">
+            {submissions.map((s) => (
+              <div key={s.id} className="bg-white border border-black/10 p-3 rounded text-xs">
+                <div className="flex justify-between mb-1">
+                  <span className="font-mono">{s.created_at?.slice(0, 16)}</span>
+                  <span className="text-neutral-500">{s.form_id}</span>
+                </div>
+                <pre className="whitespace-pre-wrap text-[11px]">{JSON.stringify(s.values, null, 2)}</pre>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Basics */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Identificação</div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs text-neutral-500">Slug (URL) *</label>
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-neutral-400 font-mono">/lp/</span>
+              <input value={item.slug} onChange={(e) => upd("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                data-testid="lp-slug"
+                placeholder="ex: campanha-black-friday"
+                className="flex-1 border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500">Título interno *</label>
+            <input value={item.title} onChange={(e) => upd("title", e.target.value)}
+              data-testid="lp-title"
+              placeholder="Nome da campanha (não aparece publicamente se não usar em hero)"
+              className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+          </div>
+        </div>
+        <div>
+          <label className="text-xs text-neutral-500">Descrição interna</label>
+          <textarea value={item.description} onChange={(e) => upd("description", e.target.value)}
+            rows={2}
+            className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+        </div>
+        <div className="flex items-center gap-6">
+          <label className="text-sm flex items-center gap-2" data-testid="lp-published-toggle">
+            <input type="checkbox" checked={item.published || false} onChange={(e) => upd("published", e.target.checked)} />
+            Publicada (ao vivo em <code>/lp/{item.slug || "…"}</code>)
+          </label>
+          <label className="text-sm flex items-center gap-2">
+            <input type="checkbox" checked={item.noindex || false} onChange={(e) => upd("noindex", e.target.checked)} />
+            noindex (não aparecer no Google)
+          </label>
+        </div>
+      </div>
+
+      {/* SEO */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">SEO da página</div>
+        <div className="grid grid-cols-2 gap-3">
+          <input value={item.meta_title} onChange={(e) => upd("meta_title", e.target.value)}
+            placeholder="Meta title (60 chars max)"
+            className="border border-black/15 px-3 py-2 rounded text-sm" />
+          <input value={item.og_image} onChange={(e) => upd("og_image", e.target.value)}
+            placeholder="URL OG image (1200x630)"
+            className="border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+        </div>
+        <textarea value={item.meta_description} onChange={(e) => upd("meta_description", e.target.value)}
+          placeholder="Meta description (150-160 chars ideal)" rows={2}
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+
+      {/* Tracking */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Tracking (opcional)</div>
+        <div className="grid grid-cols-3 gap-3">
+          <input value={item.ga_id} onChange={(e) => upd("ga_id", e.target.value)}
+            placeholder="Google Analytics G-XXXX"
+            className="border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+          <input value={item.meta_pixel_id} onChange={(e) => upd("meta_pixel_id", e.target.value)}
+            placeholder="Meta Pixel ID"
+            className="border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+          <input value={item.gtm_id} onChange={(e) => upd("gtm_id", e.target.value)}
+            placeholder="GTM ID (GTM-XXXX)"
+            className="border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+        </div>
+        <input value={item.notify_emails} onChange={(e) => upd("notify_emails", e.target.value)}
+          placeholder="Emails p/ notificar submissions (separados por vírgula)"
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+
+      {/* Blocks */}
+      <div className="border border-black/10 rounded-md p-4">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Blocos da página</div>
+        <p className="text-xs text-neutral-500 mb-3">Adicione blocos e arraste para reordenar. Comece com um Hero, adicione formulários e CTAs distribuídos, e feche com uma seção de conversão.</p>
+        <LPBlocksEditor blocks={item.blocks || []} onChange={(v) => upd("blocks", v)} testidPrefix="lp-blocks" />
+      </div>
+    </div>
+  );
+}

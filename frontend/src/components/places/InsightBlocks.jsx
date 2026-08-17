@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import DOMPurify from "dompurify";
 import VideoEmbed from "./VideoEmbed";
 import Lightbox from "./Lightbox";
-import { Quote as QuoteIcon } from "lucide-react";
+import { Quote as QuoteIcon, FileText, Download } from "lucide-react";
 import { INSIGHT_PALETTE } from "@/admin/components/InsightBlocksEditor";
 
 /**
@@ -111,6 +111,42 @@ export default function InsightBlocks({ blocks }) {
                 {b.title && <div className="text-sm font-semibold mb-2 text-black">{b.title}</div>}
                 <audio controls src={resolveSrc(b.src)} className="w-full" preload="none" />
               </div>
+            );
+          }
+
+          if (b.type === "pdf") {
+            if (!b.src && !b.title) return null;
+            const href = resolveSrc(b.src);
+            const thumb = resolveSrc(b.thumb);
+            return (
+              <a
+                key={b.id || i}
+                href={href || "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={gap}
+                data-testid={`ib-pdf-${i}`}
+                className="group flex items-center gap-5 md:gap-6 border border-black/10 rounded-md p-4 md:p-5 bg-neutral-50 hover:bg-white hover:border-black/30 hover:shadow-md transition-all"
+              >
+                <div className="shrink-0 relative w-20 md:w-24 aspect-[3/4] overflow-hidden rounded bg-black/5 border border-black/10">
+                  {thumb ? (
+                    <img src={thumb} alt={b.title || "PDF"} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-accent-orange/10 to-accent-yellow/20">
+                      <FileText className="w-8 h-8 md:w-10 md:h-10 text-accent-orange" />
+                    </div>
+                  )}
+                  <span className="absolute bottom-1 left-1 right-1 text-center text-[9px] uppercase tracking-widest font-bold bg-black text-white rounded-sm py-0.5">PDF</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] uppercase tracking-widest text-accent-orange font-semibold mb-1">Material em PDF</div>
+                  <div className="font-display text-lg md:text-2xl leading-snug text-black group-hover:text-accent-orange transition-colors">{b.title || "Baixar PDF"}</div>
+                  {b.caption && <div className="text-xs md:text-sm text-neutral-500 mt-1.5">{b.caption}</div>}
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-black underline underline-offset-4 decoration-accent-yellow decoration-2 group-hover:decoration-accent-orange">
+                    <Download className="w-3.5 h-3.5" /> Abrir / baixar
+                  </div>
+                </div>
+              </a>
             );
           }
 

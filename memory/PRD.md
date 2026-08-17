@@ -336,3 +336,65 @@ Todas as rotas testadas retornam **1 título único, 1 og:title, 1 og:image, 1 c
 ### Ação necessária do usuário
 - **Save to GitHub → Redeploy**. Após o deploy, testar em: [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/), [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/), [Twitter Card Validator](https://cards-dev.twitter.com/validator), e enviar link real no WhatsApp — vão mostrar preview correto com título, descrição e imagem específicos da rota.
 
+
+## Iteração 37 (2026-02-15) — Geo-SEO + Landing Page Generator (CMS)
+
+### Fase A — Geo-SEO Nacional/Regional (dominância SERP local)
+- **Cobertura**: 27 capitais do Brasil + 90+ cidades relevantes de cada UF (Sinop, Uberlândia, Anápolis, Santo André, Campinas, etc.) + Portugal (Lisboa, Porto, Algarve, Aveiro, Leiria + todos os distritos + Funchal/Açores) + Paraguai (Assunção + principais).
+- **URLs (dois padrões por cidade)**:
+  - `/marketing-imobiliario-{cidade}` — **canonical** (keyword-rich, peso máximo Google).
+  - `/{cidade}` — curta (aponta `rel=canonical` pra keyword-rich, evita duplicidade).
+- **Roteamento**: React Router 6 não parseia `:param` grudado em prefixo com `-`, então usamos único catch-all `/:citySlug` no fim do App.js + `GeoLanding` distingue os dois padrões via slug prefix.
+- **Página**: reusa 100% do layout `<Home />` (com prop `skipSEO`) e injeta em runtime via helmet:
+  - `<title>` = "Agência de Marketing Imobiliário em {Cidade}/{UF} | Places — 35 anos de mercado"
+  - Meta description, robots, canonical, hreflang alternates
+  - Open Graph + Twitter Cards por cidade
+  - Meta `geo.region`, `geo.placename`, `geo.position`, `ICBM` (LatLng)
+  - JSON-LD **ProfessionalService** com `areaServed`, `geo.GeoCoordinates`, `knowsAbout` (variações keyword-rich)
+  - JSON-LD **BreadcrumbList**
+  - H1 keyword-rich `sr-only` (invisível pro user, presente pro Google)
+  - Badge visível "Atendimento local · {Cidade} / {UF}" acima do hero
+- **Sitemap**: `/api/sitemap.xml` agora emite ~200 URLs de cidade (× 2 padrões) + ~28 static + cases + insights + LPs = 366+ URLs.
+- **Arquivos**: `/app/frontend/src/data/cities.js`, `/app/frontend/src/pages/GeoLanding.jsx`, `/app/backend/geo_cities.py`, mudanças em `App.js`, `Home.jsx`, `server.py`.
+
+### Fase B — Landing Pages CMS (drag-drop, 13 tipos de bloco)
+- **Backend**: nova collection `cms_landing_pages` (usa endpoints admin dinâmicos `/admin/{coll}`). Endpoints públicos:
+  - `GET /api/lp/{slug}` — só retorna se `published=true`.
+  - `POST /api/lp/{slug}/submit` — captura submissão + espelha como Lead em `cms_leads`.
+  - `GET /api/admin/lp-submissions/{slug}` — admin lista submissões.
+- **13 tipos de bloco** (drag-drop reordenável, cada um com spacing_px + bg opcional):
+  1. `hero` (imagem/video bg, overlay, título grande, CTA)
+  2. `richtext` (TinyMCE, alinhamento, largura, bg)
+  3. `image` (com legenda, alt, largura)
+  4. `gallery` (grid configurável 2-6 colunas)
+  5. `video` (YouTube/Vimeo/MP4)
+  6. `features` (grid de benefícios com ícones lucide-react — pega qualquer nome)
+  7. `testimonial` (múltiplos, com avatar/cargo)
+  8. `form` (múltiplos por LP, IDs distintos, campos customizáveis: text/email/tel/textarea/select/checkbox)
+  9. `cta` (múltiplos botões, estilos primary/yellow/orange/whatsapp/outline; **WhatsApp** com telefone + mensagem inicial)
+  10. `spacer` (altura + bg)
+  11. `divider` (linha/tracejada/grossa)
+  12. `html` (sanitized DOMPurify, iframes permitidos)
+  13. `stats` (números grandes com sufixo)
+- **SEO por LP**: meta title/description/og_image + noindex toggle + canonical automático.
+- **Tracking por LP**: Google Analytics (G-ID), Meta Pixel, GTM — injetados no `<head>` só quando configurados.
+- **UTM auto-captura**: qualquer LP captura `utm_source/medium/campaign/content/term`, `gclid`, `fbclid` da querystring e envia junto com submission.
+- **Publicação**: toggle "Publicada" (default false → rascunho invisível). LP rascunho retorna 404 pro público.
+- **Admin**:
+  - `/admin/landing-pages` — lista com status, ver-ao-vivo, copiar URL.
+  - `/admin/landing-pages/:id` — editor completo (identificação + SEO + tracking + blocos drag-drop + submissões inline).
+- **Arquivos**:
+  - `/app/frontend/src/admin/components/LPBlocksEditor.jsx` (~500 LoC)
+  - `/app/frontend/src/admin/pages/LandingPages.jsx`
+  - `/app/frontend/src/pages/LandingPage.jsx` (renderer público, ~350 LoC)
+
+### Validação
+- 5 cidades testadas: Lisboa (PT), Goiânia (BR), Assunção (PY), Sinop (BR), Uberlândia (BR) → todas com title/canonical/og:title/geo.region/H1 corretos por cidade.
+- LP demo criada e testada end-to-end: submit funcionou, salvou em `cms_lp_submissions` com UTM (`utm_source=teste`, `utm_campaign=validacao`) e espelhou em `cms_leads` com `source=lp:{slug}`.
+- Sitemap: 366 URLs, incluindo `marketing-imobiliario-{cidade}` (canonical) + `/{cidade}` (curta) + LPs publicadas.
+
+### Ação necessária do usuário
+- **Save to GitHub → Redeploy** — sem redeploy, produção não tem essas rotas.
+- **Google Search Console**: submeter sitemap `https://agenciaplaces.com.br/api/sitemap.xml` (já dinâmico).
+- **Meta tags de verificação**: se quiser Google Business Profile por cidade, cadastrar cada uma no GBP e adicionar `verification` em SEO Global.
+

@@ -101,7 +101,7 @@ export function InsightEditor() {
           <div><label className="text-xs text-neutral-500">Slug</label><input value={item.slug} onChange={(e) => upd("slug", e.target.value)} className="w-full border border-black/15 px-3 py-2 rounded text-sm" /></div>
           <div><label className="text-xs text-neutral-500">Resumo</label><textarea value={item.excerpt} onChange={(e) => upd("excerpt", e.target.value)} rows={2} className="w-full border border-black/15 px-3 py-2 rounded text-sm" /></div>
           <div className="grid grid-cols-4 gap-2">
-            <div><label className="text-xs text-neutral-500">Tópico</label><input value={item.topic} onChange={(e) => upd("topic", e.target.value)} className="w-full border border-black/15 px-2 py-2 rounded text-sm" /></div>
+            <div><label className="text-xs text-neutral-500">Assunto</label><input value={item.topic} onChange={(e) => upd("topic", e.target.value)} data-testid="insight-topic" className="w-full border border-black/15 px-2 py-2 rounded text-sm" /></div>
             <div><label className="text-xs text-neutral-500">Autor</label><input value={item.author} onChange={(e) => upd("author", e.target.value)} className="w-full border border-black/15 px-2 py-2 rounded text-sm" /></div>
             <div><label className="text-xs text-neutral-500">Cargo</label><input value={item.role} onChange={(e) => upd("role", e.target.value)} className="w-full border border-black/15 px-2 py-2 rounded text-sm" /></div>
             <div><label className="text-xs text-neutral-500">Min leitura</label><input type="number" value={item.readMin} onChange={(e) => upd("readMin", e.target.value)} className="w-full border border-black/15 px-2 py-2 rounded text-sm" /></div>
@@ -122,10 +122,10 @@ export function InsightEditor() {
           </div>
           <div><label className="text-xs text-neutral-500">Principais aprendizados (1 por linha)</label><textarea value={Array.isArray(item.keyLearnings) ? item.keyLearnings.join("\n") : item.keyLearnings} onChange={(e) => upd("keyLearnings", e.target.value)} rows={4} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" /></div>
 
-          {/* Content blocks — bloco de mídia rica: texto formatado, YouTube, imagem, lista colorida, citação, áudio */}
+          {/* Content blocks — bloco de mídia rica: texto formatado, YouTube, imagem, lista colorida, citação, áudio, PDF */}
           <div className="border border-black/10 rounded-md p-4 mt-4">
             <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Blocos ricos do artigo</div>
-            <p className="text-xs text-neutral-500 mb-3">Adicione blocos <b>abaixo do corpo</b> do artigo: texto formatado, vídeos do YouTube, imagens (com legenda), listas em caixas coloridas, citações em destaque e áudios narrados.</p>
+            <p className="text-xs text-neutral-500 mb-3">Adicione blocos ao redor do corpo do artigo: texto formatado, vídeos do YouTube, imagens (com legenda), listas coloridas, citações, áudios narrados e <b>PDFs com thumb+título</b>. Cada bloco pode ser posicionado <b>antes</b> ou <b>depois</b> do texto do post pelo toggle no topo do bloco.</p>
             <InsightBlocksEditor blocks={item.content_blocks || []} onChange={(v) => upd("content_blocks", v)} testidPrefix="insight-content-blocks" />
           </div>
 

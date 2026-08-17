@@ -50,6 +50,8 @@ import Timeline38Editor from "./pages/Timeline38Editor";
 import ChatbotConfigEditor from "./pages/ChatbotConfigEditor";
 import ChatbotLeadsList from "./pages/ChatbotLeadsList";
 import CareersConfigEditor from "./pages/CareersConfigEditor";
+import InsightsConfigEditor from "./pages/InsightsConfigEditor";
+import { LandingPagesList, LandingPageEditor } from "./pages/LandingPages";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -111,6 +113,9 @@ export default function AdminApp() {
           <Route path="chatbot" element={<ChatbotConfigEditor />} />
           <Route path="chatbot-leads" element={<ChatbotLeadsList />} />
           <Route path="careers-config" element={<CareersConfigEditor />} />
+          <Route path="insights-config" element={<InsightsConfigEditor />} />
+          <Route path="landing-pages" element={<LandingPagesList />} />
+          <Route path="landing-pages/:id" element={<LandingPageEditor />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />
