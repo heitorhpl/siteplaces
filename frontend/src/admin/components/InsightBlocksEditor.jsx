@@ -69,14 +69,22 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
         <Icon className="w-4 h-4 text-accent-orange" />
         <span className="text-xs uppercase tracking-widest text-neutral-500 font-semibold">{meta.label || block.type}</span>
         <span className="text-[10px] font-mono text-neutral-400">#{index + 1}</span>
+        {/* PDF blocks: show a very loud warning when placed AFTER the body —
+            this was the recurring source of "meu PDF não aparece no topo!"
+            complaints. The default was changed to "before" for new PDFs. */}
+        {block.type === "pdf" && (block.position || "after") === "after" && (
+          <span className="text-[10px] uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-bold" title="Este PDF vai aparecer DEPOIS do texto. Se você quer que apareça no topo do artigo, mude no toggle abaixo.">
+            ⚠ vai aparecer no fim do post
+          </span>
+        )}
         {/* Position toggle — before/after the article body. Every block has one. */}
         <div className="flex items-center gap-1 ml-2 border border-black/10 rounded-full p-0.5" data-testid={`iblock-position-${index}`}>
           <button
             type="button"
             onClick={() => upd({ position: "before" })}
             data-testid={`iblock-position-before-${index}`}
-            title="Renderizar antes do texto do post"
-            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "before" ? "bg-accent-orange text-white" : "text-neutral-500 hover:bg-black/5"}`}>
+            title="Renderizar antes do texto do post (recomendado para PDFs)"
+            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "before" ? "bg-accent-orange text-white shadow" : "text-neutral-500 hover:bg-black/5"}`}>
             <MoveUp className="w-3 h-3" /> Antes do texto
           </button>
           <button
@@ -84,7 +92,7 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
             onClick={() => upd({ position: "after" })}
             data-testid={`iblock-position-after-${index}`}
             title="Renderizar depois do texto do post"
-            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "after" ? "bg-black text-white" : "text-neutral-500 hover:bg-black/5"}`}>
+            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "after" ? "bg-black text-white shadow" : "text-neutral-500 hover:bg-black/5"}`}>
             <MoveDown className="w-3 h-3" /> Depois do texto
           </button>
         </div>
@@ -372,7 +380,11 @@ export default function InsightBlocksEditor({ blocks = [], onChange, testidPrefi
   const removeBlock = (id) => onChange(blocks.filter((b) => b.id !== id));
 
   const add = (type) => {
-    const base = { id: newInsightBlockId(), type, spacing_px: 24, position: "after" };
+    // PDF blocks default to "before" because that's the standard placement for
+    // lead-gate materials (usuários querem baixar antes de ler). All other
+    // blocks default to "after" — mantém retro-compat com uso anterior.
+    const defaultPosition = type === "pdf" ? "before" : "after";
+    const base = { id: newInsightBlockId(), type, spacing_px: 24, position: defaultPosition };
     if (type === "richtext")     Object.assign(base, { html: "<p></p>" });
     if (type === "youtube")      Object.assign(base, { url: "", caption: "" });
     if (type === "image")        Object.assign(base, { src: "", alt: "", caption: "" });
