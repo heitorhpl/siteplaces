@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { X, Send, Loader2, Download, CheckCircle2, Mail } from "lucide-react";
+import { X, Send, Loader2, Download, CheckCircle2 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -112,17 +112,15 @@ export default function PdfDownloadGate({ open, onClose, insightSlug, blockId, f
           <div className="p-8 md:p-10" data-testid="pdf-gate-success">
             <div className="flex items-center gap-2 mb-2 text-green-600">
               <CheckCircle2 className="w-5 h-5" />
-              <span className="text-[10px] uppercase tracking-widest font-semibold">Confirmação</span>
+              <span className="text-[10px] uppercase tracking-widest font-semibold">Liberado</span>
             </div>
             <h2 id="pdf-gate-title" className="font-display text-3xl md:text-4xl leading-tight text-black">
-              Material enviado para seu email. Aproveite.
+              Aqui está seu material. Aproveite.
             </h2>
             <p className="text-sm text-neutral-600 mt-3">
-              {result?.email_sent
-                ? "Verifique sua caixa de entrada — enviamos o link de download."
-                : "Você também pode baixar agora clicando no botão abaixo."}
+              Obrigado! Clique no botão abaixo para baixar agora.
             </p>
-            <div className="mt-6 flex flex-col md:flex-row gap-3">
+            <div className="mt-6">
               <a
                 href={result?.file_url || fileUrl}
                 target="_blank"
@@ -133,11 +131,6 @@ export default function PdfDownloadGate({ open, onClose, insightSlug, blockId, f
               >
                 <Download className="w-4 h-4" /> Baixar agora
               </a>
-              {result?.email_sent && (
-                <span className="inline-flex items-center gap-2 text-xs text-neutral-500">
-                  <Mail className="w-3 h-3" /> Também enviado para <b className="text-black">{values.email}</b>
-                </span>
-              )}
             </div>
           </div>
         ) : (
@@ -147,7 +140,7 @@ export default function PdfDownloadGate({ open, onClose, insightSlug, blockId, f
               {fileTitle || "Baixe seu material"}
             </h2>
             <p className="text-xs md:text-sm text-neutral-500 mt-2">
-              Diga onde enviamos e te mandamos o material no email. Prometemos não usar de forma indevida.
+              Preencha os dados abaixo e liberamos o download na hora.
             </p>
 
             <div className="mt-6 space-y-3">

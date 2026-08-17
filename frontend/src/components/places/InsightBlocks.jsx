@@ -148,7 +148,7 @@ export default function InsightBlocks({ blocks, insightSlug }) {
                   <div className="font-display text-lg md:text-2xl leading-snug text-black group-hover:text-accent-orange transition-colors">{b.title || "Baixar PDF"}</div>
                   {b.caption && <div className="text-xs md:text-sm text-neutral-500 mt-1.5">{b.caption}</div>}
                   <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-black underline underline-offset-4 decoration-accent-yellow decoration-2 group-hover:decoration-accent-orange">
-                    <Download className="w-3.5 h-3.5" /> Receber por email
+                    <Download className="w-3.5 h-3.5" /> Baixar
                   </div>
                 </div>
               </button>
