@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import DOMPurify from "dompurify";
 import VideoEmbed from "./VideoEmbed";
 import Lightbox from "./Lightbox";
+import PdfDownloadGate from "./PdfDownloadGate";
 import { Quote as QuoteIcon, FileText, Download } from "lucide-react";
 import { INSIGHT_PALETTE } from "@/admin/components/InsightBlocksEditor";
 
@@ -26,8 +27,10 @@ const RICHTEXT_OPTS = {
 
 const paletteFor = (key) => INSIGHT_PALETTE.find((c) => c.key === key) || INSIGHT_PALETTE[0];
 
-export default function InsightBlocks({ blocks }) {
+export default function InsightBlocks({ blocks, insightSlug }) {
   const [lightbox, setLightbox] = useState(null);
+  // PDF gate state: which PDF block is currently prompting the lead form.
+  const [pdfGate, setPdfGate] = useState(null); // {block_id, url, title}
   if (!Array.isArray(blocks) || blocks.length === 0) return null;
 
   return (
@@ -118,15 +121,17 @@ export default function InsightBlocks({ blocks }) {
             if (!b.src && !b.title) return null;
             const href = resolveSrc(b.src);
             const thumb = resolveSrc(b.thumb);
+            // Clicking triggers the lead-gate modal instead of a direct download.
+            // The modal captures Name / Email / WhatsApp, persists a Lead, and
+            // (optionally) emails a branded copy with the download link.
             return (
-              <a
+              <button
+                type="button"
                 key={b.id || i}
-                href={href || "#"}
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => setPdfGate({ block_id: b.id, url: href, title: b.title || "Material Places" })}
                 style={gap}
                 data-testid={`ib-pdf-${i}`}
-                className="group flex items-center gap-5 md:gap-6 border border-black/10 rounded-md p-4 md:p-5 bg-neutral-50 hover:bg-white hover:border-black/30 hover:shadow-md transition-all"
+                className="group w-full text-left flex items-center gap-5 md:gap-6 border border-black/10 rounded-md p-4 md:p-5 bg-neutral-50 hover:bg-white hover:border-black/30 hover:shadow-md transition-all"
               >
                 <div className="shrink-0 relative w-20 md:w-24 aspect-[3/4] overflow-hidden rounded bg-black/5 border border-black/10">
                   {thumb ? (
@@ -143,10 +148,10 @@ export default function InsightBlocks({ blocks }) {
                   <div className="font-display text-lg md:text-2xl leading-snug text-black group-hover:text-accent-orange transition-colors">{b.title || "Baixar PDF"}</div>
                   {b.caption && <div className="text-xs md:text-sm text-neutral-500 mt-1.5">{b.caption}</div>}
                   <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-black underline underline-offset-4 decoration-accent-yellow decoration-2 group-hover:decoration-accent-orange">
-                    <Download className="w-3.5 h-3.5" /> Abrir / baixar
+                    <Download className="w-3.5 h-3.5" /> Receber por email
                   </div>
                 </div>
-              </a>
+              </button>
             );
           }
 
@@ -154,6 +159,14 @@ export default function InsightBlocks({ blocks }) {
         })}
       </div>
       {lightbox && <Lightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
+      <PdfDownloadGate
+        open={!!pdfGate}
+        onClose={() => setPdfGate(null)}
+        insightSlug={insightSlug}
+        blockId={pdfGate?.block_id}
+        fileUrl={pdfGate?.url}
+        fileTitle={pdfGate?.title}
+      />
     </>
   );
 }

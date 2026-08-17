@@ -2,7 +2,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Request
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-import os, logging, uuid, json, re, requests
+import os, logging, uuid, json, re, requests, asyncio
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
@@ -362,6 +362,152 @@ async def admin_lp_submissions(slug: str, user: Dict = Depends(get_current_admin
     return await db.cms_lp_submissions.find(
         {"lp_slug": slug}, {"_id": 0}
     ).sort("created_at", -1).to_list(500)
+
+
+# ---- PDF lead-gate (download form on Insight PDF blocks) ----
+class PdfGateRequest(BaseModel):
+    insight_slug: str
+    block_id: Optional[str] = None
+    file_url: str
+    file_title: Optional[str] = ""
+    name: str
+    email: str
+    phone: Optional[str] = ""
+    utm: Optional[Dict[str, Any]] = None
+    referrer: Optional[str] = None
+
+
+def _resolve_absolute_url(url: str, request: Request) -> str:
+    """Turn a /api/media/... path into a full https:// URL for use in emails."""
+    if not url:
+        return ""
+    if url.startswith("http://") or url.startswith("https://"):
+        return url
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "agenciaplaces.com.br"
+    return f"https://{host}{url if url.startswith('/') else '/' + url}"
+
+
+def _pdf_gate_email_html(name: str, file_title: str, file_url: str, site_url: str) -> str:
+    """Places-branded email template (inline CSS, table layout for broad client support)."""
+    first = (name or "").strip().split(" ")[0] or "Olá"
+    title = file_title or "Seu material"
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>{title}</title></head>
+<body style="margin:0;padding:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;color:#0a0a0a">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.06)">
+        <!-- header -->
+        <tr><td style="background:#0a0a0a;padding:28px 32px;color:#ffffff">
+          <div style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:#ffd800;font-weight:700">Places · Material</div>
+          <div style="font-size:26px;font-weight:700;line-height:1.1;margin-top:8px;font-family:Georgia,serif">Aqui está seu material.</div>
+        </td></tr>
+        <!-- body -->
+        <tr><td style="padding:32px">
+          <p style="font-size:16px;line-height:1.6;margin:0 0 16px 0">Olá, <strong>{first}</strong>.</p>
+          <p style="font-size:16px;line-height:1.6;margin:0 0 24px 0">Obrigado pelo interesse. Como prometido, seu material <strong>{title}</strong> está disponível no botão abaixo.</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 32px 0"><tr>
+            <td style="background:#ff5100;border-radius:999px">
+              <a href="{file_url}" style="display:inline-block;padding:16px 32px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:0.1em">Baixar material</a>
+            </td>
+          </tr></table>
+          <p style="font-size:13px;line-height:1.6;color:#666;margin:0 0 8px 0">Se o botão não abrir, copie e cole este link:</p>
+          <p style="font-size:12px;line-height:1.5;color:#0a0a0a;word-break:break-all;margin:0"><a href="{file_url}" style="color:#0a0a0a">{file_url}</a></p>
+        </td></tr>
+        <!-- separator -->
+        <tr><td style="padding:0 32px"><hr style="border:0;border-top:1px solid #eee;margin:0"></td></tr>
+        <!-- footer -->
+        <tr><td style="padding:24px 32px;font-size:12px;color:#666;line-height:1.6">
+          <div style="font-family:Georgia,serif;font-size:16px;color:#0a0a0a;margin-bottom:8px">Places</div>
+          <div>Agência de Marketing Imobiliário · desde 1991</div>
+          <div style="margin-top:12px"><a href="{site_url}" style="color:#ff5100;text-decoration:none">agenciaplaces.com.br</a></div>
+        </td></tr>
+      </table>
+      <div style="max-width:600px;font-size:11px;color:#999;padding:16px;text-align:center">Você recebeu este email porque solicitou este material em nosso site.</div>
+    </td></tr>
+  </table>
+</body></html>"""
+
+
+async def _send_pdf_gate_email(to_email: str, name: str, file_title: str, file_url: str, site_url: str) -> Optional[str]:
+    """Fire-and-forget email via Resend. Returns email_id on success, None otherwise.
+    Never raises — the lead capture is the primary action, email is best-effort."""
+    api_key = os.environ.get("RESEND_API_KEY")
+    if not api_key:
+        return None
+    try:
+        import resend as _resend
+        _resend.api_key = api_key
+        from_addr = os.environ.get("RESEND_SENDER_EMAIL") or "Places <noreply@agenciaplaces.com.br>"
+        html = _pdf_gate_email_html(name, file_title, file_url, site_url)
+        # SDK is sync — run in thread to keep event loop unblocked.
+        r = await asyncio.to_thread(_resend.Emails.send, {
+            "from": from_addr,
+            "to": [to_email],
+            "subject": f"Seu material: {file_title or 'Places'}",
+            "html": html,
+            "reply_to": "contato@agenciaplaces.com.br",
+        })
+        return (r or {}).get("id")
+    except Exception as e:
+        logging.getLogger(__name__).warning("resend send failed: %s", e)
+        return None
+
+
+@api_router.post("/insights/pdf-gate")
+async def insight_pdf_gate(payload: PdfGateRequest, request: Request):
+    """Lead-gate for Insight PDF downloads.
+
+    Captures the visitor's info into `cms_leads` (single pipeline shared with
+    the LP submissions and contact form), then attempts to send a branded email
+    with the download link via Resend (only if RESEND_API_KEY is configured).
+
+    Response ALWAYS returns `file_url` so the frontend can offer an immediate
+    on-screen download — the download works regardless of email delivery. The
+    `email_sent` flag tells the UI whether to show "check your inbox" copy.
+    """
+    if not payload.email or not payload.name or not payload.file_url:
+        raise HTTPException(400, "name, email, file_url are required")
+
+    now = datetime.now(timezone.utc).isoformat()
+    abs_file = _resolve_absolute_url(payload.file_url, request)
+    site_url = f"https://{request.headers.get('x-forwarded-host') or request.headers.get('host') or 'agenciaplaces.com.br'}"
+
+    # Persist as a Lead — appears in /admin/leads pipeline immediately.
+    lead_id = str(uuid.uuid4())
+    await db.cms_leads.insert_one({
+        "id": lead_id,
+        "source": f"pdf-gate:{payload.insight_slug}",
+        "name": payload.name,
+        "email": payload.email,
+        "phone": payload.phone or "",
+        "company": "",
+        "message": f"Baixou o material: {payload.file_title or payload.file_url}",
+        "extras": {
+            "insight_slug": payload.insight_slug,
+            "block_id": payload.block_id,
+            "file_url": abs_file,
+            "file_title": payload.file_title,
+        },
+        "utm": payload.utm or {},
+        "referrer": payload.referrer or request.headers.get("referer", ""),
+        "user_agent": request.headers.get("user-agent", ""),
+        "ip": (request.client.host if request.client else "") or "",
+        "created_at": now,
+    })
+
+    # Best-effort email. Never fails the request if this errors.
+    email_id = await _send_pdf_gate_email(
+        payload.email, payload.name, payload.file_title or "Material Places", abs_file, site_url
+    )
+
+    return {
+        "ok": True,
+        "lead_id": lead_id,
+        "file_url": abs_file,
+        "email_sent": bool(email_id),
+        "email_id": email_id,
+    }
 
 
 @api_router.get("/content/{coll}")

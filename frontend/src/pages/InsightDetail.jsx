@@ -116,7 +116,7 @@ export default function InsightDetail() {
           {(() => {
             const before = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => b?.position === "before");
             return before.length > 0 ? (
-              <Reveal><div className="mb-10" data-testid="insight-blocks-before"><InsightBlocks blocks={before} /></div></Reveal>
+              <Reveal><div className="mb-10" data-testid="insight-blocks-before"><InsightBlocks blocks={before} insightSlug={insight.slug} /></div></Reveal>
             ) : null;
           })()}
           {/* Article body is sanitized via DOMPurify (see safeBody memo above) with a strict tag/attribute allowlist. */}
@@ -125,7 +125,7 @@ export default function InsightDetail() {
           {(() => {
             const after = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => !b?.position || b.position === "after");
             return after.length > 0 ? (
-              <Reveal><div className="mt-10" data-testid="insight-blocks-after"><InsightBlocks blocks={after} /></div></Reveal>
+              <Reveal><div className="mt-10" data-testid="insight-blocks-after"><InsightBlocks blocks={after} insightSlug={insight.slug} /></div></Reveal>
             ) : null;
           })()}
           <Reveal><div className="my-12 bg-black text-white p-8" data-testid="key-learnings">
