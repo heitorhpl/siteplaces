@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import DropZone from "../components/DropZone";
 import InsightBlocksEditor from "../components/InsightBlocksEditor";
 import TranslationTabs from "../components/TranslationTabs";
-import { Plus, Edit, Trash2, Save, ArrowLeft } from "lucide-react";
+import { Plus, Edit, Trash2, Save, ArrowLeft, ArrowDown, ArrowUp } from "lucide-react";
 
 const EMPTY = { slug: "", title: "", topic: "", author: "", role: "", year: new Date().getFullYear(), readMin: 5, cover: "", cover_alt: "", excerpt: "", body: "", keyLearnings: [], content_blocks: [], translations: { en: {}, es: {} }, meta_title: "", meta_description: "", main_keyword: "", secondary_keywords: [], og_image: "", noindex: false };
 
@@ -20,7 +20,43 @@ function resolveSrc(u) { if (!u) return ""; if (u.startsWith("http")) return u; 
 
 export function InsightsList() {
   const [items, setItems] = useState([]);
-  useEffect(() => { api.get("/content/insights").then(({ data }) => setItems(data)); }, []);
+  // Sort ordering — controlled by KV `insights_config.sort` and mirrored to the
+  // public /insights page. This block persists to the KV on toggle so the change
+  // takes effect site-wide immediately (no separate config page needed).
+  const [sort, setSort] = useState("newest"); // "newest" | "oldest"
+  const [savingSort, setSavingSort] = useState(false);
+
+  useEffect(() => {
+    api.get("/content/insights").then(({ data }) => setItems(data));
+    api.get("/content/kv/insights_config")
+      .then(({ data }) => setSort((data?.sort || "newest").toLowerCase()))
+      .catch(() => {});
+  }, []);
+
+  const setSortMode = async (mode) => {
+    setSort(mode);
+    setSavingSort(true);
+    try {
+      await api.put("/content/kv/insights_config", { value: { sort: mode } });
+      toast.success(mode === "newest" ? "Ordem: mais novos primeiro." : "Ordem: mais antigos primeiro.");
+    } catch {
+      toast.error("Erro ao salvar ordem.");
+    } finally {
+      setSavingSort(false);
+    }
+  };
+
+  // Order the visible list the SAME way as the public page — by year (fallback
+  // to created_at), ascending/descending based on `sort`. Provides an accurate
+  // preview of the audience experience directly inside the CMS.
+  const sortedItems = React.useMemo(() => {
+    const keyOf = (i) => `${String(i.year || "0000").padStart(4, "0")}_${i.created_at || i.updated_at || ""}`;
+    return [...items].sort((a, b) => {
+      const ka = keyOf(a); const kb = keyOf(b);
+      return sort === "oldest" ? ka.localeCompare(kb) : kb.localeCompare(ka);
+    });
+  }, [items, sort]);
+
   const remove = async (id) => {
     if (!window.confirm("Excluir?")) return;
     await api.delete(`/admin/insights/${id}`);
@@ -33,8 +69,33 @@ export function InsightsList() {
         <h1 className="font-display text-4xl">Insights</h1>
         <Link to="/admin/insights/new" className="bg-accent-yellow text-black text-sm font-semibold px-4 py-2 rounded-full" data-testid="insight-new"><Plus className="w-4 h-4 inline mr-1" /> Novo</Link>
       </div>
+
+      {/* Sort toggle — controls both the CMS list and the public /insights page. */}
+      <div className="border border-black/10 rounded-md p-3 mb-4 flex items-center gap-3 bg-neutral-50" data-testid="insights-sort-bar">
+        <div className="text-xs uppercase tracking-widest font-semibold text-neutral-600 shrink-0">Ordenar por</div>
+        <button
+          type="button"
+          onClick={() => setSortMode("newest")}
+          disabled={savingSort}
+          data-testid="insights-sort-newest"
+          className={`text-xs px-3 py-1.5 rounded-full font-semibold transition flex items-center gap-1 ${sort === "newest" ? "bg-black text-white" : "bg-white text-neutral-600 border border-black/15 hover:border-black"}`}
+        >
+          <ArrowDown className="w-3 h-3" /> Mais novo → mais antigo
+        </button>
+        <button
+          type="button"
+          onClick={() => setSortMode("oldest")}
+          disabled={savingSort}
+          data-testid="insights-sort-oldest"
+          className={`text-xs px-3 py-1.5 rounded-full font-semibold transition flex items-center gap-1 ${sort === "oldest" ? "bg-black text-white" : "bg-white text-neutral-600 border border-black/15 hover:border-black"}`}
+        >
+          <ArrowUp className="w-3 h-3" /> Mais antigo → mais novo
+        </button>
+        <div className="text-[10px] text-neutral-500 ml-2 hidden md:block">Salva automático · vale para o site público em <code>/insights</code></div>
+      </div>
+
       <div className="space-y-2" data-testid="insights-list">
-        {items.map((c) => (
+        {sortedItems.map((c) => (
           <div key={c.id} className="flex items-center gap-4 border border-black/10 p-3 rounded-md hover:bg-black/[0.02]">
             <div className="w-20 h-14 bg-neutral-200 overflow-hidden rounded">{c.cover && <img src={resolveSrc(c.cover)} alt="" className="w-full h-full object-cover" />}</div>
             <div className="flex-1 min-w-0"><div className="font-semibold truncate">{c.title}</div><div className="text-xs text-neutral-500">{c.author} · {c.topic} · {c.year}</div></div>
@@ -42,7 +103,7 @@ export function InsightsList() {
             <button onClick={() => remove(c.id)} className="text-xs text-red-500 px-3 py-1.5"><Trash2 className="w-3 h-3 inline" /></button>
           </div>
         ))}
-        {!items.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum insight ainda.</div>}
+        {!sortedItems.length && <div className="text-sm text-neutral-500 text-center py-12">Nenhum insight ainda.</div>}
       </div>
     </div>
   );
