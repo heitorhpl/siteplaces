@@ -3,7 +3,7 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from 
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Editor } from "@tinymce/tinymce-react";
-import { GripVertical, Trash2, Image as ImageIcon, Youtube, Quote, ListChecks, Music, FileText, FileDown, Plus, MoveUp, MoveDown } from "lucide-react";
+import { GripVertical, Trash2, Image as ImageIcon, Youtube, Quote, ListChecks, Music, FileText, FileDown, Plus, MoveUp, MoveDown, ArrowUpDown } from "lucide-react";
 import DropZone from "./DropZone";
 
 /**
@@ -19,8 +19,12 @@ import DropZone from "./DropZone";
  *   - audio        { src, title, spacing_px, position }
  *   - pdf          { src, thumb, title, caption, spacing_px, position }
  *
- * `position` = "before" | "after" — controls whether the block renders
- * BEFORE the main article body text or AFTER it. Default: "after".
+ * `position` = "before" | "after" | "both"
+ *   - "before": renderiza ANTES do corpo do artigo
+ *   - "after":  renderiza DEPOIS do corpo do artigo (default legado)
+ *   - "both":   renderiza NOS DOIS lugares (útil pra PDFs de download —
+ *              maximiza a chance do usuário clicar sem rolar até o fim)
+ * Default para NOVOS blocos PDF é "before"; demais tipos default "after".
  */
 
 let _iid = 0;
@@ -69,23 +73,30 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
         <Icon className="w-4 h-4 text-accent-orange" />
         <span className="text-xs uppercase tracking-widest text-neutral-500 font-semibold">{meta.label || block.type}</span>
         <span className="text-[10px] font-mono text-neutral-400">#{index + 1}</span>
-        {/* PDF blocks: show a very loud warning when placed AFTER the body —
-            this was the recurring source of "meu PDF não aparece no topo!"
-            complaints. The default was changed to "before" for new PDFs. */}
+        {/* PDF blocks: warn only when placed STRICTLY after — "both" and
+            "before" are considered correct placements (PDF visível no topo). */}
         {block.type === "pdf" && (block.position || "after") === "after" && (
-          <span className="text-[10px] uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-bold" title="Este PDF vai aparecer DEPOIS do texto. Se você quer que apareça no topo do artigo, mude no toggle abaixo.">
-            ⚠ vai aparecer no fim do post
+          <span className="text-[10px] uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-bold" title="Este PDF vai aparecer só no FIM do post. Se você quer que apareça no topo (ou em ambos os lugares), mude no toggle.">
+            ⚠ só no fim do post
           </span>
         )}
-        {/* Position toggle — before/after the article body. Every block has one. */}
+        {/* Position toggle — 3 opções: antes, ambos, depois. */}
         <div className="flex items-center gap-1 ml-2 border border-black/10 rounded-full p-0.5" data-testid={`iblock-position-${index}`}>
           <button
             type="button"
             onClick={() => upd({ position: "before" })}
             data-testid={`iblock-position-before-${index}`}
-            title="Renderizar antes do texto do post (recomendado para PDFs)"
+            title="Renderizar antes do texto do post"
             className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "before" ? "bg-accent-orange text-white shadow" : "text-neutral-500 hover:bg-black/5"}`}>
-            <MoveUp className="w-3 h-3" /> Antes do texto
+            <MoveUp className="w-3 h-3" /> Antes
+          </button>
+          <button
+            type="button"
+            onClick={() => upd({ position: "both" })}
+            data-testid={`iblock-position-both-${index}`}
+            title="Renderizar ANTES E DEPOIS do texto (dois cards)"
+            className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "both" ? "bg-accent-yellow text-black shadow" : "text-neutral-500 hover:bg-black/5"}`}>
+            <ArrowUpDown className="w-3 h-3" /> Antes e depois
           </button>
           <button
             type="button"
@@ -93,7 +104,7 @@ function SortableInsightBlock({ block, index, onChange, onRemove }) {
             data-testid={`iblock-position-after-${index}`}
             title="Renderizar depois do texto do post"
             className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 transition ${(block.position || "after") === "after" ? "bg-black text-white shadow" : "text-neutral-500 hover:bg-black/5"}`}>
-            <MoveDown className="w-3 h-3" /> Depois do texto
+            <MoveDown className="w-3 h-3" /> Depois
           </button>
         </div>
         <div className="ml-auto flex items-center gap-3">

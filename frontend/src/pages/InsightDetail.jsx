@@ -112,18 +112,22 @@ export default function InsightDetail() {
       <section className="theme-light">
         <div className="max-w-3xl mx-auto px-6 md:px-12">
           <Reveal><div className="aspect-[16/9] overflow-hidden mb-10"><img src={insight.cover} alt={insight.title} className="w-full h-full object-cover" /></div></Reveal>
-          {/* Blocos posicionados ANTES do texto do post (ex: PDF em destaque no topo). */}
+          {/* Blocos posicionados ANTES do texto do post. Inclui blocos "before"
+              e blocos "both" (aparecem em cima E embaixo — útil para PDFs). */}
           {(() => {
-            const before = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => b?.position === "before");
+            const before = (Array.isArray(insight.content_blocks) ? insight.content_blocks : [])
+              .filter((b) => b?.position === "before" || b?.position === "both");
             return before.length > 0 ? (
               <Reveal><div className="mb-10" data-testid="insight-blocks-before"><InsightBlocks blocks={before} insightSlug={insight.slug} /></div></Reveal>
             ) : null;
           })()}
           {/* Article body is sanitized via DOMPurify (see safeBody memo above) with a strict tag/attribute allowlist. */}
           <Reveal><article className="article-content" dangerouslySetInnerHTML={{ __html: safeBody }} /></Reveal>
-          {/* Blocos posicionados DEPOIS do texto (default). Mantém retro-compat com blocos antigos sem `position`. */}
+          {/* Blocos posicionados DEPOIS do texto (default legado). Inclui "after",
+              "both" e blocos legados sem position definida. */}
           {(() => {
-            const after = (Array.isArray(insight.content_blocks) ? insight.content_blocks : []).filter((b) => !b?.position || b.position === "after");
+            const after = (Array.isArray(insight.content_blocks) ? insight.content_blocks : [])
+              .filter((b) => !b?.position || b.position === "after" || b.position === "both");
             return after.length > 0 ? (
               <Reveal><div className="mt-10" data-testid="insight-blocks-after"><InsightBlocks blocks={after} insightSlug={insight.slug} /></div></Reveal>
             ) : null;
