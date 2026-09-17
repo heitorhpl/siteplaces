@@ -168,7 +168,7 @@ function HeroEditor({ block, upd, index }) {
         <div className="border-t border-black/10 pt-3 mt-2">
           <label className="text-sm flex items-center gap-2" data-testid={`lpblock-hero-show-brand-${index}`}>
             <input type="checkbox" checked={!!block.show_brand} onChange={(e) => upd({ show_brand: e.target.checked })} />
-            <span>Exibir marca <strong>places</strong> no canto superior direito do Hero</span>
+            <span>Exibir marca <strong>places</strong> no canto superior esquerdo do Hero (alinhada ao conteúdo)</span>
           </label>
           {block.show_brand && (
             <div className="mt-2">

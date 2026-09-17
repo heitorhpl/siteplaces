@@ -289,7 +289,7 @@ export function LandingPageEditor() {
       {/* Header (sticky brand) */}
       <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
         <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Marca no topo (sticky)</div>
-        <p className="text-xs text-neutral-500">Fixa a marca <strong>places</strong> no canto superior direito, sobre todos os blocos. O símbolo hexagonal ao lado mantém a animação característica da marca.</p>
+        <p className="text-xs text-neutral-500">Fixa a marca <strong>places</strong> no canto superior esquerdo, alinhada ao conteúdo do hero, sobre todos os blocos. O símbolo hexagonal ao lado mantém a animação característica da marca.</p>
         <label className="text-sm flex items-center gap-2" data-testid="lp-header-enabled">
           <input type="checkbox" checked={item.header?.enabled ?? false}
             onChange={(e) => upd("header", { ...(item.header || {}), enabled: e.target.checked })} />
