@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import LPBlocksEditor from "../components/LPBlocksEditor";
-import { Plus, Edit, Trash2, Save, ArrowLeft, ExternalLink, Copy, Eye } from "lucide-react";
+import { Plus, Edit, Trash2, Save, ArrowLeft, ExternalLink, Copy, Eye, Sparkles } from "lucide-react";
+import { PLACES_PREMIUM_TEMPLATE } from "../../data/lp_templates";
 
 const EMPTY = {
   slug: "",
@@ -21,6 +22,8 @@ const EMPTY = {
   gtm_id: "",
   notify_emails: "",
   utm_default: {},
+  sticky_cta: { enabled: false, label: "", scroll_percent: 30, whatsapp_phone: "", whatsapp_message: "" },
+  exit_intent: { enabled: false, delay_seconds: 45, scroll_percent: 40, title: "", subtitle: "", cta_label: "" },
   blocks: [],
 };
 
@@ -105,6 +108,24 @@ export function LandingPageEditor() {
 
   const upd = (k, v) => setItem((s) => ({ ...s, [k]: v }));
 
+  const loadTemplate = () => {
+    if (item.blocks?.length && !window.confirm("Isso vai SOBRESCREVER todos os blocos atuais. Continuar?")) return;
+    // Deep-clone template — cada LP tem sua própria cópia editável
+    const t = JSON.parse(JSON.stringify(PLACES_PREMIUM_TEMPLATE));
+    setItem((s) => ({
+      ...s,
+      title: s.title || t.title,
+      description: s.description || t.description,
+      meta_title: s.meta_title || t.meta_title,
+      meta_description: s.meta_description || t.meta_description,
+      og_image: s.og_image || t.og_image,
+      sticky_cta: t.sticky_cta,
+      exit_intent: t.exit_intent,
+      blocks: t.blocks,
+    }));
+    toast.success("Template Places Premium carregado. Personalize e salve.");
+  };
+
   const loadSubmissions = async () => {
     if (!item.slug) return;
     const { data } = await api.get(`/admin/lp-submissions/${item.slug}`);
@@ -146,6 +167,11 @@ export function LandingPageEditor() {
           {item.published && <span className="text-[10px] uppercase font-semibold tracking-widest bg-green-100 text-green-800 px-2 py-1 rounded-full">Publicada</span>}
         </div>
         <div className="flex items-center gap-2">
+          <button onClick={loadTemplate} data-testid="lp-load-template"
+            className="text-xs bg-gradient-to-r from-accent-orange to-accent-yellow text-black font-semibold px-4 py-2 rounded-full flex items-center gap-1.5 hover:shadow-lg transition-shadow"
+            title="Popular a LP com o template Places Premium (~13 blocos com copy pronta)">
+            <Sparkles className="w-3.5 h-3.5" /> Carregar template Premium
+          </button>
           {!isNew && (
             <>
               <button onClick={loadSubmissions} className="text-xs border border-black/15 px-3 py-2 rounded">Submissions</button>

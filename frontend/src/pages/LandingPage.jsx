@@ -4,7 +4,7 @@ import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import DOMPurify from "dompurify";
 import * as Icons from "lucide-react";
-import { FileText, MessageCircle, Loader2, ArrowRight, Play, Volume2, Send } from "lucide-react";
+import { FileText, MessageCircle, Loader2, ArrowRight, Play, Volume2, Send, X, ChevronDown, Check } from "lucide-react";
 import NotFound from "@/pages/NotFound";
 
 /**
@@ -119,6 +119,96 @@ export default function LandingPage() {
       {(lp.blocks || []).map((b, i) => (
         <Block key={b.id || i} block={b} slug={lp.slug} utm={utm} />
       ))}
+
+      {/* Sticky CTA (mobile) + WhatsApp floating (desktop after scroll) */}
+      {lp.sticky_cta?.enabled && <StickyCTA config={lp.sticky_cta} />}
+      {/* Exit intent (desktop, after threshold, only once) */}
+      {lp.exit_intent?.enabled && <ExitIntent config={lp.exit_intent} slug={lp.slug} utm={utm} />}
+    </div>
+  );
+}
+
+/* ============ Sticky CTA + WhatsApp float ============ */
+function StickyCTA({ config }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const pct = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight) * 100;
+      setVisible(pct >= (config.scroll_percent || 30));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [config.scroll_percent]);
+  if (!visible) return null;
+  const wa = config.whatsapp_phone ? `https://wa.me/${config.whatsapp_phone.replace(/\D/g,"")}${config.whatsapp_message ? `?text=${encodeURIComponent(config.whatsapp_message)}` : ""}` : "";
+  return (
+    <>
+      {/* Mobile: full-width bottom bar */}
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-black text-white p-3 flex gap-2" data-testid="lp-sticky-mobile">
+        <a href="#form-principal" onClick={()=>window.gtag?.("event","sticky_cta_click")} className="flex-1 text-center bg-accent-orange text-white font-semibold text-xs px-3 py-3 rounded-full">{config.label || "Falar sobre meu projeto"}</a>
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" onClick={()=>window.gtag?.("event","whatsapp_click")} className="bg-[#25D366] p-3 rounded-full"><MessageCircle className="w-5 h-5" /></a>}
+      </div>
+      {/* Desktop: floating WhatsApp bottom-right */}
+      {wa && (
+        <a href={wa} target="_blank" rel="noopener noreferrer" onClick={()=>window.gtag?.("event","whatsapp_click")}
+          data-testid="lp-whatsapp-float"
+          className="hidden md:flex fixed bottom-6 right-6 z-40 bg-[#25D366] hover:bg-[#128C7E] text-white p-4 rounded-full shadow-2xl items-center gap-2 transition-all">
+          <MessageCircle className="w-6 h-6" />
+        </a>
+      )}
+    </>
+  );
+}
+
+function ExitIntent({ config, slug, utm }) {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [values, setValues] = useState({ name: "", phone: "" });
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (shown) return;
+    const start = Date.now();
+    let armed = false;
+    const arm = () => {
+      const elapsed = (Date.now() - start) / 1000;
+      const pct = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight) * 100;
+      if (elapsed >= (config.delay_seconds || 45) || pct >= (config.scroll_percent || 40)) armed = true;
+    };
+    const onLeave = (e) => { if (armed && e.clientY < 10 && !shown) { setOpen(true); setShown(true); } };
+    const t = setInterval(arm, 3000);
+    document.addEventListener("mouseout", onLeave);
+    return () => { clearInterval(t); document.removeEventListener("mouseout", onLeave); };
+  }, [config, shown]);
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post(`${API}/lp/${slug}/submit`, { form_id: "exit-intent", values, utm, referrer: document.referrer });
+      setSent(true);
+      if (window.gtag) window.gtag("event","generate_lead",{ form_id: "exit-intent" });
+    } catch {}
+  };
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-6" role="dialog" aria-modal="true" data-testid="lp-exit-intent">
+      <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={()=>setOpen(false)} aria-label="Fechar" />
+      <div className="relative bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl">
+        <button className="absolute top-3 right-3 p-2" onClick={()=>setOpen(false)} aria-label="Fechar"><X className="w-4 h-4" /></button>
+        {sent ? (
+          <div>
+            <h2 className="font-display text-2xl md:text-3xl">Obrigado! Falaremos em breve.</h2>
+            <p className="text-sm text-neutral-500 mt-2">A equipe da Places entrará em contato.</p>
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            <h2 className="font-display text-2xl md:text-3xl leading-tight">{config.title}</h2>
+            <p className="text-sm text-neutral-500 mt-2 mb-6">{config.subtitle}</p>
+            <input required placeholder="Nome" value={values.name} onChange={(e)=>setValues(s=>({...s,name:e.target.value}))} className="w-full border border-black/20 px-3 py-2.5 rounded mb-2 text-sm outline-none focus:border-black" />
+            <input required placeholder="WhatsApp" value={values.phone} onChange={(e)=>setValues(s=>({...s,phone:e.target.value}))} className="w-full border border-black/20 px-3 py-2.5 rounded mb-4 text-sm outline-none focus:border-black" />
+            <button type="submit" className="w-full bg-black text-white font-semibold text-sm px-6 py-3.5 rounded-full">{config.cta_label || "Quero conversar"}</button>
+            <button type="button" onClick={()=>setOpen(false)} className="w-full text-xs text-neutral-400 mt-3 hover:text-black">Agora não</button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
@@ -141,6 +231,12 @@ function Block({ block, slug, utm }) {
     case "divider":     return <DividerBlock block={block} />;
     case "html":        return <div style={gap} className={bgClass}><HtmlBlock block={block} /></div>;
     case "stats":       return <div style={gap} className={bgClass}><StatsBlock block={block} /></div>;
+    case "multi_step_form": return <div style={gap} className={bgClass}><MultiStepFormBlock block={block} slug={slug} utm={utm} /></div>;
+    case "logos_band":  return <div style={gap} className={bgClass}><LogosBandBlock block={block} /></div>;
+    case "faq":         return <div style={gap} className={bgClass}><FaqBlock block={block} /></div>;
+    case "process_timeline": return <div style={gap} className={bgClass}><ProcessTimelineBlock block={block} /></div>;
+    case "services_grouped": return <div style={gap} className={bgClass}><ServicesGroupedBlock block={block} /></div>;
+    case "case_showcase":    return <div style={gap} className={bgClass}><CaseShowcaseBlock block={block} /></div>;
     default: return null;
   }
 }
@@ -166,17 +262,23 @@ function HeroBlock({ block }) {
       )}
       <div className="absolute inset-0" style={{ backgroundColor: `rgba(0,0,0,${overlay})` }} />
       <div className={`relative z-10 max-w-5xl mx-auto px-6 md:px-12 py-24 md:py-32 ${isDark ? "text-white" : "text-black"}`}>
+        {block.eyebrow && <div className="text-[10px] md:text-xs uppercase tracking-[0.3em] font-semibold text-accent-yellow mb-6">{block.eyebrow}</div>}
         {block.title && <h1 className="font-display text-5xl md:text-7xl leading-[0.95] max-w-4xl">{block.title}</h1>}
         {block.subtitle && <p className="mt-6 text-lg md:text-xl max-w-2xl opacity-90">{block.subtitle}</p>}
-        {block.cta_label && (
-          <a
-            href={block.cta_link || "#form"}
-            data-testid="lp-hero-cta"
-            className="inline-flex items-center gap-2 mt-8 bg-accent-yellow text-black font-semibold text-sm px-8 py-4 rounded-full hover:bg-white transition-colors"
-          >
-            {block.cta_label} <ArrowRight className="w-4 h-4" />
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-4 mt-8">
+          {block.cta_label && (
+            <a href={block.cta_link || "#form"} onClick={()=>window.gtag?.("event","hero_cta_click")} data-testid="lp-hero-cta"
+              className="inline-flex items-center gap-2 bg-accent-yellow text-black font-semibold text-sm px-8 py-4 rounded-full hover:bg-white transition-colors">
+              {block.cta_label} <ArrowRight className="w-4 h-4" />
+            </a>
+          )}
+          {block.cta_secondary_label && (
+            <a href={block.cta_secondary_link || "#"} className="text-sm font-semibold underline underline-offset-4 decoration-accent-yellow decoration-2 hover:decoration-white">
+              {block.cta_secondary_label}
+            </a>
+          )}
+        </div>
+        {block.microproof && <p className="mt-10 text-xs md:text-sm opacity-70 max-w-3xl">{block.microproof}</p>}
       </div>
     </section>
   );
@@ -245,26 +347,35 @@ function VideoBlock({ block }) {
 function FeaturesBlock({ block }) {
   const cols = block.columns || 3;
   const gridCols = `md:grid-cols-${cols}`;
+  const isPillars = block.variant === "pillars";
   return (
     <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
-      {(block.title || block.subtitle) && (
-        <div className="text-center mb-10">
-          {block.title && <h2 className="font-display text-3xl md:text-5xl">{block.title}</h2>}
-          {block.subtitle && <p className="text-neutral-500 mt-3 max-w-2xl mx-auto">{block.subtitle}</p>}
+      {(block.eyebrow || block.title || block.subtitle) && (
+        <div className={`mb-10 ${isPillars ? "" : ""}`}>
+          {block.eyebrow && <div className="text-[10px] uppercase tracking-[0.3em] font-semibold text-accent-orange mb-2">{block.eyebrow}</div>}
+          {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight whitespace-pre-line">{block.title}</h2>}
+          {block.subtitle && <p className="text-neutral-500 mt-3 max-w-3xl">{block.subtitle}</p>}
         </div>
       )}
       <div className={`grid grid-cols-1 ${gridCols} gap-8`}>
         {(block.items || []).map((it, i) => {
-          const IconCmp = Icons[toPascal(it.icon || "star")] || Icons.Star;
+          const isNum = /^\d+$/.test(String(it.icon || ""));
+          const IconCmp = !isNum ? (Icons[toPascal(it.icon || "star")] || Icons.Star) : null;
           return (
-            <div key={i} className="text-center md:text-left">
-              <IconCmp className="w-8 h-8 mb-3 text-accent-orange" />
+            <div key={i}>
+              {isNum ? (
+                <div className="font-display text-4xl mb-3 text-accent-orange">0{it.icon}</div>
+              ) : (
+                <IconCmp className="w-8 h-8 mb-3 text-accent-orange" />
+              )}
               {it.title && <h3 className="font-display text-xl mb-1">{it.title}</h3>}
-              {it.description && <p className="text-sm text-neutral-600">{it.description}</p>}
+              {it.description && <p className="text-sm text-neutral-600 leading-relaxed">{it.description}</p>}
             </div>
           );
         })}
       </div>
+      {block.footer && <p className="mt-12 font-display text-xl md:text-2xl italic max-w-3xl">{block.footer}</p>}
+      {block.cta_label && <div className="mt-8"><a href={block.cta_link||"#form"} className="inline-flex items-center gap-2 bg-black text-white font-semibold text-sm px-8 py-4 rounded-full hover:bg-accent-orange">{block.cta_label}<ArrowRight className="w-4 h-4" /></a></div>}
     </div>
   );
 }
@@ -422,13 +533,235 @@ function StatsBlock({ block }) {
   const cols = block.columns || 3;
   return (
     <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
+      {block.eyebrow && <div className="text-[10px] uppercase tracking-[0.3em] font-semibold text-accent-orange mb-2">{block.eyebrow}</div>}
+      {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight whitespace-pre-line mb-4">{block.title}</h2>}
+      {block.subtitle && <p className="text-neutral-500 mt-2 mb-8 max-w-3xl">{block.subtitle}</p>}
       <div className={`grid grid-cols-2 md:grid-cols-${cols} gap-6`}>
         {(block.items || []).map((s, i) => (
-          <div key={i} className="text-center">
-            <div className="font-display text-4xl md:text-6xl">
+          <div key={i}>
+            <div className="font-display text-4xl md:text-6xl leading-none">
               {s.value}<span className="text-2xl align-top ml-1">{s.suffix}</span>
             </div>
-            <div className="text-xs uppercase tracking-widest text-neutral-500 mt-1">{s.label}</div>
+            <div className="text-xs uppercase tracking-widest text-neutral-500 mt-2">{s.label}</div>
+          </div>
+        ))}
+      </div>
+      {block.footer && <p className="mt-10 font-display text-xl md:text-2xl italic">{block.footer}</p>}
+    </div>
+  );
+}
+
+/* ============ NEW: MultiStepForm ============ */
+function MultiStepFormBlock({ block, slug, utm }) {
+  const [step, setStep] = useState(0);
+  const [values, setValues] = useState({});
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [lgpd, setLgpd] = useState(false);
+  const set = (n, v) => setValues((s) => ({ ...s, [n]: v }));
+  const steps = block.steps || [];
+  const isLast = step === steps.length - 1;
+
+  const next = (e) => {
+    e.preventDefault();
+    if (window.gtag) window.gtag("event", `form_step_${step + 1}_complete`);
+    setStep(step + 1);
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!lgpd && block.lgpd_text) { setError("Você precisa aceitar a política de privacidade."); return; }
+    setSending(true); setError("");
+    try {
+      await axios.post(`${API}/lp/${slug}/submit`, { form_id: block.form_id, values, utm, referrer: document.referrer });
+      setSent(true);
+      if (window.gtag) window.gtag("event", "generate_lead", { form_id: block.form_id });
+      if (window.fbq) window.fbq("track", "Lead");
+    } catch (err) { setError(err?.response?.data?.detail || "Erro. Tente novamente."); }
+    finally { setSending(false); }
+  };
+  const wa = block.whatsapp_phone ? `https://wa.me/${block.whatsapp_phone.replace(/\D/g,"")}${block.whatsapp_message ? `?text=${encodeURIComponent(block.whatsapp_message)}` : ""}` : "";
+
+  return (
+    <div id={block.form_id || "form"} className="px-6 md:px-12 py-16 max-w-5xl mx-auto scroll-mt-24" data-testid={`lp-multiform-${block.form_id}`}>
+      <div className="grid md:grid-cols-2 gap-12 items-start">
+        <div>
+          {block.eyebrow && <div className="text-[10px] uppercase tracking-[0.3em] font-semibold text-accent-orange mb-2">{block.eyebrow}</div>}
+          <h2 className="font-display text-3xl md:text-5xl leading-tight">{block.title}</h2>
+          {block.subtitle && <p className="text-neutral-600 mt-4">{block.subtitle}</p>}
+          {block.microcopy && <p className="text-xs text-neutral-400 mt-6 italic">{block.microcopy}</p>}
+          {wa && (
+            <a href={wa} target="_blank" rel="noopener noreferrer" onClick={()=>window.gtag?.("event","whatsapp_click")}
+              className="inline-flex items-center gap-2 mt-6 bg-[#25D366] text-white font-semibold text-sm px-6 py-3 rounded-full hover:bg-[#128C7E]">
+              <MessageCircle className="w-4 h-4" /> {block.whatsapp_label || "Falar no WhatsApp"}
+            </a>
+          )}
+        </div>
+        <div className="bg-neutral-50 border border-black/10 p-6 md:p-8 rounded-lg">
+          {sent ? (
+            <div data-testid="lp-multiform-success">
+              <Check className="w-8 h-8 text-green-600 mb-3" />
+              <h3 className="font-display text-2xl leading-tight">{block.thank_you_title || "Recebemos seu projeto."}</h3>
+              <p className="text-sm text-neutral-600 mt-3">{block.thank_you_body}</p>
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 mt-6 bg-[#25D366] text-white font-semibold text-sm px-6 py-3 rounded-full"><MessageCircle className="w-4 h-4" /> Falar agora pelo WhatsApp</a>}
+            </div>
+          ) : (
+            <form onSubmit={isLast ? submit : next}>
+              {/* Progress */}
+              <div className="flex items-center gap-2 mb-6">
+                {steps.map((_, i) => <div key={i} className={`h-1 flex-1 rounded ${i <= step ? "bg-accent-orange" : "bg-black/10"}`} />)}
+                <span className="text-[10px] font-mono text-neutral-500 ml-2">{step + 1}/{steps.length}</span>
+              </div>
+              {steps[step]?.title && <h3 className="font-display text-xl mb-4">{steps[step].title}</h3>}
+              <div className="space-y-3">
+                {(steps[step]?.fields || []).map((f, i) => (
+                  <div key={i}>
+                    <label className="block text-[10px] uppercase tracking-widest font-semibold text-neutral-600 mb-1">{f.label}{f.required && <span className="text-red-500 ml-0.5">*</span>}</label>
+                    {f.type === "textarea" ? (
+                      <textarea rows={3} required={f.required} value={values[f.name]||""} onChange={(e)=>set(f.name,e.target.value)} className="w-full border border-black/20 px-3 py-2.5 rounded outline-none focus:border-black text-sm" />
+                    ) : f.type === "select" ? (
+                      <select required={f.required} value={values[f.name]||""} onChange={(e)=>set(f.name,e.target.value)} className="w-full border border-black/20 px-3 py-2.5 rounded outline-none focus:border-black text-sm">
+                        <option value="">Selecione…</option>
+                        {(f.options||[]).map((o)=><option key={o} value={o}>{o}</option>)}
+                      </select>
+                    ) : (
+                      <input type={f.type||"text"} required={f.required} value={values[f.name]||""} onChange={(e)=>set(f.name,e.target.value)} className="w-full border border-black/20 px-3 py-2.5 rounded outline-none focus:border-black text-sm" />
+                    )}
+                  </div>
+                ))}
+              </div>
+              {isLast && block.lgpd_text && (
+                <label className="flex items-start gap-2 mt-4 text-xs text-neutral-600">
+                  <input type="checkbox" checked={lgpd} onChange={(e)=>setLgpd(e.target.checked)} className="mt-0.5" />
+                  <span>{block.lgpd_text}</span>
+                </label>
+              )}
+              {error && <div className="mt-3 text-sm text-red-500">{error}</div>}
+              <button type="submit" disabled={sending} data-testid="lp-multiform-submit" className="mt-6 w-full bg-black text-white font-semibold text-sm px-6 py-4 rounded-full hover:bg-accent-orange disabled:opacity-50 flex items-center justify-center gap-2">
+                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+                {sending ? "Enviando…" : isLast ? (block.submit_label || "Enviar") : (steps[step]?.next_label || "Continuar")}
+              </button>
+              {step > 0 && <button type="button" onClick={()=>setStep(step-1)} className="w-full text-xs text-neutral-500 mt-2 hover:text-black">← Voltar</button>}
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ NEW: LogosBand ============ */
+function LogosBandBlock({ block }) {
+  return (
+    <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
+      {block.title && <h2 className="font-display text-2xl md:text-3xl">{block.title}</h2>}
+      {block.subtitle && <p className="text-sm text-neutral-500 mt-2 mb-8">{block.subtitle}</p>}
+      <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-6 items-center opacity-70">
+        {(block.logos || []).map((l, i) => (
+          <div key={i} className="aspect-[3/2] flex items-center justify-center bg-neutral-100 rounded">
+            {l.src ? <img src={resolveSrc(l.src)} alt={l.name} className="max-h-12 grayscale hover:grayscale-0 transition-all" /> : <span className="text-[10px] text-neutral-400 uppercase tracking-widest">{l.name}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============ NEW: FAQ accordion ============ */
+function FaqBlock({ block }) {
+  const [openIdx, setOpen] = useState(-1);
+  return (
+    <div className="px-6 md:px-12 py-16 max-w-3xl mx-auto">
+      {block.title && <h2 className="font-display text-3xl md:text-5xl text-center mb-10">{block.title}</h2>}
+      <div className="divide-y divide-black/10 border-y border-black/10">
+        {(block.items || []).map((it, i) => (
+          <div key={i}>
+            <button onClick={()=>{ setOpen(openIdx===i?-1:i); window.gtag?.("event","faq_open",{q:it.q}); }}
+              className="w-full text-left py-5 flex justify-between items-center gap-4 hover:text-accent-orange">
+              <span className="font-semibold text-base md:text-lg">{it.q}</span>
+              <ChevronDown className={`w-5 h-5 shrink-0 transition-transform ${openIdx===i?"rotate-180":""}`} />
+            </button>
+            {openIdx===i && <p className="pb-5 text-neutral-600 text-sm md:text-base leading-relaxed">{it.a}</p>}
+          </div>
+        ))}
+      </div>
+      {block.cta_label && <div className="text-center mt-10"><a href={block.cta_link||"#form"} className="inline-flex items-center gap-2 bg-black text-white font-semibold text-sm px-8 py-4 rounded-full hover:bg-accent-orange">{block.cta_label}<ArrowRight className="w-4 h-4" /></a></div>}
+    </div>
+  );
+}
+
+/* ============ NEW: ProcessTimeline (horizontal steps with hover) ============ */
+function ProcessTimelineBlock({ block }) {
+  const [active, setActive] = useState(0);
+  return (
+    <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
+      {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight">{block.title}</h2>}
+      {block.subtitle && <p className="text-neutral-600 mt-4 max-w-3xl">{block.subtitle}</p>}
+      <div className="mt-12">
+        <div className="flex overflow-x-auto md:overflow-visible gap-1 md:gap-0 items-stretch">
+          {(block.steps || []).map((s, i) => (
+            <button key={i} onClick={()=>setActive(i)} onMouseEnter={()=>setActive(i)}
+              className={`flex-1 min-w-[140px] md:min-w-0 text-left border-t-4 pt-3 transition-all ${active===i?"border-accent-orange":"border-black/10 hover:border-black/40"}`}>
+              <div className="text-[10px] font-mono text-neutral-400">0{i+1}</div>
+              <div className={`text-xs md:text-sm font-semibold mt-1 uppercase tracking-wider ${active===i?"text-black":"text-neutral-500"}`}>{s.label}</div>
+            </button>
+          ))}
+        </div>
+        <div className="mt-8 bg-neutral-50 border border-black/10 rounded p-6 md:p-8 min-h-[100px]">
+          <p className="text-base md:text-lg leading-relaxed">{block.steps?.[active]?.description}</p>
+        </div>
+      </div>
+      {block.footer && <p className="mt-8 font-display text-xl md:text-2xl italic text-center">{block.footer}</p>}
+    </div>
+  );
+}
+
+/* ============ NEW: ServicesGrouped ============ */
+function ServicesGroupedBlock({ block }) {
+  return (
+    <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
+      {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight max-w-4xl">{block.title}</h2>}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mt-12">
+        {(block.groups || []).map((g, i) => (
+          <div key={i} className="border-t-2 border-accent-orange pt-4">
+            <h3 className="text-xs uppercase tracking-widest font-bold text-black mb-3">{g.title}</h3>
+            <ul className="space-y-1.5">
+              {(g.items || []).map((it, j) => <li key={j} className="text-sm text-neutral-700">{it}</li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {block.footer && <p className="mt-12 font-display text-xl md:text-2xl italic">{block.footer}</p>}
+      {block.cta_label && <div className="mt-8"><a href={block.cta_link||"#form"} className="inline-flex items-center gap-2 bg-black text-white font-semibold text-sm px-8 py-4 rounded-full hover:bg-accent-orange">{block.cta_label}<ArrowRight className="w-4 h-4" /></a></div>}
+    </div>
+  );
+}
+
+/* ============ NEW: CaseShowcase ============ */
+function CaseShowcaseBlock({ block }) {
+  return (
+    <div id="cases" className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
+      {block.eyebrow && <div className="text-[10px] uppercase tracking-[0.3em] font-semibold text-accent-orange mb-2">{block.eyebrow}</div>}
+      {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight max-w-4xl mb-12">{block.title}</h2>}
+      <div className="grid md:grid-cols-2 gap-8 md:gap-10">
+        {(block.cases || []).map((c, i) => (
+          <div key={i} className="border border-black/10 rounded-lg overflow-hidden hover:shadow-xl transition-shadow group">
+            <div className="aspect-video bg-neutral-200 overflow-hidden">
+              {c.image ? <img src={resolveSrc(c.image)} alt={c.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-accent-orange/20 to-accent-yellow/20 text-2xl font-display">{c.name}</div>}
+            </div>
+            <div className="p-6">
+              <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">{c.client}</div>
+              <h3 className="font-display text-2xl md:text-3xl mt-1">{c.name}</h3>
+              <div className="text-[10px] uppercase tracking-widest text-accent-orange mt-2 font-semibold">{c.categories}</div>
+              <div className="mt-4 space-y-3 text-sm">
+                <div><div className="text-[10px] uppercase font-bold text-neutral-500">Desafio</div><p className="text-neutral-700 mt-1">{c.challenge}</p></div>
+                <div><div className="text-[10px] uppercase font-bold text-neutral-500">Resposta Places</div><p className="text-neutral-700 mt-1">{c.response}</p></div>
+              </div>
+              <div className="flex gap-2 mt-5">
+                {c.link && <a href={c.link} className="text-xs bg-black text-white font-semibold px-4 py-2 rounded-full hover:bg-accent-orange">{block.cta_label || "Ver case"} →</a>}
+                <a href={block.cta_secondary_link || "#form-principal"} className="text-xs border border-black text-black font-semibold px-4 py-2 rounded-full hover:bg-black hover:text-white">{block.cta_secondary_label || "Quero um projeto assim"}</a>
+              </div>
+            </div>
           </div>
         ))}
       </div>
