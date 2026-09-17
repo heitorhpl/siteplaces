@@ -165,6 +165,24 @@ function HeroEditor({ block, upd, index }) {
             <option value="black">Preto (fundo claro)</option>
           </select>
         </div>
+        <div className="border-t border-black/10 pt-3 mt-2">
+          <label className="text-sm flex items-center gap-2" data-testid={`lpblock-hero-show-brand-${index}`}>
+            <input type="checkbox" checked={!!block.show_brand} onChange={(e) => upd({ show_brand: e.target.checked })} />
+            <span>Exibir marca <strong>places</strong> no canto superior direito do Hero</span>
+          </label>
+          {block.show_brand && (
+            <div className="mt-2">
+              <label className="text-xs text-neutral-500">Tipografia da marca</label>
+              <select value={block.brand_color || "white"} onChange={(e) => upd({ brand_color: e.target.value })}
+                data-testid={`lpblock-hero-brand-color-${index}`}
+                className="w-full border border-black/15 px-2 py-1.5 rounded text-sm">
+                <option value="white">Branca (para imagens escuras)</option>
+                <option value="black">Preta (para imagens claras)</option>
+              </select>
+              <p className="text-[10px] text-neutral-400 mt-1">O símbolo hexagonal ao lado da palavra continua com a animação padrão da marca (laranja / verde / amarelo). <strong>Dica:</strong> se você ativou a <em>marca fixa no topo (sticky)</em> nas configurações da LP, este brand do hero é ocultado automaticamente pra evitar sobreposição.</p>
+            </div>
+          )}
+        </div>
       </div>
       <div className="space-y-2">
         <label className="text-xs text-neutral-500">Imagem de fundo</label>
@@ -590,7 +608,7 @@ export default function LPBlocksEditor({ blocks = [], onChange, testidPrefix = "
 
   const add = (type) => {
     const base = { id: newLPBlockId(), type, spacing_px: 48 };
-    if (type === "hero")        Object.assign(base, { image: "", title: "", subtitle: "", cta_label: "", cta_link: "#form", height: "70vh", overlay_opacity: 0.4, text_color: "white" });
+    if (type === "hero")        Object.assign(base, { image: "", title: "", subtitle: "", cta_label: "", cta_link: "#form", height: "70vh", overlay_opacity: 0.4, text_color: "white", show_brand: true, brand_color: "white" });
     if (type === "richtext")    Object.assign(base, { html: "<p></p>", max_width: "prose", align: "left", bg: "white" });
     if (type === "image")       Object.assign(base, { src: "", alt: "", caption: "", max_width: "wide" });
     if (type === "gallery")     Object.assign(base, { images: [], columns: 3 });

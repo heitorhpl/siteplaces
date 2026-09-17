@@ -6,6 +6,7 @@ import DOMPurify from "dompurify";
 import * as Icons from "lucide-react";
 import { FileText, MessageCircle, Loader2, ArrowRight, Play, Volume2, Send, X, ChevronDown, Check } from "lucide-react";
 import NotFound from "@/pages/NotFound";
+import PlacesLogo from "@/components/places/PlacesLogo";
 
 /**
  * LandingPage — renderer público de LPs criadas via CMS.
@@ -116,8 +117,19 @@ export default function LandingPage() {
         )}
       </Helmet>
 
+      {/* Sticky top-right brand (global, per-LP config).
+          `lp.header.enabled` toggles the fixed brand at the top-right of the whole LP.
+          `lp.header.brand_color` = "white" | "black" picks the wordmark typography color. */}
+      {lp.header?.enabled && (
+        <div className="fixed top-0 right-0 z-40 p-5 md:p-7 pointer-events-none" data-testid="lp-brand-sticky">
+          <a href={lp.header.link || "/"} className="pointer-events-auto inline-block" aria-label="Places">
+            <PlacesLogo colorMode={lp.header.brand_color === "black" ? "light" : "dark"} size="text-2xl md:text-3xl" />
+          </a>
+        </div>
+      )}
+
       {(lp.blocks || []).map((b, i) => (
-        <Block key={b.id || i} block={b} slug={lp.slug} utm={utm} />
+        <Block key={b.id || i} block={b} slug={lp.slug} utm={utm} hideHeroBrand={!!lp.header?.enabled} />
       ))}
 
       {/* Sticky CTA (mobile) + WhatsApp floating (desktop after scroll) */}
@@ -214,11 +226,11 @@ function ExitIntent({ config, slug, utm }) {
 }
 
 /* ============ Block dispatcher ============ */
-function Block({ block, slug, utm }) {
+function Block({ block, slug, utm, hideHeroBrand }) {
   const gap = { paddingTop: block.spacing_px ?? 0 };
   const bgClass = BG_CLASSES[block.bg] || "";
   switch (block.type) {
-    case "hero":        return <HeroBlock block={block} />;
+    case "hero":        return <HeroBlock block={block} hideBrand={hideHeroBrand} />;
     case "richtext":    return <div style={gap} className={bgClass}><RichBlock block={block} /></div>;
     case "image":       return <div style={gap} className={bgClass}><ImageBlock block={block} /></div>;
     case "gallery":     return <div style={gap} className={bgClass}><GalleryBlock block={block} /></div>;
@@ -242,7 +254,7 @@ function Block({ block, slug, utm }) {
 }
 
 /* ============ Blocks ============ */
-function HeroBlock({ block }) {
+function HeroBlock({ block, hideBrand }) {
   const isDark = (block.text_color || "white") === "white";
   const overlay = block.overlay_opacity ?? 0.4;
   return (
@@ -261,6 +273,14 @@ function HeroBlock({ block }) {
         <div className="absolute inset-0 bg-gradient-to-br from-accent-orange to-accent-yellow" />
       )}
       <div className="absolute inset-0" style={{ backgroundColor: `rgba(0,0,0,${overlay})` }} />
+      {/* Per-hero brand (top-right corner, sits above overlay).
+          `block.show_brand` toggles it, `block.brand_color` = "white" | "black".
+          Skipped when a global sticky header brand is enabled (avoids double-brand overlap). */}
+      {block.show_brand && !hideBrand && (
+        <div className="absolute top-0 right-0 z-20 p-6 md:p-8" data-testid="lp-hero-brand">
+          <PlacesLogo colorMode={block.brand_color === "black" ? "light" : "dark"} size="text-2xl md:text-3xl" />
+        </div>
+      )}
       <div className={`relative z-10 max-w-5xl mx-auto px-6 md:px-12 py-24 md:py-32 ${isDark ? "text-white" : "text-black"}`}>
         {block.eyebrow && <div className="text-[10px] md:text-xs uppercase tracking-[0.3em] font-semibold text-accent-yellow mb-6">{block.eyebrow}</div>}
         {block.title && <h1 className="font-display text-5xl md:text-7xl leading-[0.95] max-w-4xl">{block.title}</h1>}

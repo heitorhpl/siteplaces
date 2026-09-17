@@ -24,6 +24,7 @@ const EMPTY = {
   utm_default: {},
   sticky_cta: { enabled: false, label: "", scroll_percent: 30, whatsapp_phone: "", whatsapp_message: "" },
   exit_intent: { enabled: false, delay_seconds: 45, scroll_percent: 40, title: "", subtitle: "", cta_label: "" },
+  header: { enabled: true, brand_color: "white", link: "/" },
   blocks: [],
 };
 
@@ -121,6 +122,7 @@ export function LandingPageEditor() {
       og_image: s.og_image || t.og_image,
       sticky_cta: t.sticky_cta,
       exit_intent: t.exit_intent,
+      header: t.header || s.header,
       blocks: t.blocks,
     }));
     toast.success("Template Places Premium carregado. Personalize e salve.");
@@ -282,6 +284,38 @@ export function LandingPageEditor() {
         <input value={item.notify_emails} onChange={(e) => upd("notify_emails", e.target.value)}
           placeholder="Emails p/ notificar submissions (separados por vírgula)"
           className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+
+      {/* Header (sticky brand) */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Marca no topo (sticky)</div>
+        <p className="text-xs text-neutral-500">Fixa a marca <strong>places</strong> no canto superior direito, sobre todos os blocos. O símbolo hexagonal ao lado mantém a animação característica da marca.</p>
+        <label className="text-sm flex items-center gap-2" data-testid="lp-header-enabled">
+          <input type="checkbox" checked={item.header?.enabled ?? false}
+            onChange={(e) => upd("header", { ...(item.header || {}), enabled: e.target.checked })} />
+          Exibir marca fixa no topo da LP
+        </label>
+        {item.header?.enabled && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-neutral-500">Tipografia (contraste)</label>
+              <select value={item.header?.brand_color || "white"}
+                onChange={(e) => upd("header", { ...(item.header || {}), brand_color: e.target.value })}
+                data-testid="lp-header-brand-color"
+                className="w-full border border-black/15 px-2 py-2 rounded text-sm">
+                <option value="white">Branca (para hero com imagem escura)</option>
+                <option value="black">Preta (para hero com fundo claro)</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Link ao clicar na marca</label>
+              <input value={item.header?.link || "/"}
+                onChange={(e) => upd("header", { ...(item.header || {}), link: e.target.value })}
+                placeholder="/"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Blocks */}

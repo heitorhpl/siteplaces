@@ -37,6 +37,11 @@ export const PLACES_PREMIUM_TEMPLATE = {
     subtitle: "Uma conversa pode ajudar a enxergar o próximo movimento com mais clareza.",
     cta_label: "Quero conversar com a Places",
   },
+  header: {
+    enabled: true,
+    brand_color: "white",
+    link: "/",
+  },
   blocks: [
     B("hero", "hero", {
       eyebrow: "BRANDING + MARKETING IMOBILIÁRIO + PERFORMANCE",
@@ -49,6 +54,8 @@ export const PLACES_PREMIUM_TEMPLATE = {
       height: "90vh",
       overlay_opacity: 0.55,
       text_color: "white",
+      show_brand: true,
+      brand_color: "white",
       image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1920",
       microproof: "Quase 4 décadas de mercado imobiliário · R$ 15 bi+ em VGV lançado · 300+ empreendimentos · 17 estados · Google Partner",
     }),

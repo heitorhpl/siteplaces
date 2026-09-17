@@ -398,3 +398,32 @@ Todas as rotas testadas retornam **1 título único, 1 og:title, 1 og:image, 1 c
 - **Google Search Console**: submeter sitemap `https://agenciaplaces.com.br/api/sitemap.xml` (já dinâmico).
 - **Meta tags de verificação**: se quiser Google Business Profile por cidade, cadastrar cada uma no GBP e adicionar `verification` em SEO Global.
 
+## Marca "places" nas Landing Pages (2026-02-13)
+
+### Objetivo
+Toda LP passa a exibir a marca no canto superior direito, com contraste configurável — atendendo ao pedido de "ter a marca da agência" já na LP.
+
+### Implementação
+- **Header sticky global** por LP (`lp.header`):
+  - `enabled` (bool) — mostra a marca fixa no topo direito sobre todos os blocos.
+  - `brand_color` — "white" (default) ou "black". Só a tipografia muda; o hexágono continua com a animação padrão (laranja → verde → amarelo).
+  - `link` — para onde clica (default `/`).
+  - Editor: `Marca no topo (sticky)` em `/admin/landing-pages/:id`.
+- **Brand per-Hero** (`block.show_brand` + `block.brand_color`):
+  - Toggle e cor por bloco Hero (via `LPBlocksEditor` → `HeroEditor`).
+  - Novos Heroes já vêm com `show_brand: true, brand_color: "white"` por padrão.
+  - Se o Header sticky global estiver ativo, o brand do Hero é ocultado automaticamente (evita duplicação).
+- **Template Places Premium** — já vem com `header.enabled=true` e Hero com `show_brand=true`.
+
+### Arquivos
+- `/app/frontend/src/pages/LandingPage.jsx` — renderer com brand sticky + brand per-hero (usa `PlacesLogo`).
+- `/app/frontend/src/admin/components/LPBlocksEditor.jsx` — toggle no HeroEditor.
+- `/app/frontend/src/admin/pages/LandingPages.jsx` — painel "Marca no topo (sticky)" no editor de LP.
+- `/app/frontend/src/data/lp_templates.js` — template com brand ligado por padrão.
+
+## Fix — Thumbnail do autor em Insight Detail (2026-02-13)
+- Antes: `<div className="w-10 h-10 rounded-full bg-neutral-300" />` — círculo cinza fixo.
+- Depois: resolve `author_bios` (mesma fonte da bio no fim do post) → se tiver `photo`, mostra a foto; se não, mostra iniciais em círculo com gradiente laranja→amarelo (visual condizente com o resto da marca).
+- Arquivo: `/app/frontend/src/pages/InsightDetail.jsx` (linhas ~74-83, 110-119).
+- `data-testid`: `insight-author-thumb` (foto) / `insight-author-thumb-fallback` (iniciais).
+

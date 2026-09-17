@@ -15,7 +15,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function InsightDetail() {
   const { slug } = useParams();
-  const { insights: INSIGHTS } = useContent();
+  const { insights: INSIGHTS, author_bios = [] } = useContent();
   const { t, lang } = useLang();
   const I = t.insight || {};
   const iCtx = INSIGHTS.find((i) => i.slug === slug);
@@ -70,6 +70,12 @@ export default function InsightDetail() {
     );
   }
   const related = INSIGHTS.filter((i) => i.topic === insight.topic && i.slug !== insight.slug).slice(0, 3);
+  // Resolve author avatar from author_bios (same source used in InsightAuthor bio block).
+  const authorBio = author_bios.find(
+    (a) => a?.name && insight?.author && a.name.toLowerCase().trim() === insight.author.toLowerCase().trim()
+  );
+  const authorPhoto = authorBio?.photo || "";
+  const authorInitials = (insight.author || "").split(" ").filter(Boolean).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -104,7 +110,14 @@ export default function InsightDetail() {
           <Reveal>
             <div className="flex flex-wrap items-center gap-2 mb-6"><span className="text-xs px-2 py-1 bg-black text-white">{insight.topic}</span><span className="text-xs text-neutral-500">{insight.readMin} min · {insight.year}</span></div>
             <h1 className="font-display text-4xl md:text-6xl leading-[1] mb-8">{insight.title}</h1>
-            <div className="flex items-center gap-3 text-sm text-neutral-600"><div className="w-10 h-10 rounded-full bg-neutral-300" /><div><div className="font-semibold text-black">{insight.author}</div><div className="text-xs">{insight.role}</div></div></div>
+            <div className="flex items-center gap-3 text-sm text-neutral-600">
+              {authorPhoto ? (
+                <img src={authorPhoto} alt={insight.author} loading="lazy" data-testid="insight-author-thumb" className="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm" />
+              ) : (
+                <div data-testid="insight-author-thumb-fallback" className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-orange to-accent-yellow text-white flex items-center justify-center text-xs font-display shadow-sm">{authorInitials || "P"}</div>
+              )}
+              <div><div className="font-semibold text-black">{insight.author}</div><div className="text-xs">{insight.role}</div></div>
+            </div>
           </Reveal>
         </div>
       </section>
