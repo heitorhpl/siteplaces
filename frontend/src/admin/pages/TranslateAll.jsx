@@ -23,6 +23,20 @@ const LANGS = [
   { key: "es", label: "Espanhol (LatAm)" },
 ];
 
+/** Notificação nativa do navegador — funciona mesmo com a aba em background,
+ *  então dá pra iniciar a tradução e ir fazer outra coisa. */
+function notifyDesktop(job) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  const ok = job.status === "done";
+  new Notification(ok ? "Places CMS — Tradução concluída" : "Places CMS — Tradução falhou", {
+    body: ok
+      ? `${job.done || 0} campos traduzidos em ${(job.collections || []).join(", ")}.`
+      : String(job.error || "Veja os detalhes no painel."),
+    icon: "/favicon.ico",
+  });
+}
+
 export default function TranslateAll() {
   const [colls, setColls] = useState(COLLECTIONS.map(c => c.key));
   const [langs, setLangs] = useState(LANGS.map(l => l.key));
@@ -34,7 +48,19 @@ export default function TranslateAll() {
   const loadStatus = async () => {
     try {
       const { data } = await api.get("/admin/translate-all/status");
-      setStatus(data);
+      setStatus((prev) => {
+        // Alerta de conclusão: dispara quando o job sai de "running" para
+        // "done"/"error" — o usuário não precisa ficar olhando o painel.
+        if (prev?.status === "running" && data?.status && data.status !== "running") {
+          if (data.status === "done") {
+            toast.success(`Tradução em massa concluída — ${data.done || 0} campos processados.`, { duration: 15000 });
+          } else {
+            toast.error(`Tradução em massa falhou: ${data.error || "erro desconhecido"}`, { duration: 20000 });
+          }
+          notifyDesktop(data);
+        }
+        return data;
+      });
       return data;
     } catch {
       return null;
@@ -64,6 +90,9 @@ export default function TranslateAll() {
     )) return;
     setStarting(true);
     try {
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
       const { data } = await api.post("/admin/translate-all", {
         collections: colls, target_langs: langs, only_missing: onlyMissing, preserve_html: true,
       });

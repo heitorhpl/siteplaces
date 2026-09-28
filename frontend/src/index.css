@@ -176,3 +176,28 @@ html { scroll-behavior: smooth; }
    fully readable while the image is dimmed. */
 .case-in-impl img { filter: grayscale(60%) brightness(0.95); opacity: 0.7; }
 .case-in-impl .aspect-\[4\/3\], .case-in-impl .aspect-\[16\/9\] { background-color: #f0e7e7; }
+
+/* ===== Landing Pages — estilos por bloco (dobra) definidos no CMS =====
+   O wrapper de cada bloco recebe classes-marcador + CSS vars inline.
+   Só as classes presentes aplicam override, então blocos sem cor custom
+   mantêm 100% do design original do template. */
+.lp-minh { display: flex; flex-direction: column; justify-content: center; }
+.lp-minh > * { width: 100%; }
+
+.lp-c-text,
+.lp-c-text p, .lp-c-text li, .lp-c-text span, .lp-c-text figcaption,
+.lp-c-text label, .lp-c-text td, .lp-c-text dd { color: var(--lp-text); }
+
+.lp-c-title h1, .lp-c-title h2, .lp-c-title h3, .lp-c-title h4,
+.lp-c-title blockquote p { color: var(--lp-title); }
+
+.lp-c-accent .text-accent-orange, .lp-c-accent .text-accent-yellow { color: var(--lp-accent) !important; }
+.lp-c-accent .bg-accent-orange, .lp-c-accent .bg-accent-yellow { background-color: var(--lp-accent) !important; }
+.lp-c-accent .border-accent-orange { border-color: var(--lp-accent) !important; }
+
+.lp-c-btn a[class*="rounded-full"], .lp-c-btn button[type="submit"] {
+  background-color: var(--lp-btn-bg) !important;
+  color: var(--lp-btn-text) !important;
+  border-color: var(--lp-btn-bg) !important;
+}
+.lp-c-btn a[class*="rounded-full"]:hover, .lp-c-btn button[type="submit"]:hover { filter: brightness(0.88); }

@@ -20,7 +20,11 @@ export default function Home({ skipSEO = false }) {
   const { stats: STATS, timeline: TIMELINE, cases: CASES, clients: CLIENTS, insights: INSIGHTS, we_are_thumbnails: weAreThumbs = [], home_sections } = useContent();
   const featured = CASES.find((c) => c.featured) || CASES[0];
   const rest = CASES.filter((c) => c.slug !== featured.slug).slice(0, 4);
-  const topInsights = INSIGHTS.slice(0, 3);
+  // Insights mais recentes primeiro (mesma regra de ordenação da página /insights).
+  const topInsights = React.useMemo(() => {
+    const keyOf = (i) => `${String(i.year || "0000").padStart(4, "0")}_${i.created_at || i.updated_at || ""}`;
+    return [...(INSIGHTS || [])].sort((a, b) => keyOf(b).localeCompare(keyOf(a))).slice(0, 3);
+  }, [INSIGHTS]);
 
   return (
     <>

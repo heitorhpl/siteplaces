@@ -451,3 +451,49 @@ Além de `enabled/brand_color/link`, o campo `lp.header` agora aceita:
 - `logo_colors` — lista de cores separadas por vírgula (`#FF5E00, #00B247, #FFD400`). Vazio = paleta padrão laranja/verde/amarelo.
 Passa como props para `PlacesLogo` (`speedMs`, `colors`) tanto no header sticky quanto no brand per-Hero. Útil pra LPs com identidade visual própria (co-branding, campanhas sazonais, incorporadoras com paleta específica).
 
+
+## Iteração 38 (2026-06) — LP: estilo por dobra, blocos 100% editáveis, cases automáticos
+
+### Ordenação dos Insights na Home
+- `Home.jsx`: os 3 previews de Insights agora saem do **mais recente para o mais antigo** (mesma regra da página `/insights`: `year` desc + `created_at` como desempate). Antes era só `INSIGHTS.slice(0,3)` na ordem bruta do Mongo.
+
+### Estilo por dobra (bloco) — cores + espaçamento + altura
+Novo painel **"Estilo"** no header de cada bloco do `LPBlocksEditor` (colapsável, botão fica preto quando há customização). Campos gravados no bloco:
+- Cores (color picker + hex): `bg_color`, `title_color`, `body_color`, `accent_color`, `btn_bg`, `btn_text`. Vazio = herda o design do template.
+- Espaçamento/altura: `pad_top` (espaço acima), `pad_bottom` (espaço abaixo), `min_height` (0 = automática).
+- `pad_top` mantém `spacing_px` em sincronia (retrocompatível com LPs antigas).
+- Renderer (`LandingPage.jsx` → `blockWrap()`): converte em inline-style + CSS vars (`--lp-title`, `--lp-text`, `--lp-accent`, `--lp-btn-bg`, `--lp-btn-text`) e classes-marcador `.lp-c-title/.lp-c-text/.lp-c-accent/.lp-c-btn/.lp-minh` — regras em `index.css`. Bloco sem cor custom renderiza idêntico ao antes.
+
+### 6 blocos que eram "travados" agora são editáveis
+`multi_step_form`, `logos_band`, `faq`, `process_timeline`, `services_grouped`, `case_showcase` eram renderizados na LP pública mas **não tinham editor no CMS** (conteúdo vinha fixo do template). Foram criados editores completos com reorder (↑↓) e adicionados ao menu de "adicionar bloco" — total de **19 tipos**.
+
+### Cases da LP com thumb importada do site
+- `case_showcase` ganhou `case_slugs: []`. No CMS: grid visual com todos os cases reais (thumb + título + incorporadora), clique para marcar/desmarcar + reordenar.
+- Renderer puxa do `useContent()`: **cover (thumb), título, incorporadora + cidade/UF, categorias, link `/pt-br/cases/{slug}`, resumo de situação/solução** (HTML stripado, 200 chars). 100% automático.
+- `block.cases` (digitado à mão) segue como fallback de LPs antigas, com aviso no CMS.
+
+### Hero da LP
+- Campos novos editáveis: `eyebrow`, `cta_secondary_label/link`, `microproof`.
+- **Selo Google Partner**: `show_google_partner` + `google_partner_label` + `google_partner_image` (upload opcional substitui o selo gerado em código, que usa o "G" oficial em 4 cores).
+- Imagem de fundo do hero já existia (campo URL + upload) — label reforçada.
+- Template Premium já vem com o selo ligado.
+
+### Geo-SEO Analytics — agrupamento regional
+Toggle **Por cidade / Por UF-distrito / Por país** (`GeoAnalytics.jsx`, agregação no client usando `data/cities.js`). Colunas somam visitas + leads e mostram quantas cidades compõem cada grupo.
+
+### Traduzir Tudo — alerta de conclusão
+`TranslateAll.jsx` detecta a transição `running → done/error` no polling e dispara **toast persistente + notificação nativa do navegador** (pede permissão ao iniciar o job). Sem provedor de e-mail por decisão do usuário.
+
+### Auto-tradução ao publicar
+`server.py`: `_maybe_auto_translate()` é chamado no `POST /admin/{coll}` e `PUT /admin/{coll}/{id}` para `cases` e `insights` visíveis (não `is_hidden`/`is_deleted`) → agenda `_auto_translate_doc()` em background, que traduz **só os campos ainda vazios** para EN/ES via Claude. Idempotente: item já traduzido não gera chamada LLM.
+
+### Validação (preview)
+- LP de teste renderizou: fundo #0B1020, títulos amarelos, texto azul, accent/botão magenta, altura mínima 400px, pads 20/20 — tudo aplicado corretamente.
+- Selo Google Partner + marca com paleta custom no hero: OK.
+- `case_showcase` importou 2 cases reais com thumb, incorporadora, cidade, categorias e textos: OK.
+- CMS: painel Estilo (6 pickers + 3 sliders), 19 botões de bloco, seletor de 8 cases, prévia animada da marca: OK.
+- Auto-tradução validada direto no serviço (`title` PT → EN/ES corretos).
+- Geo Analytics: agrupamento por UF ("GO · Goiás") e por país: OK.
+
+### Pendente de ação do usuário
+- **Save to GitHub → Redeploy** para levar tudo pra produção.

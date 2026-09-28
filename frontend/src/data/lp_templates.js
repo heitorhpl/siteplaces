@@ -56,6 +56,8 @@ export const PLACES_PREMIUM_TEMPLATE = {
       text_color: "white",
       show_brand: true,
       brand_color: "white",
+      show_google_partner: true,
+      google_partner_label: "Google Partner",
       image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1920",
       microproof: "Quase 4 décadas de mercado imobiliário · R$ 15 bi+ em VGV lançado · 300+ empreendimentos · 17 estados · Google Partner",
     }),

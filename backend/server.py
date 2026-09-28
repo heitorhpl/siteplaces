@@ -855,6 +855,63 @@ async def admin_translate_all_status(user: Dict = Depends(get_current_admin)):
     return doc or {"status": "idle"}
 
 
+# ============ AUTO-TRANSLATE ON PUBLISH ============
+# Quando um Case ou Insight é criado/atualizado e está visível ao público,
+# dispara em background a tradução SÓ daquele item (campos ainda vazios) para
+# EN/ES. Idempotente: se tudo já está traduzido, nenhuma chamada LLM acontece.
+
+AUTO_TRANSLATE_COLLS = ("cases", "insights")
+
+
+async def _auto_translate_doc(coll: str, item_id: str):
+    """Preenche translations.en/es do doc com os campos PT que faltam."""
+    try:
+        fields = TRANSLATABLE_FIELDS_BE.get(coll, [])
+        if not fields:
+            return
+        doc = await db[f"cms_{coll}"].find_one({"id": item_id}, {"_id": 0})
+        if not doc or doc.get("is_deleted"):
+            return
+        translations = dict(doc.get("translations") or {})
+        any_change = False
+        for lang in ("en", "es"):
+            lang_dict = dict(translations.get(lang) or {})
+            lang_changed = False
+            for f in fields:
+                pt_val = doc.get(f)
+                if pt_val in (None, "", []) or lang_dict.get(f):
+                    continue
+                try:
+                    lang_dict[f] = await _translate_one_field(pt_val, lang, coll, True)
+                    lang_changed = True
+                except Exception as e:
+                    logger.warning(f"auto-translate {coll}/{item_id}/{lang}/{f}: {e}")
+            if lang_changed:
+                translations[lang] = lang_dict
+                any_change = True
+        if any_change:
+            await db[f"cms_{coll}"].update_one(
+                {"id": item_id},
+                {"$set": {"translations": translations,
+                          "auto_translated_at": datetime.now(timezone.utc).isoformat()}},
+            )
+    except Exception:
+        logger.exception(f"auto-translate failed for {coll}/{item_id}")
+
+
+def _maybe_auto_translate(coll: str, doc: Dict[str, Any]):
+    """Agenda a auto-tradução se o doc é traduzível e está público."""
+    if coll not in AUTO_TRANSLATE_COLLS or not doc:
+        return
+    if doc.get("is_hidden") or doc.get("is_deleted"):
+        return
+    item_id = doc.get("id")
+    if not item_id:
+        return
+    import asyncio
+    asyncio.create_task(_auto_translate_doc(coll, item_id))
+
+
 # ============ GEO-SEO ANALYTICS ============
 # Lightweight page-view tracker for GeoLanding pages (/:cidade,
 # /marketing-imobiliario-:cidade) + admin aggregator. Persists a
@@ -1052,6 +1109,7 @@ async def create_item(coll: str, payload: Dict[str, Any], user: Dict = Depends(g
     if "order" not in payload:
         payload["order"] = await db[f"cms_{coll}"].count_documents({})
     await db[f"cms_{coll}"].insert_one(payload)
+    _maybe_auto_translate(coll, payload)
     return _strip_id(payload)
 
 # Literal admin route MUST come before parameterized /admin/{coll}/{item_id}
@@ -1101,6 +1159,7 @@ async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Di
                             pass
             except Exception as e:
                 logger.warning(f"Auto audio-cache invalidation failed: {e}")
+    _maybe_auto_translate(coll, out)
     return out
 
 @api_router.delete("/admin/{coll}/{item_id}")

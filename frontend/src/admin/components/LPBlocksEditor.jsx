@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -8,8 +8,10 @@ import { Editor } from "@tinymce/tinymce-react";
 import {
   GripVertical, Trash2, Image as ImageIcon, Youtube, Layout, ListChecks,
   Quote, Music, FileText, FileDown, Plus, FormInput, MessageSquare,
-  Star, Grid, Code2, Minus, Video,
+  Star, Grid, Code2, Minus, Video, Palette, HelpCircle, GitBranch,
+  LayoutGrid, Building2, Briefcase, Loader2,
 } from "lucide-react";
+import { api } from "../lib/api";
 
 /**
  * LPBlocksEditor — editor drag-and-drop para blocos de Landing Pages.
@@ -58,6 +60,12 @@ const TYPE_META = {
   divider:     { label: "Divisor",                     Icon: Minus },
   html:        { label: "HTML customizado",            Icon: Code2 },
   stats:       { label: "Números / stats",             Icon: Star },
+  multi_step_form:  { label: "Formulário em etapas",   Icon: FormInput },
+  logos_band:       { label: "Faixa de logos",         Icon: LayoutGrid },
+  faq:              { label: "FAQ (acordeão)",         Icon: HelpCircle },
+  process_timeline: { label: "Processo (etapas)",       Icon: GitBranch },
+  services_grouped: { label: "Serviços agrupados",      Icon: Briefcase },
+  case_showcase:    { label: "Cases do site",           Icon: Building2 },
 };
 
 /* -------------------- Sortable wrapper -------------------- */
@@ -67,6 +75,8 @@ function SortableItem({ block, index, onChange, onRemove }) {
   const meta = TYPE_META[block.type] || {};
   const Icon = meta.Icon || FileText;
   const upd = (patch) => onChange({ ...block, ...patch });
+  const [showStyle, setShowStyle] = useState(false);
+  const hasStyle = !!(block.bg_color || block.title_color || block.body_color || block.accent_color || block.btn_bg || block.min_height || block.pad_bottom);
 
   return (
     <div ref={setNodeRef} style={style} className="border border-black/10 rounded-md bg-white overflow-hidden" data-testid={`lpblock-${block.type}-${index}`}>
@@ -78,18 +88,18 @@ function SortableItem({ block, index, onChange, onRemove }) {
         <span className="text-xs uppercase tracking-widest text-neutral-500 font-semibold">{meta.label || block.type}</span>
         <span className="text-[10px] font-mono text-neutral-400">#{index + 1}</span>
         <div className="ml-auto flex items-center gap-3">
-          <label className="text-[10px] text-neutral-500 flex items-center gap-1">
-            Espaçamento:
-            <input type="range" min={0} max={200} step={4} value={block.spacing_px ?? 48}
-              onChange={(e) => upd({ spacing_px: Number(e.target.value) })}
-              className="w-24" />
-            <span className="font-mono w-10">{block.spacing_px ?? 48}px</span>
-          </label>
+          <button onClick={() => setShowStyle((v) => !v)}
+            data-testid={`lpblock-style-toggle-${index}`}
+            className={`text-[10px] uppercase font-semibold tracking-widest px-2.5 py-1 rounded-full flex items-center gap-1 ${hasStyle ? "bg-black text-white" : "border border-black/20 text-neutral-600"}`}
+            title="Cores, espaçamento e altura desta dobra">
+            <Palette className="w-3 h-3" /> Estilo {hasStyle && "•"}
+          </button>
           <button onClick={() => onRemove(block.id)} className="text-red-500 hover:text-red-700" title="Remover">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </header>
+      {showStyle && <BlockStylePanel block={block} upd={upd} index={index} />}
       <div className="p-3">
         {block.type === "hero"        && <HeroEditor block={block} upd={upd} index={index} />}
         {block.type === "richtext"    && <RichTextBlockEditor block={block} upd={upd} index={index} />}
@@ -104,7 +114,81 @@ function SortableItem({ block, index, onChange, onRemove }) {
         {block.type === "divider"     && <DividerEditor block={block} upd={upd} index={index} />}
         {block.type === "html"        && <HtmlEditor block={block} upd={upd} index={index} />}
         {block.type === "stats"       && <StatsEditor block={block} upd={upd} index={index} />}
+        {block.type === "multi_step_form"  && <MultiStepFormEditor block={block} upd={upd} index={index} />}
+        {block.type === "logos_band"       && <LogosBandEditor block={block} upd={upd} index={index} />}
+        {block.type === "faq"              && <FaqEditor block={block} upd={upd} index={index} />}
+        {block.type === "process_timeline" && <ProcessTimelineEditor block={block} upd={upd} index={index} />}
+        {block.type === "services_grouped" && <ServicesGroupedEditor block={block} upd={upd} index={index} />}
+        {block.type === "case_showcase"    && <CaseShowcaseEditor block={block} upd={upd} index={index} />}
       </div>
+    </div>
+  );
+}
+
+/* -------------------- Estilo da dobra (cores + espaçamento + altura) -------------------- */
+/** Um único painel reaproveitado por TODOS os tipos de bloco. Grava:
+ *   bg_color / title_color / body_color / accent_color / btn_bg / btn_text
+ *   pad_top / pad_bottom / min_height
+ *  Campos vazios = herda o design padrão do template. */
+function ColorField({ label, value, onChange, testid }) {
+  return (
+    <div>
+      <label className="text-[10px] uppercase tracking-widest text-neutral-500 block mb-1">{label}</label>
+      <div className="flex items-center gap-1">
+        <input type="color" value={value || "#000000"} onChange={(e) => onChange(e.target.value)}
+          data-testid={testid}
+          className="w-8 h-8 border border-black/15 rounded cursor-pointer bg-white p-0.5" />
+        <input value={value || ""} onChange={(e) => onChange(e.target.value)}
+          placeholder="padrão"
+          className="flex-1 min-w-0 border border-black/15 px-2 py-1.5 rounded text-[11px] font-mono" />
+        {value && <button onClick={() => onChange("")} title="Limpar" className="text-neutral-400 hover:text-red-500 text-xs px-1">×</button>}
+      </div>
+    </div>
+  );
+}
+
+function BlockStylePanel({ block, upd, index }) {
+  const padTop = block.pad_top ?? block.spacing_px ?? 48;
+  return (
+    <div className="px-3 py-3 bg-neutral-100/70 border-b border-black/10 space-y-3" data-testid={`lpblock-style-panel-${index}`}>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+        <ColorField label="Fundo da dobra" value={block.bg_color} onChange={(v) => upd({ bg_color: v })} testid={`lpblock-bgcolor-${index}`} />
+        <ColorField label="Títulos" value={block.title_color} onChange={(v) => upd({ title_color: v })} testid={`lpblock-titlecolor-${index}`} />
+        <ColorField label="Textos" value={block.body_color} onChange={(v) => upd({ body_color: v })} testid={`lpblock-bodycolor-${index}`} />
+        <ColorField label="Destaque / ícones" value={block.accent_color} onChange={(v) => upd({ accent_color: v })} testid={`lpblock-accentcolor-${index}`} />
+        <ColorField label="Botão — fundo" value={block.btn_bg} onChange={(v) => upd({ btn_bg: v })} testid={`lpblock-btnbg-${index}`} />
+        <ColorField label="Botão — texto" value={block.btn_text} onChange={(v) => upd({ btn_text: v })} testid={`lpblock-btntext-${index}`} />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+        <div>
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500 flex justify-between">
+            Espaço acima <span className="font-mono text-black">{padTop}px</span>
+          </label>
+          <input type="range" min={0} max={240} step={4} value={padTop}
+            onChange={(e) => upd({ pad_top: Number(e.target.value), spacing_px: Number(e.target.value) })}
+            data-testid={`lpblock-padtop-${index}`} className="w-full" />
+        </div>
+        <div>
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500 flex justify-between">
+            Espaço abaixo <span className="font-mono text-black">{block.pad_bottom ?? 0}px</span>
+          </label>
+          <input type="range" min={0} max={240} step={4} value={block.pad_bottom ?? 0}
+            onChange={(e) => upd({ pad_bottom: Number(e.target.value) })}
+            data-testid={`lpblock-padbottom-${index}`} className="w-full" />
+        </div>
+        <div>
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500 flex justify-between">
+            Altura mínima <span className="font-mono text-black">{block.min_height ? `${block.min_height}px` : "auto"}</span>
+          </label>
+          <input type="range" min={0} max={900} step={20} value={block.min_height ?? 0}
+            onChange={(e) => upd({ min_height: Number(e.target.value) })}
+            data-testid={`lpblock-minheight-${index}`} className="w-full" />
+        </div>
+      </div>
+      <p className="text-[10px] text-neutral-400">
+        Campos de cor vazios herdam o design padrão do template. <strong>Altura mínima 0 = automática</strong> (a dobra ocupa só o necessário).
+        Use <em>espaço acima/abaixo</em> para aproximar dobras e calibrar o ritmo da página.
+      </p>
     </div>
   );
 }
@@ -114,6 +198,11 @@ function HeroEditor({ block, upd, index }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div className="space-y-2">
+        <label className="text-xs text-neutral-500">Eyebrow (linha pequena acima do título)</label>
+        <input value={block.eyebrow || ""} onChange={(e) => upd({ eyebrow: e.target.value })}
+          data-testid={`lpblock-hero-eyebrow-${index}`}
+          placeholder="Ex: Marketing imobiliário desde 1991"
+          className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
         <label className="text-xs text-neutral-500">Título principal (H1)</label>
         <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })}
           data-testid={`lpblock-hero-title-${index}`}
@@ -138,6 +227,24 @@ function HeroEditor({ block, upd, index }) {
               placeholder="#form ou https://..."
               className="w-full border border-black/15 px-2 py-1.5 rounded text-sm font-mono" />
           </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-xs text-neutral-500">CTA secundário — texto</label>
+            <input value={block.cta_secondary_label || ""} onChange={(e) => upd({ cta_secondary_label: e.target.value })}
+              placeholder="Ver cases" className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500">CTA secundário — link</label>
+            <input value={block.cta_secondary_link || ""} onChange={(e) => upd({ cta_secondary_link: e.target.value })}
+              placeholder="#cases" className="w-full border border-black/15 px-2 py-1.5 rounded text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label className="text-xs text-neutral-500">Microprova (frase pequena no rodapé do hero)</label>
+          <textarea rows={2} value={block.microproof || ""} onChange={(e) => upd({ microproof: e.target.value })}
+            placeholder="Ex: +300 empreendimentos lançados em 12 estados."
+            className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
@@ -166,6 +273,25 @@ function HeroEditor({ block, upd, index }) {
           </select>
         </div>
         <div className="border-t border-black/10 pt-3 mt-2">
+          <label className="text-sm flex items-center gap-2" data-testid={`lpblock-hero-google-partner-${index}`}>
+            <input type="checkbox" checked={!!block.show_google_partner} onChange={(e) => upd({ show_google_partner: e.target.checked })} />
+            <span>Exibir selo <strong>Google Partner</strong> no Hero</span>
+          </label>
+          {block.show_google_partner && (
+            <div className="mt-2 space-y-2">
+              <input value={block.google_partner_label || ""} onChange={(e) => upd({ google_partner_label: e.target.value })}
+                placeholder="Google Partner (texto do selo)"
+                className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
+              {block.google_partner_image && <img src={resolveSrc(block.google_partner_image)} alt="" className="h-12 object-contain bg-neutral-100 rounded p-1" />}
+              <DropZone multiple={false} accept={{ "image/*": [] }} hint="Selo oficial (PNG/SVG) — opcional, substitui o selo gerado em código"
+                onUploaded={(f) => upd({ google_partner_image: f.url })} />
+              {block.google_partner_image && (
+                <button onClick={() => upd({ google_partner_image: "" })} className="text-[11px] text-red-500">Remover imagem e voltar ao selo em código</button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="border-t border-black/10 pt-3 mt-2">
           <label className="text-sm flex items-center gap-2" data-testid={`lpblock-hero-show-brand-${index}`}>
             <input type="checkbox" checked={!!block.show_brand} onChange={(e) => upd({ show_brand: e.target.checked })} />
             <span>Exibir marca <strong>places</strong> no canto superior esquerdo do Hero (alinhada ao conteúdo)</span>
@@ -185,7 +311,7 @@ function HeroEditor({ block, upd, index }) {
         </div>
       </div>
       <div className="space-y-2">
-        <label className="text-xs text-neutral-500">Imagem de fundo</label>
+        <label className="text-xs font-semibold text-neutral-700">Imagem de fundo do Hero</label>
         {block.image && <img src={resolveSrc(block.image)} alt="" className="w-full aspect-video object-cover rounded border border-black/10" />}
         <input value={block.image || ""} onChange={(e) => upd({ image: e.target.value })}
           placeholder="URL da imagem" className="w-full border border-black/15 px-2 py-1.5 rounded text-sm font-mono" />
@@ -594,6 +720,297 @@ function StatsEditor({ block, upd, index }) {
   );
 }
 
+/* -------------------- NEW: editores dos blocos do template Premium -------------------- */
+/** Todos os 6 tipos abaixo eram renderizados na LP pública mas NÃO tinham
+ *  editor no CMS — ou seja, o conteúdo vinha travado do template. Agora são
+ *  100% editáveis. */
+
+const IN = "w-full border border-black/15 px-2 py-1.5 rounded text-sm";
+const TA = `${IN} leading-relaxed`;
+const ADD_BTN = "text-xs bg-accent-yellow text-black px-3 py-1.5 rounded-full font-semibold";
+
+function useListOps(list, key, upd) {
+  const set = (i, patch) => upd({ [key]: list.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+  const remove = (i) => upd({ [key]: list.filter((_, k) => k !== i) });
+  const move = (i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const copy = [...list];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+    upd({ [key]: copy });
+  };
+  return { set, remove, move };
+}
+
+function RowTools({ i, len, move, remove }) {
+  return (
+    <div className="flex items-center gap-2 mt-1">
+      <button onClick={() => move(i, -1)} disabled={i === 0} className="text-[10px] text-neutral-500 disabled:opacity-30">↑</button>
+      <button onClick={() => move(i, 1)} disabled={i === len - 1} className="text-[10px] text-neutral-500 disabled:opacity-30">↓</button>
+      <button onClick={() => remove(i)} className="text-[10px] text-red-500 ml-auto">Remover</button>
+    </div>
+  );
+}
+
+function MultiStepFormEditor({ block, upd, index }) {
+  const steps = block.steps || [];
+  const { set, remove, move } = useListOps(steps, "steps", upd);
+  const addStep = () => upd({ steps: [...steps, { title: "", next_label: "Continuar", fields: [] }] });
+  return (
+    <div className="space-y-3" data-testid={`lpblock-multistep-${index}`}>
+      <div className="grid grid-cols-2 gap-2">
+        <input value={block.form_id || ""} onChange={(e) => upd({ form_id: e.target.value })} placeholder="ID do formulário (ex: form-principal)" className={`${IN} font-mono`} />
+        <input value={block.submit_label || ""} onChange={(e) => upd({ submit_label: e.target.value })} placeholder="Texto do botão final" className={IN} />
+      </div>
+      <input value={block.eyebrow || ""} onChange={(e) => upd({ eyebrow: e.target.value })} placeholder="Eyebrow (linha pequena acima do título)" className={IN} />
+      <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título" className={`${IN} font-display text-base`} />
+      <textarea rows={2} value={block.subtitle || ""} onChange={(e) => upd({ subtitle: e.target.value })} placeholder="Subtítulo" className={TA} />
+      <input value={block.microcopy || ""} onChange={(e) => upd({ microcopy: e.target.value })} placeholder="Microcopy (frase pequena em itálico)" className={IN} />
+      <div className="grid grid-cols-3 gap-2">
+        <input value={block.whatsapp_phone || ""} onChange={(e) => upd({ whatsapp_phone: e.target.value })} placeholder="WhatsApp (5562...)" className={`${IN} font-mono`} />
+        <input value={block.whatsapp_label || ""} onChange={(e) => upd({ whatsapp_label: e.target.value })} placeholder="Label do botão WhatsApp" className={IN} />
+        <input value={block.whatsapp_message || ""} onChange={(e) => upd({ whatsapp_message: e.target.value })} placeholder="Mensagem inicial" className={IN} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <input value={block.thank_you_title || ""} onChange={(e) => upd({ thank_you_title: e.target.value })} placeholder="Título do agradecimento" className={IN} />
+        <input value={block.thank_you_body || ""} onChange={(e) => upd({ thank_you_body: e.target.value })} placeholder="Texto do agradecimento" className={IN} />
+      </div>
+      <textarea rows={2} value={block.lgpd_text || ""} onChange={(e) => upd({ lgpd_text: e.target.value })} placeholder="Texto do checkbox LGPD (vazio = sem checkbox)" className={TA} />
+
+      <div className="border-t border-black/10 pt-3">
+        <div className="text-xs uppercase font-semibold text-neutral-500 mb-2">Etapas ({steps.length})</div>
+        {steps.map((st, i) => (
+          <StepEditor key={i} step={st} i={i} len={steps.length} set={set} remove={remove} move={move} />
+        ))}
+        <button onClick={addStep} className={ADD_BTN}><Plus className="w-3 h-3 inline mr-1" /> Nova etapa</button>
+      </div>
+    </div>
+  );
+}
+
+function StepEditor({ step, i, len, set, remove, move }) {
+  const fields = step.fields || [];
+  const setF = (k, patch) => set(i, { fields: fields.map((f, n) => (n === k ? { ...f, ...patch } : f)) });
+  const remF = (k) => set(i, { fields: fields.filter((_, n) => n !== k) });
+  const addF = () => set(i, { fields: [...fields, { name: `campo_${fields.length + 1}`, label: "", type: "text", required: false }] });
+  return (
+    <div className="border border-black/10 p-2 rounded mb-2 bg-neutral-50">
+      <div className="grid grid-cols-2 gap-2">
+        <input value={step.title || ""} onChange={(e) => set(i, { title: e.target.value })} placeholder={`Título da etapa ${i + 1}`} className={IN} />
+        <input value={step.next_label || ""} onChange={(e) => set(i, { next_label: e.target.value })} placeholder="Texto do botão (ex: Continuar)" className={IN} />
+      </div>
+      <div className="mt-2 space-y-1.5">
+        {fields.map((f, k) => (
+          <div key={k} className="grid grid-cols-12 gap-1.5 items-center">
+            <input value={f.name || ""} onChange={(e) => setF(k, { name: e.target.value })} placeholder="nome_interno" className="col-span-3 border border-black/15 px-2 py-1 rounded text-[11px] font-mono" />
+            <input value={f.label || ""} onChange={(e) => setF(k, { label: e.target.value })} placeholder="Label visível" className="col-span-4 border border-black/15 px-2 py-1 rounded text-[11px]" />
+            <select value={f.type || "text"} onChange={(e) => setF(k, { type: e.target.value })} className="col-span-2 border border-black/15 px-1 py-1 rounded text-[11px]">
+              <option value="text">Texto</option><option value="email">Email</option><option value="tel">Telefone</option>
+              <option value="textarea">Área</option><option value="select">Seleção</option>
+            </select>
+            <label className="col-span-2 text-[10px] flex items-center gap-1">
+              <input type="checkbox" checked={!!f.required} onChange={(e) => setF(k, { required: e.target.checked })} /> obrig.
+            </label>
+            <button onClick={() => remF(k)} className="col-span-1 text-[11px] text-red-500">×</button>
+            {f.type === "select" && (
+              <input value={(f.options || []).join(", ")} onChange={(e) => setF(k, { options: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
+                placeholder="Opções separadas por vírgula" className="col-span-12 border border-black/15 px-2 py-1 rounded text-[11px]" />
+            )}
+          </div>
+        ))}
+        <button onClick={addF} className="text-[11px] text-accent-orange font-semibold">+ campo</button>
+      </div>
+      <RowTools i={i} len={len} move={move} remove={remove} />
+    </div>
+  );
+}
+
+function LogosBandEditor({ block, upd, index }) {
+  const logos = block.logos || [];
+  const { set, remove, move } = useListOps(logos, "logos", upd);
+  return (
+    <div className="space-y-2" data-testid={`lpblock-logos-${index}`}>
+      <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título da faixa" className={`${IN} font-display text-base`} />
+      <textarea rows={2} value={block.subtitle || ""} onChange={(e) => upd({ subtitle: e.target.value })} placeholder="Subtítulo" className={TA} />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {logos.map((l, i) => (
+          <div key={i} className="border border-black/10 p-2 rounded space-y-1">
+            {l.src && <img src={resolveSrc(l.src)} alt="" className="w-full h-12 object-contain" />}
+            <input value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} placeholder="Nome do cliente" className="w-full border border-black/15 px-1.5 py-1 rounded text-[11px]" />
+            <input value={l.src || ""} onChange={(e) => set(i, { src: e.target.value })} placeholder="URL do logo" className="w-full border border-black/15 px-1.5 py-1 rounded text-[10px] font-mono" />
+            <DropZone multiple={false} accept={{ "image/*": [] }} onUploaded={(f) => set(i, { src: f.url })} />
+            <RowTools i={i} len={logos.length} move={move} remove={remove} />
+          </div>
+        ))}
+      </div>
+      <button onClick={() => upd({ logos: [...logos, { name: "", src: "" }] })} className={ADD_BTN}>
+        <Plus className="w-3 h-3 inline mr-1" /> Adicionar logo
+      </button>
+    </div>
+  );
+}
+
+function FaqEditor({ block, upd, index }) {
+  const items = block.items || [];
+  const { set, remove, move } = useListOps(items, "items", upd);
+  return (
+    <div className="space-y-2" data-testid={`lpblock-faq-${index}`}>
+      <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título da seção" className={`${IN} font-display text-base`} />
+      {items.map((it, i) => (
+        <div key={i} className="border border-black/10 p-2 rounded">
+          <input value={it.q || ""} onChange={(e) => set(i, { q: e.target.value })} placeholder="Pergunta" className={`${IN} font-semibold`} />
+          <textarea rows={3} value={it.a || ""} onChange={(e) => set(i, { a: e.target.value })} placeholder="Resposta" className={`${TA} mt-1.5`} />
+          <RowTools i={i} len={items.length} move={move} remove={remove} />
+        </div>
+      ))}
+      <button onClick={() => upd({ items: [...items, { q: "", a: "" }] })} className={ADD_BTN}>
+        <Plus className="w-3 h-3 inline mr-1" /> Nova pergunta
+      </button>
+      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/10">
+        <input value={block.cta_label || ""} onChange={(e) => upd({ cta_label: e.target.value })} placeholder="CTA — texto (opcional)" className={IN} />
+        <input value={block.cta_link || ""} onChange={(e) => upd({ cta_link: e.target.value })} placeholder="#form-principal" className={`${IN} font-mono`} />
+      </div>
+    </div>
+  );
+}
+
+function ProcessTimelineEditor({ block, upd, index }) {
+  const steps = block.steps || [];
+  const { set, remove, move } = useListOps(steps, "steps", upd);
+  return (
+    <div className="space-y-2" data-testid={`lpblock-process-${index}`}>
+      <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título" className={`${IN} font-display text-base`} />
+      <textarea rows={2} value={block.subtitle || ""} onChange={(e) => upd({ subtitle: e.target.value })} placeholder="Subtítulo" className={TA} />
+      {steps.map((s, i) => (
+        <div key={i} className="border border-black/10 p-2 rounded">
+          <input value={s.label || ""} onChange={(e) => set(i, { label: e.target.value })} placeholder={`Etapa ${i + 1} — rótulo curto`} className={`${IN} font-semibold`} />
+          <textarea rows={2} value={s.description || ""} onChange={(e) => set(i, { description: e.target.value })} placeholder="Descrição exibida ao selecionar" className={`${TA} mt-1.5`} />
+          <RowTools i={i} len={steps.length} move={move} remove={remove} />
+        </div>
+      ))}
+      <button onClick={() => upd({ steps: [...steps, { label: "", description: "" }] })} className={ADD_BTN}>
+        <Plus className="w-3 h-3 inline mr-1" /> Nova etapa
+      </button>
+      <input value={block.footer || ""} onChange={(e) => upd({ footer: e.target.value })} placeholder="Frase de fechamento (itálico)" className={IN} />
+    </div>
+  );
+}
+
+function ServicesGroupedEditor({ block, upd, index }) {
+  const groups = block.groups || [];
+  const { set, remove, move } = useListOps(groups, "groups", upd);
+  return (
+    <div className="space-y-2" data-testid={`lpblock-services-${index}`}>
+      <textarea rows={2} value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título da seção" className={`${TA} font-display text-base`} />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        {groups.map((g, i) => (
+          <div key={i} className="border border-black/10 p-2 rounded">
+            <input value={g.title || ""} onChange={(e) => set(i, { title: e.target.value })} placeholder="Nome do grupo" className={`${IN} font-semibold`} />
+            <textarea rows={5} value={(g.items || []).join("\n")} onChange={(e) => set(i, { items: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })}
+              placeholder="Um serviço por linha" className={`${TA} mt-1.5 text-xs`} />
+            <RowTools i={i} len={groups.length} move={move} remove={remove} />
+          </div>
+        ))}
+      </div>
+      <button onClick={() => upd({ groups: [...groups, { title: "", items: [] }] })} className={ADD_BTN}>
+        <Plus className="w-3 h-3 inline mr-1" /> Novo grupo
+      </button>
+      <input value={block.footer || ""} onChange={(e) => upd({ footer: e.target.value })} placeholder="Frase de fechamento (itálico)" className={IN} />
+      <div className="grid grid-cols-2 gap-2">
+        <input value={block.cta_label || ""} onChange={(e) => upd({ cta_label: e.target.value })} placeholder="CTA — texto" className={IN} />
+        <input value={block.cta_link || ""} onChange={(e) => upd({ cta_link: e.target.value })} placeholder="#form-principal" className={`${IN} font-mono`} />
+      </div>
+    </div>
+  );
+}
+
+/** CaseShowcaseEditor — seletor dos cases REAIS do site.
+ *  Ao marcar um case, a LP importa automaticamente thumb (cover), cliente
+ *  (incorporadora + cidade), nome, categorias, link e resumo de
+ *  situação/solução direto da ficha do case. Zero redigitação. */
+function CaseShowcaseEditor({ block, upd, index }) {
+  const [cases, setCases] = useState(null);
+  const selected = block.case_slugs || [];
+  useEffect(() => {
+    api.get("/admin/collection/cases")
+      .then(({ data }) => setCases((data || []).filter((c) => !c.is_deleted)))
+      .catch(() => setCases([]));
+  }, []);
+  const toggle = (slug) => {
+    upd({ case_slugs: selected.includes(slug) ? selected.filter((s) => s !== slug) : [...selected, slug] });
+  };
+  const move = (i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= selected.length) return;
+    const copy = [...selected];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+    upd({ case_slugs: copy });
+  };
+  const byslug = Object.fromEntries((cases || []).map((c) => [c.slug, c]));
+
+  return (
+    <div className="space-y-3" data-testid={`lpblock-caseshowcase-${index}`}>
+      <input value={block.eyebrow || ""} onChange={(e) => upd({ eyebrow: e.target.value })} placeholder="Eyebrow" className={IN} />
+      <textarea rows={2} value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título da seção" className={`${TA} font-display text-base`} />
+      <div className="grid grid-cols-2 gap-2">
+        <input value={block.cta_label || ""} onChange={(e) => upd({ cta_label: e.target.value })} placeholder="Texto do botão do case (ex: Ver case)" className={IN} />
+        <input value={block.cta_secondary_label || ""} onChange={(e) => upd({ cta_secondary_label: e.target.value })} placeholder="Botão secundário (ex: Quero um projeto assim)" className={IN} />
+      </div>
+      <input value={block.cta_secondary_link || ""} onChange={(e) => upd({ cta_secondary_link: e.target.value })} placeholder="#form-principal" className={`${IN} font-mono`} />
+
+      {selected.length > 0 && (
+        <div className="border border-black/10 rounded p-2 bg-neutral-50">
+          <div className="text-[10px] uppercase font-semibold tracking-widest text-neutral-500 mb-2">Ordem na LP ({selected.length})</div>
+          <div className="space-y-1">
+            {selected.map((s, i) => (
+              <div key={s} className="flex items-center gap-2 bg-white border border-black/10 rounded px-2 py-1">
+                {byslug[s]?.cover && <img src={resolveSrc(byslug[s].cover)} alt="" className="w-12 h-8 object-cover rounded" />}
+                <span className="text-xs flex-1 truncate">{byslug[s]?.title || s}</span>
+                <button onClick={() => move(i, -1)} disabled={i === 0} className="text-[11px] text-neutral-500 disabled:opacity-30">↑</button>
+                <button onClick={() => move(i, 1)} disabled={i === selected.length - 1} className="text-[11px] text-neutral-500 disabled:opacity-30">↓</button>
+                <button onClick={() => toggle(s)} className="text-[11px] text-red-500">×</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <div className="text-[10px] uppercase font-semibold tracking-widest text-neutral-500 mb-2">
+          Escolha os cases do site — thumb, cliente, categorias e link são importados automaticamente
+        </div>
+        {cases === null ? (
+          <div className="text-xs text-neutral-500 flex items-center gap-2 py-3"><Loader2 className="w-3 h-3 animate-spin" /> Carregando cases…</div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 max-h-72 overflow-auto p-1">
+            {cases.map((c) => {
+              const on = selected.includes(c.slug);
+              return (
+                <button key={c.slug} onClick={() => toggle(c.slug)}
+                  data-testid={`lpblock-case-pick-${c.slug}`}
+                  className={`text-left border rounded overflow-hidden transition-all ${on ? "border-accent-orange ring-2 ring-accent-orange/30" : "border-black/10 hover:border-black/30"}`}>
+                  <div className="aspect-video bg-neutral-200 overflow-hidden">
+                    {c.cover && <img src={resolveSrc(c.cover)} alt="" className="w-full h-full object-cover" />}
+                  </div>
+                  <div className="p-1.5">
+                    <div className="text-[11px] font-semibold truncate">{c.title}</div>
+                    <div className="text-[10px] text-neutral-500 truncate">{c.developer}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {block.cases?.length > 0 && selected.length === 0 && (
+          <p className="text-[10px] text-amber-600 mt-2">
+            Esta LP ainda usa {block.cases.length} case(s) digitado(s) manualmente. Selecione os cases reais acima para substituir por dados e thumbs importados automaticamente.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* -------------------- Main -------------------- */
 export default function LPBlocksEditor({ blocks = [], onChange, testidPrefix = "lp-blocks" }) {
   const handleDragEnd = (e) => {
@@ -630,6 +1047,26 @@ export default function LPBlocksEditor({ blocks = [], onChange, testidPrefix = "
     if (type === "divider")     Object.assign(base, { style: "line", color: "" });
     if (type === "html")        Object.assign(base, { html: "" });
     if (type === "stats")       Object.assign(base, { items: [], columns: 3 });
+    if (type === "multi_step_form") Object.assign(base, {
+      form_id: `form-${blocks.length + 1}`, title: "Vamos falar do seu projeto", subtitle: "",
+      submit_label: "Enviar", thank_you_title: "Recebemos seu projeto.", thank_you_body: "Nossa equipe entra em contato em até 1 dia útil.",
+      lgpd_text: "Autorizo o contato da Places e concordo com a política de privacidade.",
+      steps: [
+        { title: "Quem é você", next_label: "Continuar", fields: [
+          { name: "name", label: "Nome", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
+        ] },
+        { title: "Seu projeto", next_label: "Enviar", fields: [
+          { name: "phone", label: "WhatsApp", type: "tel", required: true },
+          { name: "message", label: "Conte sobre o projeto", type: "textarea", required: false },
+        ] },
+      ],
+    });
+    if (type === "logos_band")  Object.assign(base, { title: "", subtitle: "", logos: [] });
+    if (type === "faq")         Object.assign(base, { title: "Perguntas frequentes", items: [{ q: "", a: "" }] });
+    if (type === "process_timeline") Object.assign(base, { title: "", subtitle: "", steps: [{ label: "Diagnóstico", description: "" }] });
+    if (type === "services_grouped") Object.assign(base, { title: "", groups: [{ title: "", items: [] }] });
+    if (type === "case_showcase")    Object.assign(base, { eyebrow: "Cases", title: "", case_slugs: [], cta_label: "Ver case", cta_secondary_label: "Quero um projeto assim", cta_secondary_link: "#form-principal" });
     onChange([...blocks, base]);
   };
 

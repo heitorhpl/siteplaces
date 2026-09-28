@@ -7,6 +7,7 @@ import * as Icons from "lucide-react";
 import { FileText, MessageCircle, Loader2, ArrowRight, Play, Volume2, Send, X, ChevronDown, Check } from "lucide-react";
 import NotFound from "@/pages/NotFound";
 import PlacesLogo from "@/components/places/PlacesLogo";
+import { useContent } from "@/lib/content";
 
 /**
  * LandingPage — renderer público de LPs criadas via CMS.
@@ -245,32 +246,90 @@ function ExitIntent({ config, slug, utm }) {
   );
 }
 
+/* ============ Per-block style (CMS) ============ */
+/** Traduz os campos de estilo do bloco (definidos no CMS) em inline-style +
+ *  classes-marcador. As cores viram CSS custom properties consumidas pelas
+ *  regras `.lp-c-*` em index.css — então um bloco sem cor custom renderiza
+ *  exatamente como antes. */
+function blockWrap(block) {
+  const style = {};
+  const cls = [];
+  const padTop = block.pad_top ?? block.spacing_px ?? 0;
+  if (padTop) style.paddingTop = Number(padTop);
+  if (block.pad_bottom) style.paddingBottom = Number(block.pad_bottom);
+  if (block.min_height) { style.minHeight = Number(block.min_height); cls.push("lp-minh"); }
+  if (block.bg_color) style.backgroundColor = block.bg_color;
+  if (block.title_color) { style["--lp-title"] = block.title_color; cls.push("lp-c-title"); }
+  if (block.body_color) { style["--lp-text"] = block.body_color; cls.push("lp-c-text"); }
+  if (block.accent_color) { style["--lp-accent"] = block.accent_color; cls.push("lp-c-accent"); }
+  if (block.btn_bg) {
+    style["--lp-btn-bg"] = block.btn_bg;
+    style["--lp-btn-text"] = block.btn_text || "#ffffff";
+    cls.push("lp-c-btn");
+  }
+  return { style, cls: cls.join(" ") };
+}
+
 /* ============ Block dispatcher ============ */
 function Block({ block, slug, utm, hideHeroBrand, logoSpeedMs, logoColors }) {
-  const gap = { paddingTop: block.spacing_px ?? 0 };
-  const bgClass = BG_CLASSES[block.bg] || "";
+  const { style, cls } = blockWrap(block);
+  const bgClass = block.bg_color ? "" : (BG_CLASSES[block.bg] || "");
+  const wrap = (child) => (
+    <div style={style} className={`lp-block ${bgClass} ${cls}`} data-lp-type={block.type}>{child}</div>
+  );
   switch (block.type) {
-    case "hero":        return <HeroBlock block={block} hideBrand={hideHeroBrand} logoSpeedMs={logoSpeedMs} logoColors={logoColors} />;
-    case "richtext":    return <div style={gap} className={bgClass}><RichBlock block={block} /></div>;
-    case "image":       return <div style={gap} className={bgClass}><ImageBlock block={block} /></div>;
-    case "gallery":     return <div style={gap} className={bgClass}><GalleryBlock block={block} /></div>;
-    case "video":       return <div style={gap} className={bgClass}><VideoBlock block={block} /></div>;
-    case "features":    return <div style={gap} className={bgClass}><FeaturesBlock block={block} /></div>;
-    case "testimonial": return <div style={gap} className={bgClass}><TestimonialBlock block={block} /></div>;
-    case "form":        return <div style={gap} className={bgClass}><FormBlock block={block} slug={slug} utm={utm} /></div>;
-    case "cta":         return <div style={gap} className={bgClass}><CtaBlock block={block} /></div>;
-    case "spacer":      return <div style={{ height: block.height_px || 60 }} className={BG_CLASSES[block.bg] || "bg-white"} />;
-    case "divider":     return <DividerBlock block={block} />;
-    case "html":        return <div style={gap} className={bgClass}><HtmlBlock block={block} /></div>;
-    case "stats":       return <div style={gap} className={bgClass}><StatsBlock block={block} /></div>;
-    case "multi_step_form": return <div style={gap} className={bgClass}><MultiStepFormBlock block={block} slug={slug} utm={utm} /></div>;
-    case "logos_band":  return <div style={gap} className={bgClass}><LogosBandBlock block={block} /></div>;
-    case "faq":         return <div style={gap} className={bgClass}><FaqBlock block={block} /></div>;
-    case "process_timeline": return <div style={gap} className={bgClass}><ProcessTimelineBlock block={block} /></div>;
-    case "services_grouped": return <div style={gap} className={bgClass}><ServicesGroupedBlock block={block} /></div>;
-    case "case_showcase":    return <div style={gap} className={bgClass}><CaseShowcaseBlock block={block} /></div>;
+    case "hero":        return wrap(<HeroBlock block={block} hideBrand={hideHeroBrand} logoSpeedMs={logoSpeedMs} logoColors={logoColors} />);
+    case "richtext":    return wrap(<RichBlock block={block} />);
+    case "image":       return wrap(<ImageBlock block={block} />);
+    case "gallery":     return wrap(<GalleryBlock block={block} />);
+    case "video":       return wrap(<VideoBlock block={block} />);
+    case "features":    return wrap(<FeaturesBlock block={block} />);
+    case "testimonial": return wrap(<TestimonialBlock block={block} />);
+    case "form":        return wrap(<FormBlock block={block} slug={slug} utm={utm} />);
+    case "cta":         return wrap(<CtaBlock block={block} />);
+    case "spacer":      return <div style={{ height: block.height_px || 60, backgroundColor: block.bg_color || undefined }} className={block.bg_color ? "" : (BG_CLASSES[block.bg] || "bg-white")} />;
+    case "divider":     return wrap(<DividerBlock block={block} />);
+    case "html":        return wrap(<HtmlBlock block={block} />);
+    case "stats":       return wrap(<StatsBlock block={block} />);
+    case "multi_step_form": return wrap(<MultiStepFormBlock block={block} slug={slug} utm={utm} />);
+    case "logos_band":  return wrap(<LogosBandBlock block={block} />);
+    case "faq":         return wrap(<FaqBlock block={block} />);
+    case "process_timeline": return wrap(<ProcessTimelineBlock block={block} />);
+    case "services_grouped": return wrap(<ServicesGroupedBlock block={block} />);
+    case "case_showcase":    return wrap(<CaseShowcaseBlock block={block} />);
     default: return null;
   }
+}
+
+/* ============ Selo Google Partner (código, trocável por imagem no CMS) ============ */
+function GoogleGlyph({ className = "w-4 h-4" }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.8-.4-4H24v7.6h12c-.2 2-1.5 5-4.4 7l6.7 5.2c4-3.7 6.8-9.1 6.8-15.8z" />
+      <path fill="#34A853" d="M24 46c6 0 11-2 14.3-5.7l-6.7-5.2c-1.8 1.3-4.3 2.2-7.6 2.2-6 0-11-4-12.8-9.5l-7 5.4C7.6 41 15.2 46 24 46z" />
+      <path fill="#FBBC05" d="M11.2 27.8c-.5-1.4-.8-2.9-.8-4.4s.3-3 .7-4.4l-7-5.4C2.8 16.5 2 20.1 2 23.4s.8 6.9 2.2 9.8l7-5.4z" />
+      <path fill="#EA4335" d="M24 9.5c4.2 0 7.1 1.8 8.7 3.3l6.3-6.1C35 3.1 30 1 24 1 15.2 1 7.6 6 4.2 13.6l7 5.4C13 13.5 18 9.5 24 9.5z" />
+    </svg>
+  );
+}
+
+function GooglePartnerBadge({ image, label }) {
+  if (image) {
+    return (
+      <div className="mb-8" data-testid="lp-hero-google-partner">
+        <img src={resolveSrc(image)} alt={label || "Google Partner"} className="h-12 md:h-14 w-auto" />
+      </div>
+    );
+  }
+  return (
+    <div className="mb-8 inline-flex items-center gap-2.5 bg-white text-black rounded-full pl-2 pr-4 py-1.5 shadow-lg shadow-black/20"
+      data-testid="lp-hero-google-partner">
+      <span className="w-7 h-7 rounded-full bg-white border border-black/10 grid place-items-center">
+        <GoogleGlyph className="w-4 h-4" />
+      </span>
+      <span className="text-[10px] md:text-[11px] font-semibold tracking-[0.18em] uppercase">{label || "Google Partner"}</span>
+    </div>
+  );
 }
 
 /* ============ Blocks ============ */
@@ -306,6 +365,9 @@ function HeroBlock({ block, hideBrand, logoSpeedMs, logoColors }) {
               colors={logoColors}
             />
           </div>
+        )}
+        {block.show_google_partner && (
+          <GooglePartnerBadge image={block.google_partner_image} label={block.google_partner_label} />
         )}
         {block.eyebrow && <div className="text-[10px] md:text-xs uppercase tracking-[0.3em] font-semibold text-accent-yellow mb-6">{block.eyebrow}</div>}
         {block.title && <h1 className="font-display text-5xl md:text-7xl leading-[0.95] max-w-4xl">{block.title}</h1>}
@@ -783,13 +845,39 @@ function ServicesGroupedBlock({ block }) {
 }
 
 /* ============ NEW: CaseShowcase ============ */
+/** Puxa os cases reais do site (mesma fonte da página /cases) a partir dos
+ *  slugs escolhidos no CMS — thumb, cliente, nome, categorias e link vêm
+ *  automaticamente, sem redigitação. `block.cases` (manual) segue como
+ *  fallback para LPs antigas. */
+function stripHtml(v, max = 200) {
+  const txt = String(v || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return txt.length > max ? `${txt.slice(0, max).trim()}…` : txt;
+}
+
 function CaseShowcaseBlock({ block }) {
+  const { cases: ALL_CASES = [] } = useContent();
+  const cases = useMemo(() => {
+    const slugs = block.case_slugs || [];
+    if (!slugs.length) return block.cases || [];
+    return slugs
+      .map((s) => (ALL_CASES || []).find((c) => c.slug === s))
+      .filter(Boolean)
+      .map((c) => ({
+        name: c.title,
+        client: [c.developer, [c.city, c.state].filter(Boolean).join("/")].filter(Boolean).join(" · "),
+        categories: Array.isArray(c.categories) ? c.categories.join(" · ") : (c.categories || ""),
+        image: c.cover,
+        link: `/pt-br/cases/${c.slug}`,
+        challenge: stripHtml(c.situation),
+        response: stripHtml(c.solution),
+      }));
+  }, [block.case_slugs, ALL_CASES, block.cases]);
   return (
     <div id="cases" className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
       {block.eyebrow && <div className="text-[10px] uppercase tracking-[0.3em] font-semibold text-accent-orange mb-2">{block.eyebrow}</div>}
       {block.title && <h2 className="font-display text-3xl md:text-5xl leading-tight max-w-4xl mb-12">{block.title}</h2>}
       <div className="grid md:grid-cols-2 gap-8 md:gap-10">
-        {(block.cases || []).map((c, i) => (
+        {cases.map((c, i) => (
           <div key={i} className="border border-black/10 rounded-lg overflow-hidden hover:shadow-xl transition-shadow group">
             <div className="aspect-video bg-neutral-200 overflow-hidden">
               {c.image ? <img src={resolveSrc(c.image)} alt={c.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-accent-orange/20 to-accent-yellow/20 text-2xl font-display">{c.name}</div>}

@@ -5,6 +5,14 @@ import { toast } from "sonner";
 import LPBlocksEditor from "../components/LPBlocksEditor";
 import { Plus, Edit, Trash2, Save, ArrowLeft, ExternalLink, Copy, Eye, Sparkles } from "lucide-react";
 import { PLACES_PREMIUM_TEMPLATE } from "../../data/lp_templates";
+import PlacesLogo from "@/components/places/PlacesLogo";
+
+/** "#FF5E00, #00B247" → ["#FF5E00","#00B247"] · vazio = paleta padrão da marca. */
+function parseColors(v) {
+  if (!v) return undefined;
+  const arr = String(v).split(",").map((s) => s.trim()).filter(Boolean);
+  return arr.length ? arr : undefined;
+}
 
 const EMPTY = {
   slug: "",
@@ -332,6 +340,22 @@ export function LandingPageEditor() {
                 data-testid="lp-header-logo-colors"
                 className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
               <p className="text-[10px] text-neutral-400 mt-1">Lista de cores separadas por vírgula (hex). Vazio usa laranja / verde / amarelo padrão. Útil pra campanhas com identidade visual própria.</p>
+            </div>
+
+            {/* Mini-preview animado — mostra o hexágono girando com a velocidade/paleta
+                configuradas antes de salvar. */}
+            <div className="col-span-2">
+              <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500 mb-2">Prévia ao vivo</div>
+              <div className={`rounded-md p-6 flex items-center justify-center border border-black/10 ${item.header?.brand_color === "black" ? "bg-neutral-100" : "bg-neutral-900"}`}
+                data-testid="lp-brand-preview">
+                <PlacesLogo
+                  colorMode={item.header?.brand_color === "black" ? "light" : "dark"}
+                  size="text-3xl md:text-4xl"
+                  speedMs={item.header?.logo_speed_ms || undefined}
+                  colors={parseColors(item.header?.logo_colors)}
+                />
+              </div>
+              <p className="text-[10px] text-neutral-400 mt-1">O hexágono troca de forma e cor exatamente como vai aparecer na LP publicada.</p>
             </div>
           </div>
         )}
