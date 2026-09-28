@@ -65,16 +65,11 @@ export const PLACES_PREMIUM_TEMPLATE = {
     B("logos", "logos_band", {
       title: "Grandes projetos começam com grandes decisões.",
       subtitle: "Marcas e empreendimentos que já construíram histórias com a Places.",
-      logos: [
-        { name: "Cliente 1", src: "" },
-        { name: "Cliente 2", src: "" },
-        { name: "Cliente 3", src: "" },
-        { name: "Cliente 4", src: "" },
-        { name: "Cliente 5", src: "" },
-        { name: "Cliente 6", src: "" },
-        { name: "Cliente 7", src: "" },
-        { name: "Cliente 8", src: "" },
-      ],
+      use_site_clients: true,
+      client_names: [],
+      columns: 6,
+      logo_scale: 72,
+      logos: [],
     }),
 
     B("problem", "features", {

@@ -10,6 +10,9 @@ export default function HeroCasesEditor() {
   const [seconds, setSeconds] = useState(6);
   const [casesPerRow, setCasesPerRow] = useState(2);
   const [classicLabel, setClassicLabel] = useState("");
+  const [clientsPageSize, setClientsPageSize] = useState(18);
+  const [clientsRotateSec, setClientsRotateSec] = useState(8);
+  const [clientsLogoScale, setClientsLogoScale] = useState(72);
   const [heroSubHome, setHeroSubHome] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -21,6 +24,9 @@ export default function HeroCasesEditor() {
         setSeconds(Number(data.hero_rotation_seconds) || 6);
         setCasesPerRow(Number(data.cases_per_row) || 2);
         setClassicLabel(data.classic_label || "");
+        setClientsPageSize(Number(data.clients_page_size) || 18);
+        setClientsRotateSec(Number(data.clients_rotate_sec) || 8);
+        setClientsLogoScale(Number(data.clients_logo_scale) || 72);
       }
     });
   }, []);
@@ -41,7 +47,7 @@ export default function HeroCasesEditor() {
   const save = async () => {
     setBusy(true);
     try {
-      await api.put("/content/kv/home_sections", { value: { ...heroSubHome, hero_rotation: rotation, hero_rotation_seconds: seconds, cases_per_row: casesPerRow, classic_label: classicLabel } });
+      await api.put("/content/kv/home_sections", { value: { ...heroSubHome, hero_rotation: rotation, hero_rotation_seconds: seconds, cases_per_row: casesPerRow, classic_label: classicLabel, clients_page_size: clientsPageSize, clients_rotate_sec: clientsRotateSec, clients_logo_scale: clientsLogoScale } });
       toast.success("Configurações salvas.");
     } catch { toast.error("Erro ao salvar."); }
     finally { setBusy(false); }
@@ -58,6 +64,39 @@ export default function HeroCasesEditor() {
           <Save className="w-3 h-3 inline mr-1" /> {busy ? "Salvando…" : "Salvar"}
         </button>
       </div>
+
+      {/* MARCAS DE CLIENTES (home) */}
+      <section className="border border-black/10 rounded-md p-5 mb-6" data-testid="clients-logos-config">
+        <div className="text-xs uppercase tracking-widest text-accent-orange font-bold">Home · Marcas de clientes</div>
+        <div className="font-display text-2xl mb-1">Vitrine de logos</div>
+        <p className="text-sm text-neutral-500 mb-4 max-w-2xl">Controla a seção “Marcas que fizeram história com a gente”. Os logos vêm de <strong>Clientes</strong> no menu Conteúdo.</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div>
+            <label className="text-[11px] uppercase tracking-widest text-neutral-500 flex justify-between">
+              Tamanho do logo <span className="font-mono text-black">{clientsLogoScale}%</span>
+            </label>
+            <input type="range" min={30} max={95} step={2} value={clientsLogoScale}
+              onChange={(e) => setClientsLogoScale(Number(e.target.value))}
+              data-testid="clients-logo-scale" className="w-full" />
+            <p className="text-[10px] text-neutral-400 mt-1">% da altura da célula. 72% é o padrão; suba se as marcas estiverem parecendo pequenas.</p>
+          </div>
+          <div>
+            <label className="text-[11px] uppercase tracking-widest text-neutral-500">Logos por página</label>
+            <input type="number" min={6} max={60} value={clientsPageSize}
+              onChange={(e) => setClientsPageSize(Number(e.target.value))}
+              data-testid="clients-page-size"
+              className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
+            <p className="text-[10px] text-neutral-400 mt-1">Grid de 6 colunas no desktop — 18 = 3 linhas.</p>
+          </div>
+          <div>
+            <label className="text-[11px] uppercase tracking-widest text-neutral-500">Troca de página (segundos)</label>
+            <input type="number" min={3} max={60} value={clientsRotateSec}
+              onChange={(e) => setClientsRotateSec(Number(e.target.value))}
+              data-testid="clients-rotate-sec"
+              className="w-full border border-black/15 px-2 py-1.5 rounded text-sm" />
+          </div>
+        </div>
+      </section>
 
       {/* HERO ROTATION */}
       <section className="border border-black/10 rounded-md p-5 mb-6">

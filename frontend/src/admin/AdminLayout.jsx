@@ -1,7 +1,7 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle, LayoutGrid, ShieldCheck, DollarSign, FolderKanban, Send, Zap, Plug, Flag, Map } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle, LayoutGrid, ShieldCheck, DollarSign, FolderKanban, Send, Zap, Plug, Flag, Map, Inbox } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
@@ -47,6 +47,7 @@ const NAV_ITEMS = [
   { to: "/admin/concierge", label: "Mordomo — Leads", icon: Sparkles, group: "Engajamento" },
   { to: "/admin/chatbot", label: "Chatbot Marina", icon: MessageSquare },
   { to: "/admin/chatbot-leads", label: "Leads do Chatbot", icon: BellRing },
+  { to: "/admin/leads", label: "Repositório de Leads", icon: Inbox },
   { to: "/admin/clients-auth", label: "Clientes (Login)", icon: ShieldCheck, group: "Área do Cliente" },
   { to: "/admin/client-products", label: "Produtos Imobiliários", icon: Building2 },
   { to: "/admin/client-campaigns", label: "Campanhas por Produto", icon: FolderKanban },

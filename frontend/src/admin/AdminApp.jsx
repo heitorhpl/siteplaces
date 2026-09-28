@@ -54,6 +54,7 @@ import InsightsConfigEditor from "./pages/InsightsConfigEditor";
 import { LandingPagesList, LandingPageEditor } from "./pages/LandingPages";
 import TranslateAll from "./pages/TranslateAll";
 import GeoAnalytics from "./pages/GeoAnalytics";
+import LeadsRepository from "./pages/LeadsRepository";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -120,6 +121,7 @@ export default function AdminApp() {
           <Route path="landing-pages/:id" element={<LandingPageEditor />} />
           <Route path="translate-all" element={<TranslateAll />} />
           <Route path="geo-analytics" element={<GeoAnalytics />} />
+          <Route path="leads" element={<LeadsRepository />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />

@@ -33,6 +33,7 @@ const EMPTY = {
   sticky_cta: { enabled: false, label: "", scroll_percent: 30, whatsapp_phone: "", whatsapp_message: "" },
   exit_intent: { enabled: false, delay_seconds: 45, scroll_percent: 40, title: "", subtitle: "", cta_label: "" },
   header: { enabled: true, brand_color: "white", link: "/" },
+  chatbot: { enabled: false, whatsapp_number: "", whatsapp_message_template: "", delay_seconds: "" },
   blocks: [],
 };
 
@@ -292,6 +293,128 @@ export function LandingPageEditor() {
         <input value={item.notify_emails} onChange={(e) => upd("notify_emails", e.target.value)}
           placeholder="Emails p/ notificar submissions (separados por vírgula)"
           className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+      </div>
+
+      {/* Balãozinho WhatsApp + barra fixa mobile */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Balãozinho WhatsApp + CTA fixo</div>
+        <p className="text-xs text-neutral-500">Aparece depois que o visitante rola X% da página: barra fixa no rodapé (mobile) e balão verde flutuante no canto inferior direito (desktop). O número abaixo é o destino do clique.</p>
+        <label className="text-sm flex items-center gap-2" data-testid="lp-sticky-enabled">
+          <input type="checkbox" checked={item.sticky_cta?.enabled ?? false}
+            onChange={(e) => upd("sticky_cta", { ...(item.sticky_cta || {}), enabled: e.target.checked })} />
+          Ativar balãozinho / CTA fixo
+        </label>
+        {item.sticky_cta?.enabled && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-neutral-500">WhatsApp de destino (só números, com DDI)</label>
+              <input value={item.sticky_cta?.whatsapp_phone || ""}
+                onChange={(e) => upd("sticky_cta", { ...(item.sticky_cta || {}), whatsapp_phone: e.target.value })}
+                data-testid="lp-sticky-whatsapp"
+                placeholder="5562999999999"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+              <p className="text-[10px] text-neutral-400 mt-1">Ex: 55 (Brasil) + 62 (DDD) + número. Sem espaços, parênteses ou traços.</p>
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Texto do botão (mobile)</label>
+              <input value={item.sticky_cta?.label || ""}
+                onChange={(e) => upd("sticky_cta", { ...(item.sticky_cta || {}), label: e.target.value })}
+                placeholder="Quero falar sobre meu empreendimento"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+            </div>
+            <div className="col-span-2">
+              <label className="text-xs text-neutral-500">Mensagem inicial já preenchida no WhatsApp</label>
+              <input value={item.sticky_cta?.whatsapp_message || ""}
+                onChange={(e) => upd("sticky_cta", { ...(item.sticky_cta || {}), whatsapp_message: e.target.value })}
+                placeholder="Olá! Vim pela landing page da Places e quero conversar sobre um empreendimento."
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Aparece após rolar {item.sticky_cta?.scroll_percent ?? 30}% da página</label>
+              <input type="range" min={0} max={90} step={5} value={item.sticky_cta?.scroll_percent ?? 30}
+                onChange={(e) => upd("sticky_cta", { ...(item.sticky_cta || {}), scroll_percent: Number(e.target.value) })}
+                className="w-full" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bot Marina nesta LP */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Bot Marina nesta LP</div>
+        <p className="text-xs text-neutral-500">
+          O mesmo balão de pré-atendimento da home (captura nome + telefone, conversa com IA e encaminha ao WhatsApp).
+          O roteiro, avatar e prompt vêm de <strong>Chatbot Marina</strong>; aqui você só liga nesta LP e pode sobrescrever o número/mensagem.
+          Os leads caem no <strong>Repositório de Leads</strong> e em <strong>Leads do Chatbot</strong>.
+        </p>
+        <label className="text-sm flex items-center gap-2" data-testid="lp-chatbot-enabled">
+          <input type="checkbox" checked={item.chatbot?.enabled ?? false}
+            onChange={(e) => upd("chatbot", { ...(item.chatbot || {}), enabled: e.target.checked })} />
+          Exibir o bot Marina nesta landing page
+        </label>
+        {item.chatbot?.enabled && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-neutral-500">WhatsApp do bot — sobrescreve o global (opcional)</label>
+              <input value={item.chatbot?.whatsapp_number || ""}
+                onChange={(e) => upd("chatbot", { ...(item.chatbot || {}), whatsapp_number: e.target.value })}
+                data-testid="lp-chatbot-whatsapp"
+                placeholder="Vazio = usa o número do Chatbot Marina"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Segundos até o balão aparecer (opcional)</label>
+              <input type="number" min={0} value={item.chatbot?.delay_seconds ?? ""}
+                onChange={(e) => upd("chatbot", { ...(item.chatbot || {}), delay_seconds: e.target.value === "" ? "" : Number(e.target.value) })}
+                placeholder="Vazio = usa o padrão global"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+            </div>
+            <div className="col-span-2">
+              <label className="text-xs text-neutral-500">Mensagem enviada ao WhatsApp — sobrescreve o global (opcional)</label>
+              <input value={item.chatbot?.whatsapp_message_template || ""}
+                onChange={(e) => upd("chatbot", { ...(item.chatbot || {}), whatsapp_message_template: e.target.value })}
+                placeholder="Olá! Sou {name}, telefone {phone}. Vim pela LP {page}."
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+              <p className="text-[10px] text-neutral-400 mt-1">Variáveis disponíveis: <code>{"{name}"}</code>, <code>{"{phone}"}</code>, <code>{"{interest}"}</code>, <code>{"{page}"}</code>.</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Exit intent */}
+      <div className="border border-black/10 rounded-md p-4 mb-4 space-y-3">
+        <div className="text-sm uppercase tracking-widest font-semibold text-neutral-700 mb-1">Pop-up de saída (exit intent)</div>
+        <p className="text-xs text-neutral-500">No desktop, quando o mouse sai pra cima da janela, abre um convite final com nome + WhatsApp. Aparece uma vez por sessão e só depois do tempo/rolagem definidos.</p>
+        <label className="text-sm flex items-center gap-2" data-testid="lp-exit-enabled">
+          <input type="checkbox" checked={item.exit_intent?.enabled ?? false}
+            onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), enabled: e.target.checked })} />
+          Ativar pop-up de saída
+        </label>
+        {item.exit_intent?.enabled && (
+          <div className="grid grid-cols-2 gap-3">
+            <input value={item.exit_intent?.title || ""}
+              onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), title: e.target.value })}
+              placeholder="Título do pop-up" className="border border-black/15 px-3 py-2 rounded text-sm" />
+            <input value={item.exit_intent?.cta_label || ""}
+              onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), cta_label: e.target.value })}
+              placeholder="Texto do botão" className="border border-black/15 px-3 py-2 rounded text-sm" />
+            <textarea rows={2} value={item.exit_intent?.subtitle || ""}
+              onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), subtitle: e.target.value })}
+              placeholder="Subtítulo" className="col-span-2 border border-black/15 px-3 py-2 rounded text-sm" />
+            <div>
+              <label className="text-xs text-neutral-500">Após {item.exit_intent?.delay_seconds ?? 45}s na página</label>
+              <input type="range" min={0} max={180} step={5} value={item.exit_intent?.delay_seconds ?? 45}
+                onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), delay_seconds: Number(e.target.value) })}
+                className="w-full" />
+            </div>
+            <div>
+              <label className="text-xs text-neutral-500">Ou após rolar {item.exit_intent?.scroll_percent ?? 40}%</label>
+              <input type="range" min={0} max={90} step={5} value={item.exit_intent?.scroll_percent ?? 40}
+                onChange={(e) => upd("exit_intent", { ...(item.exit_intent || {}), scroll_percent: Number(e.target.value) })}
+                className="w-full" />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Header (sticky brand) */}

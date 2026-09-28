@@ -503,3 +503,29 @@ Toggle **Por cidade / Por UF-distrito / Por país** (`GeoAnalytics.jsx`, agrega�
 - **Causa raiz do desalinhamento (16px)**: a `<section>` do hero é `flex`, então o container interno (`max-w-5xl mx-auto px-6 md:px-12`) encolhia para o **max-content (992px)** em vez de ocupar os 1024px do `max-w-5xl` — porque o `h1` tem `max-w-4xl` (896px) e ditava a largura. Corrigido com **`w-full`** no container do hero.
 - **Medição pós-fix** (viewport 1920): `brand.left = 496` · `h1.left = 496` · `subtitle.left = 496` · `cta.left = 496` → **delta 0.00px**. Após rolar 1200px, `brand.top = -1200` (confirma que rola junto).
 - Labels do CMS atualizadas: "Marca no topo (sticky)" → "Marca no topo da página".
+
+### Iteração 39 (2026-06) — WhatsApp/bot nas LPs, repositório de leads, marcas de clientes
+
+**WhatsApp do balãozinho editável (era travado no template)**
+`LandingPages.jsx` não tinha editor para `sticky_cta` nem `exit_intent` — os valores só existiam no template Premium. Agora há 3 painéis novos no editor de LP:
+- **Balãozinho WhatsApp + CTA fixo**: liga/desliga, número de destino (DDI+DDD), texto do botão mobile, mensagem inicial pré-preenchida e % de rolagem para aparecer.
+- **Bot Marina nesta LP**: liga o mesmo widget da home por LP, com override opcional de número de WhatsApp, mensagem e delay (vazio = herda `/admin/chatbot`).
+- **Pop-up de saída (exit intent)**: liga/desliga, título, subtítulo, texto do botão, delay e % de rolagem.
+
+**Bot Marina nas LPs**
+`ChatBubble` ganhou props `override` (merge sobre `chatbot_config`, ignorando campos vazios) e `offsetBottom` (sobe o widget quando há o balão de WhatsApp na mesma esquina — offset de 84px aplicado automaticamente). `hide_on_paths` global é ignorado quando há override (a LP decide). Renderizado em `LandingPage.jsx` quando `lp.chatbot.enabled`.
+
+**Repositório de Leads (CMS)** — `/admin/leads`
+Backend: `GET /api/admin/all-leads` + `GET /api/admin/all-leads.csv`. Normaliza e junta:
+`cms_leads` (forms de LP, PDF lead-gate, Geo-SEO) + `leads` (contato institucional) + `cms_chatbot_leads` (bot, com conversa completa), e anexa o payload bruto de `cms_lp_submissions` (campos customizados de cada formulário) ao lead correspondente. Filtros: período (tudo/7/30/90), grupo de origem, busca textual. Export CSV respeita os filtros.
+Frontend: `LeadsRepository.jsx` com chips de origem + contadores, busca com debounce, linha expansível (dados capturados, UTM, link da página, botão "Abrir WhatsApp"). Link na sidebar: **Repositório de Leads**.
+
+**Marcas de clientes**
+- **Home**: o logo tinha cap fixo de `max-h-10/12` (40–48px) dentro de uma célula de ~140px → parecia minúsculo. Agora escala por **% da altura da célula** (padrão 72%) com `object-contain`, o que também faz **upscale** de logos pequenos. Medição: caixa do logo passou de 48px para **170×82px**.
+- Novos controles em **Hero & Cases · Layout** → seção "Home · Marcas de clientes": slider de tamanho do logo (30–95%), logos por página e segundos de rotação (`home_sections.clients_logo_scale / clients_page_size / clients_rotate_sec`).
+- **LP — bloco "Faixa de logos"**: passa a **importar as marcas do site** (`use_site_clients`, ligado por padrão). Sem seleção = todas; com seleção (`client_names`) = só as escolhidas, na ordem. Também tem colunas por linha (3–8) e slider de tamanho. Logos manuais continuam disponíveis se o toggle estiver desligado. Detecta fundo escuro da dobra e inverte os logos para branco automaticamente.
+
+**Validação**
+- `/api/admin/all-leads` retornou 6 leads agrupados (`contato: 4, chatbot: 1, lp: 1`) com o campo customizado `empreendimento` preservado; CSV OK.
+- LP de teste: 12 logos importados do site, bot Marina visível acima do balão de WhatsApp, `wa.me/5562988887777?text=Ola%20da%20LP` correto.
+- CMS: painéis de WhatsApp/bot/exit-intent presentes, seletor com 12 marcas, Repositório de Leads com filtro por origem e detalhe expandido.

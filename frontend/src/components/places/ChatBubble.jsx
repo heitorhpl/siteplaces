@@ -35,12 +35,24 @@ function formatTemplate(tpl, vars) {
   return String(tpl || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] || "");
 }
 
-export default function ChatBubble() {
-  const { chatbot_config: cfg } = useContent();
+export default function ChatBubble({ override, offsetBottom = 0 }) {
+  // `offsetBottom` empurra o widget pra cima quando há outro botão flutuante
+  // na mesma esquina (ex: o balão de WhatsApp da LP).
+  const bottomStyle = useMemo(() => ({ bottom: 24 + Number(offsetBottom || 0) }), [offsetBottom]);
+  const { chatbot_config } = useContent();
+  // `override` permite ligar/configurar o bot por Landing Page (número de
+  // WhatsApp, mensagem, delay) sem mexer na config global. Campos vazios do
+  // override são ignorados → herdam o /admin/chatbot.
+  const cfg = useMemo(() => {
+    const ov = Object.fromEntries(
+      Object.entries(override || {}).filter(([, v]) => v !== "" && v !== null && v !== undefined)
+    );
+    return { ...(chatbot_config || {}), ...ov };
+  }, [chatbot_config, override]);
   const location = useLocation();
 
   const enabled = !!cfg?.enabled;
-  const hidePaths = useMemo(() => Array.isArray(cfg?.hide_on_paths) ? cfg.hide_on_paths : [], [cfg]);
+  const hidePaths = useMemo(() => (override ? [] : (Array.isArray(cfg?.hide_on_paths) ? cfg.hide_on_paths : [])), [cfg, override]);
   const hiddenHere = hidePaths.some((p) => p && location.pathname.startsWith(p));
 
   const [bubbleVisible, setBubbleVisible] = useState(false);
@@ -194,7 +206,7 @@ export default function ChatBubble() {
     <>
       {/* Floating bubble greeting (before chat opens) */}
       {bubbleVisible && !open && (
-        <div className="fixed bottom-6 right-6 z-[70] flex flex-col items-end gap-2 animate-[fadein_0.4s_ease-out]" data-testid="chatbot-bubble">
+        <div style={bottomStyle} className="fixed right-6 z-[70] flex flex-col items-end gap-2 animate-[fadein_0.4s_ease-out]" data-testid="chatbot-bubble">
           <button onClick={openChat} data-testid="chatbot-bubble-open"
             className="bg-white shadow-2xl border border-black/10 rounded-2xl p-3 max-w-[260px] text-left relative hover:shadow-2xl transition-transform hover:scale-[1.02]">
             <div className="flex items-start gap-2">
@@ -215,7 +227,7 @@ export default function ChatBubble() {
       {/* Persistent avatar (once bubble is dismissed but user might still want to open chat via avatar) */}
       {!open && !bubbleVisible && (
         <button onClick={openChat} data-testid="chatbot-avatar"
-          className="fixed bottom-6 right-6 z-[65] w-14 h-14 rounded-full bg-accent-yellow shadow-lg flex items-center justify-center hover:scale-105 transition-transform">
+          style={bottomStyle} className="fixed right-6 z-[65] w-14 h-14 rounded-full bg-accent-yellow shadow-lg flex items-center justify-center hover:scale-105 transition-transform">
           <MessageCircle className="w-6 h-6 text-black" />
           <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
         </button>
@@ -223,7 +235,7 @@ export default function ChatBubble() {
 
       {/* Chat window */}
       {open && (
-        <div className="fixed bottom-6 right-6 z-[80] w-[92vw] max-w-[380px] h-[560px] max-h-[80vh] bg-white shadow-2xl rounded-2xl border border-black/10 flex flex-col overflow-hidden" data-testid="chatbot-window">
+        <div style={bottomStyle} className="fixed right-6 z-[80] w-[92vw] max-w-[380px] h-[560px] max-h-[80vh] bg-white shadow-2xl rounded-2xl border border-black/10 flex flex-col overflow-hidden" data-testid="chatbot-window">
           {/* Header */}
           <header className="bg-black text-white p-4 flex items-center gap-3">
             <Avatar cfg={cfg} initials={initials} size={40} />

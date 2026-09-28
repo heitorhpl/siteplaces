@@ -149,6 +149,141 @@ async def list_leads(user: Dict = Depends(get_current_admin), limit: int = 500):
     return rows
 
 
+# ============ REPOSITÓRIO UNIFICADO DE LEADS ============
+# Junta num único lugar TODAS as capturas do site e das LPs:
+#   · cms_leads            → formulários de LP, PDF lead-gate, páginas Geo-SEO
+#   · leads                → formulário de contato institucional
+#   · cms_chatbot_leads    → bot Marina (site e LPs)
+#   · cms_lp_submissions   → payload bruto por formulário de LP (anexado ao row)
+# Normaliza tudo para a mesma forma, permitindo filtro por origem/período/busca
+# e export CSV — o time comercial trabalha numa só tela.
+
+LEAD_SOURCE_GROUPS = {
+    "lp": "Landing Pages",
+    "chatbot": "Bot Marina",
+    "contato": "Formulário de Contato",
+    "pdf-gate": "Download de material",
+    "geo": "Páginas Geo-SEO",
+    "concierge": "Mordomo Places",
+}
+
+
+def _lead_group(source: str) -> str:
+    base = (source or "").split(":", 1)[0].lower()
+    return base if base in LEAD_SOURCE_GROUPS else "outros"
+
+
+async def _collect_all_leads(days: int, source: str, q: str, limit: int) -> List[Dict[str, Any]]:
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() if days else None
+    rows: List[Dict[str, Any]] = []
+
+    flt: Dict[str, Any] = {}
+    if since:
+        flt["created_at"] = {"$gte": since}
+
+    # 1) cms_leads — LP forms, pdf-gate, geo
+    async for d in db.cms_leads.find(flt, {"_id": 0}).sort("created_at", -1).limit(limit):
+        src = d.get("source") or "outros"
+        rows.append({
+            "id": d.get("id"), "source": src, "group": _lead_group(src),
+            "name": d.get("name") or "", "email": d.get("email") or "",
+            "phone": d.get("phone") or "", "company": d.get("company") or "",
+            "message": d.get("message") or "",
+            "page_url": (d.get("extras") or {}).get("page_url") or "",
+            "utm": d.get("utm") or {}, "extras": d.get("extras") or {},
+            "created_at": d.get("created_at") or "", "origin_collection": "cms_leads",
+        })
+
+    # 2) leads — formulário de contato institucional
+    async for d in db.leads.find(flt, {"_id": 0}).sort("created_at", -1).limit(limit):
+        rows.append({
+            "id": d.get("id"), "source": "contato", "group": "contato",
+            "name": d.get("name") or "", "email": d.get("email") or "",
+            "phone": d.get("phone") or "", "company": d.get("company") or "",
+            "message": d.get("message") or "",
+            "page_url": d.get("page_url") or d.get("landing_page") or "",
+            "utm": {k: d.get(k) for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term") if d.get(k)},
+            "extras": {k: d.get(k) for k in ("intent", "service", "locale", "market") if d.get(k)},
+            "created_at": d.get("created_at") or "", "origin_collection": "leads",
+        })
+
+    # 3) cms_chatbot_leads — bot Marina (site + LPs)
+    chat_flt = dict(flt)
+    chat_flt["is_deleted"] = {"$ne": True}
+    async for d in db.cms_chatbot_leads.find(chat_flt, {"_id": 0}).sort("created_at", -1).limit(limit):
+        page = d.get("page_url") or ""
+        src = "chatbot:lp" if "/lp/" in page else "chatbot:site"
+        rows.append({
+            "id": d.get("id"), "source": src, "group": "chatbot",
+            "name": d.get("name") or "", "email": "",
+            "phone": d.get("phone") or "", "company": "",
+            "message": d.get("interest") or "",
+            "page_url": page,
+            "utm": {}, "extras": {"status": d.get("status"), "conversation": d.get("conversation") or []},
+            "created_at": d.get("created_at") or "", "origin_collection": "cms_chatbot_leads",
+        })
+
+    # Anexa o payload bruto de cada submissão de LP ao lead correspondente
+    # (mesmo slug + mesmo minuto) — assim campos customizados aparecem inteiros.
+    subs_flt = dict(flt)
+    subs = await db.cms_lp_submissions.find(subs_flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    by_key = {}
+    for s in subs:
+        by_key[f"lp:{s.get('lp_slug')}|{(s.get('created_at') or '')[:16]}"] = s
+    for r in rows:
+        if r["group"] != "lp":
+            continue
+        s = by_key.get(f"{r['source']}|{(r['created_at'] or '')[:16]}")
+        if s:
+            r["form_id"] = s.get("form_id")
+            r["extras"] = {**(s.get("values") or {}), **(r["extras"] or {})}
+            r["referrer"] = s.get("referrer")
+
+    if source:
+        rows = [r for r in rows if r["group"] == source or r["source"] == source]
+    if q:
+        needle = q.lower()
+        rows = [r for r in rows if needle in json.dumps(
+            {k: r.get(k) for k in ("name", "email", "phone", "company", "message", "source", "extras")},
+            default=str).lower()]
+
+    rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return rows[:limit]
+
+
+@api_router.get("/admin/all-leads")
+async def admin_all_leads(days: int = 0, source: str = "", q: str = "", limit: int = 1000,
+                          user: Dict = Depends(get_current_admin)):
+    """Repositório único de leads (site + LPs + bot). `source` aceita grupo
+    ("lp", "chatbot", "contato", "pdf-gate", "geo") ou a origem exata ("lp:slug")."""
+    limit = max(1, min(limit, 5000))
+    rows = await _collect_all_leads(max(0, min(days, 3650)), source.strip(), q.strip(), limit)
+    counts: Dict[str, int] = {}
+    for r in rows:
+        counts[r["group"]] = counts.get(r["group"], 0) + 1
+    return {"rows": rows, "total": len(rows), "counts": counts, "groups": LEAD_SOURCE_GROUPS}
+
+
+@api_router.get("/admin/all-leads.csv")
+async def admin_all_leads_csv(days: int = 0, source: str = "", q: str = "",
+                              user: Dict = Depends(get_current_admin)):
+    rows = await _collect_all_leads(max(0, min(days, 3650)), source.strip(), q.strip(), 5000)
+    import csv, io
+    buf = io.StringIO()
+    cols = ["created_at", "source", "name", "email", "phone", "company", "message", "page_url", "utm", "extras"]
+    w = csv.writer(buf)
+    w.writerow(cols)
+    for r in rows:
+        w.writerow([
+            r.get("created_at", ""), r.get("source", ""), r.get("name", ""), r.get("email", ""),
+            r.get("phone", ""), r.get("company", ""), r.get("message", ""), r.get("page_url", ""),
+            json.dumps(r.get("utm") or {}, ensure_ascii=False),
+            json.dumps(r.get("extras") or {}, ensure_ascii=False, default=str),
+        ])
+    return Response(content=buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=leads-places.csv"})
+
+
 @api_router.post("/auth/session")
 async def auth_session(request: Request, response: Response):
     body = await request.json()

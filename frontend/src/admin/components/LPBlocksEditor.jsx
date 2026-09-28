@@ -828,24 +828,95 @@ function StepEditor({ step, i, len, set, remove, move }) {
 function LogosBandEditor({ block, upd, index }) {
   const logos = block.logos || [];
   const { set, remove, move } = useListOps(logos, "logos", upd);
+  const [clients, setClients] = useState(null);
+  const picked = block.client_names || [];
+  useEffect(() => {
+    api.get("/admin/collection/clients")
+      .then(({ data }) => setClients((data || []).filter((c) => !c.is_deleted)))
+      .catch(() => setClients([]));
+  }, []);
+  const toggle = (name) => {
+    upd({ client_names: picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name] });
+  };
+  const scale = Number(block.logo_scale || 72);
+
   return (
-    <div className="space-y-2" data-testid={`lpblock-logos-${index}`}>
+    <div className="space-y-3" data-testid={`lpblock-logos-${index}`}>
       <input value={block.title || ""} onChange={(e) => upd({ title: e.target.value })} placeholder="Título da faixa" className={`${IN} font-display text-base`} />
       <textarea rows={2} value={block.subtitle || ""} onChange={(e) => upd({ subtitle: e.target.value })} placeholder="Subtítulo" className={TA} />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {logos.map((l, i) => (
-          <div key={i} className="border border-black/10 p-2 rounded space-y-1">
-            {l.src && <img src={resolveSrc(l.src)} alt="" className="w-full h-12 object-contain" />}
-            <input value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} placeholder="Nome do cliente" className="w-full border border-black/15 px-1.5 py-1 rounded text-[11px]" />
-            <input value={l.src || ""} onChange={(e) => set(i, { src: e.target.value })} placeholder="URL do logo" className="w-full border border-black/15 px-1.5 py-1 rounded text-[10px] font-mono" />
-            <DropZone multiple={false} accept={{ "image/*": [] }} onUploaded={(f) => set(i, { src: f.url })} />
-            <RowTools i={i} len={logos.length} move={move} remove={remove} />
-          </div>
-        ))}
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500">Logos por linha (desktop)</label>
+          <select value={block.columns || 6} onChange={(e) => upd({ columns: Number(e.target.value) })} className={IN}>
+            {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="text-[10px] uppercase tracking-widest text-neutral-500 flex justify-between">
+            Tamanho do logo <span className="font-mono text-black">{scale}%</span>
+          </label>
+          <input type="range" min={30} max={95} step={2} value={scale}
+            onChange={(e) => upd({ logo_scale: Number(e.target.value) })}
+            data-testid={`lpblock-logos-scale-${index}`} className="w-full" />
+        </div>
       </div>
-      <button onClick={() => upd({ logos: [...logos, { name: "", src: "" }] })} className={ADD_BTN}>
-        <Plus className="w-3 h-3 inline mr-1" /> Adicionar logo
-      </button>
+
+      {/* Importar marcas do site */}
+      <div className="border border-black/10 rounded p-2 bg-neutral-50">
+        <label className="text-sm flex items-center gap-2" data-testid={`lpblock-logos-use-site-${index}`}>
+          <input type="checkbox" checked={!!block.use_site_clients}
+            onChange={(e) => upd({ use_site_clients: e.target.checked })} />
+          <span>Importar as <strong>marcas de clientes do site</strong> (mesma vitrine da home)</span>
+        </label>
+        {block.use_site_clients && (
+          <div className="mt-2">
+            <p className="text-[10px] text-neutral-500 mb-2">
+              {picked.length
+                ? `${picked.length} marca(s) selecionada(s) — apenas elas aparecem, nesta ordem.`
+                : "Nenhuma selecionada = exibe TODAS as marcas cadastradas em Clientes."}
+            </p>
+            {clients === null ? (
+              <div className="text-xs text-neutral-500 flex items-center gap-2 py-2"><Loader2 className="w-3 h-3 animate-spin" /> Carregando marcas…</div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-48 overflow-auto">
+                {clients.map((c) => {
+                  const on = picked.includes(c.name);
+                  return (
+                    <button key={c.name} onClick={() => toggle(c.name)}
+                      data-testid={`lpblock-client-pick-${index}`}
+                      className={`text-[11px] px-2.5 py-1.5 rounded-full border flex items-center gap-1.5 ${on ? "bg-black text-white border-black" : "border-black/15 hover:border-black/40"}`}>
+                      {c.logo && <img src={resolveSrc(c.logo)} alt="" className="h-4 w-auto object-contain" />}
+                      {c.name}
+                    </button>
+                  );
+                })}
+                {!clients.length && <span className="text-xs text-neutral-500">Nenhum cliente cadastrado ainda.</span>}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!block.use_site_clients && (
+        <>
+          <div className="text-[10px] uppercase tracking-widest text-neutral-500">Logos manuais desta LP</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            {logos.map((l, i) => (
+              <div key={i} className="border border-black/10 p-2 rounded space-y-1">
+                {l.src && <img src={resolveSrc(l.src)} alt="" className="w-full h-12 object-contain" />}
+                <input value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} placeholder="Nome do cliente" className="w-full border border-black/15 px-1.5 py-1 rounded text-[11px]" />
+                <input value={l.src || ""} onChange={(e) => set(i, { src: e.target.value })} placeholder="URL do logo" className="w-full border border-black/15 px-1.5 py-1 rounded text-[10px] font-mono" />
+                <DropZone multiple={false} accept={{ "image/*": [] }} onUploaded={(f) => set(i, { src: f.url })} />
+                <RowTools i={i} len={logos.length} move={move} remove={remove} />
+              </div>
+            ))}
+          </div>
+          <button onClick={() => upd({ logos: [...logos, { name: "", src: "" }] })} className={ADD_BTN}>
+            <Plus className="w-3 h-3 inline mr-1" /> Adicionar logo manual
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -1062,7 +1133,7 @@ export default function LPBlocksEditor({ blocks = [], onChange, testidPrefix = "
         ] },
       ],
     });
-    if (type === "logos_band")  Object.assign(base, { title: "", subtitle: "", logos: [] });
+    if (type === "logos_band")  Object.assign(base, { title: "", subtitle: "", logos: [], use_site_clients: true, client_names: [], columns: 6, logo_scale: 72 });
     if (type === "faq")         Object.assign(base, { title: "Perguntas frequentes", items: [{ q: "", a: "" }] });
     if (type === "process_timeline") Object.assign(base, { title: "", subtitle: "", steps: [{ label: "Diagnóstico", description: "" }] });
     if (type === "services_grouped") Object.assign(base, { title: "", groups: [{ title: "", items: [] }] });

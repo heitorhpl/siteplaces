@@ -11,6 +11,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 export default function ClientsCarousel({ CLIENTS = [], home_sections = {}, tSections = {}, tCta = {} }) {
   const pageSize = Math.max(6, Number(home_sections.clients_page_size || 18));
   const rotateSec = Math.max(3, Number(home_sections.clients_rotate_sec || 8));
+  // Escala do logo dentro da célula (% da altura). Antes era um cap fixo de
+  // 40/48px numa célula de ~140px de altura — por isso as marcas subidas
+  // apareciam minúsculas. Configurável em Hero & Cases · Layout.
+  const logoScale = Math.min(95, Math.max(30, Number(home_sections.clients_logo_scale || 72)));
   const pages = Math.max(1, Math.ceil(CLIENTS.length / pageSize));
   const [page, setPage] = useState(0);
   const timerRef = useRef();
@@ -61,13 +65,15 @@ export default function ClientsCarousel({ CLIENTS = [], home_sections = {}, tSec
               data-testid="clients-grid"
             >
               {current.map((c, i) => (
-                <div key={`${c.name}-${page}-${i}`} className="aspect-[3/2] border border-white/10 flex items-center justify-center text-center px-3 hover:border-accent-yellow transition group" data-testid={`home-client-${i}`}>
+                <div key={`${c.name}-${page}-${i}`} className="aspect-[3/2] border border-white/10 flex items-center justify-center text-center p-3 hover:border-accent-yellow transition group" data-testid={`home-client-${i}`}>
                   {c.logo ? (
-                    <img src={c.logo.startsWith("http") ? c.logo : `${process.env.REACT_APP_BACKEND_URL}${c.logo}`} alt={c.name} loading="lazy" className="max-h-10 md:max-h-12 max-w-[80%] object-contain filter brightness-0 invert opacity-70 group-hover:opacity-100 group-hover:filter-none transition" />
+                    <img src={c.logo.startsWith("http") ? c.logo : `${process.env.REACT_APP_BACKEND_URL}${c.logo}`} alt={c.name} loading="lazy"
+                      style={{ height: `${logoScale}%`, width: `${Math.min(92, logoScale + 22)}%` }}
+                      className="object-contain filter brightness-0 invert opacity-70 group-hover:opacity-100 group-hover:filter-none transition" />
                   ) : (
                     // No logo image → render the client name with the same visual weight
                     // as the logo images (filter brightness-0 invert makes logos white).
-                    <span className="font-display font-semibold text-sm md:text-base text-white/70 group-hover:text-white transition tracking-tight" data-testid={`client-name-${i}`}>{c.name}</span>
+                    <span className="font-display font-semibold text-base md:text-xl leading-tight text-white/70 group-hover:text-white transition tracking-tight" data-testid={`client-name-${i}`}>{c.name}</span>
                   )}
                 </div>
               ))}

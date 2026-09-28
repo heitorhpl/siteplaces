@@ -7,6 +7,7 @@ import * as Icons from "lucide-react";
 import { FileText, MessageCircle, Loader2, ArrowRight, Play, Volume2, Send, X, ChevronDown, Check } from "lucide-react";
 import NotFound from "@/pages/NotFound";
 import PlacesLogo from "@/components/places/PlacesLogo";
+import ChatBubble from "@/components/places/ChatBubble";
 import { useContent } from "@/lib/content";
 
 /**
@@ -158,6 +159,14 @@ export default function LandingPage() {
 
       {/* Sticky CTA (mobile) + WhatsApp floating (desktop after scroll) */}
       {lp.sticky_cta?.enabled && <StickyCTA config={lp.sticky_cta} />}
+      {/* Bot Marina — mesmo widget da home, ligado por LP (config global do
+          /admin/chatbot com override de número/mensagem/delay por LP). */}
+      {lp.chatbot?.enabled && (
+        <ChatBubble
+          override={{ ...lp.chatbot, enabled: true }}
+          offsetBottom={lp.sticky_cta?.enabled && lp.sticky_cta?.whatsapp_phone ? 84 : 0}
+        />
+      )}
       {/* Exit intent (desktop, after threshold, only once) */}
       {lp.exit_intent?.enabled && <ExitIntent config={lp.exit_intent} slug={lp.slug} utm={utm} />}
     </div>
@@ -765,20 +774,59 @@ function MultiStepFormBlock({ block, slug, utm }) {
 }
 
 /* ============ NEW: LogosBand ============ */
+/** Importa as marcas de clientes do site (mesma fonte da vitrine da home)
+ *  a partir dos nomes selecionados no CMS. `block.logos` (manual) segue como
+ *  fallback. Tamanho do logo configurável por bloco (`logo_scale`). */
 function LogosBandBlock({ block }) {
+  const { clients: ALL_CLIENTS = [] } = useContent();
+  const logos = useMemo(() => {
+    const picked = block.client_names || [];
+    if (block.use_site_clients && !picked.length) {
+      return (ALL_CLIENTS || []).map((c) => ({ name: c.name, src: c.logo }));
+    }
+    if (picked.length) {
+      return picked
+        .map((n) => (ALL_CLIENTS || []).find((c) => c.name === n))
+        .filter(Boolean)
+        .map((c) => ({ name: c.name, src: c.logo }));
+    }
+    return block.logos || [];
+  }, [block.client_names, block.use_site_clients, block.logos, ALL_CLIENTS]);
+
+  const cols = block.columns || 6;
+  const scale = Math.min(95, Math.max(30, Number(block.logo_scale || 72)));
+  const dark = !!block.bg_color && isDarkColor(block.bg_color);
+
   return (
     <div className="px-6 md:px-12 py-16 max-w-6xl mx-auto">
       {block.title && <h2 className="font-display text-2xl md:text-3xl">{block.title}</h2>}
       {block.subtitle && <p className="text-sm text-neutral-500 mt-2 mb-8">{block.subtitle}</p>}
-      <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-6 items-center opacity-70">
-        {(block.logos || []).map((l, i) => (
-          <div key={i} className="aspect-[3/2] flex items-center justify-center bg-neutral-100 rounded">
-            {l.src ? <img src={resolveSrc(l.src)} alt={l.name} className="max-h-12 grayscale hover:grayscale-0 transition-all" /> : <span className="text-[10px] text-neutral-400 uppercase tracking-widest">{l.name}</span>}
+      <div className="grid gap-4 mt-8 grid-cols-2 md:[grid-template-columns:var(--lp-logo-cols)]"
+        style={{ "--lp-logo-cols": `repeat(${cols}, minmax(0,1fr))` }}>
+        {logos.map((l, i) => (
+          <div key={i} className={`aspect-[3/2] flex items-center justify-center p-3 border ${dark ? "border-white/10" : "border-black/10"}`}
+            data-testid={`lp-logo-${i}`}>
+            {l.src ? (
+              <img src={resolveSrc(l.src)} alt={l.name}
+                style={{ height: `${scale}%`, width: `${Math.min(92, scale + 22)}%` }}
+                className={`object-contain transition-all ${dark ? "filter brightness-0 invert opacity-80 hover:opacity-100" : "grayscale hover:grayscale-0"}`} />
+            ) : (
+              <span className="font-display font-semibold text-sm md:text-lg leading-tight text-center opacity-70">{l.name}</span>
+            )}
           </div>
         ))}
       </div>
     </div>
   );
+}
+
+/** Luminância aproximada — decide se o fundo custom da dobra é escuro
+ *  (aí os logos entram em branco) ou claro (grayscale). */
+function isDarkColor(hex) {
+  const m = String(hex).replace("#", "");
+  if (m.length < 6) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16));
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 140;
 }
 
 /* ============ NEW: FAQ accordion ============ */
