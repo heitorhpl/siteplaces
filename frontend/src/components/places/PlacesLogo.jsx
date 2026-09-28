@@ -25,12 +25,13 @@ const SHAPES = [
   "M10 1 L17 3 L19 10 L15 18 L5 18 L1 9 Z",
 ];
 
-const COLORS = ["#FF5E00", "#00B247", "#FFD400"]; // orange · green · yellow
+const DEFAULT_COLORS = ["#FF5E00", "#00B247", "#FFD400"]; // orange · green · yellow
 
-export default function PlacesLogo({ colorMode = "light", size = "text-3xl", className = "" }) {
+export default function PlacesLogo({ colorMode = "light", size = "text-3xl", className = "", speedMs, colors }) {
   const { home_sections = {} } = useContent();
   const cfg = home_sections.logo_config || {};
-  const speed = Math.max(400, Number(cfg.speed_ms) || 1600);
+  const speed = Math.max(400, Number(speedMs || cfg.speed_ms) || 1600);
+  const palette = Array.isArray(colors) && colors.length > 0 ? colors : DEFAULT_COLORS;
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export default function PlacesLogo({ colorMode = "light", size = "text-3xl", cla
   }, [speed]);
 
   const shape = SHAPES[idx];
-  const color = COLORS[idx % 3];
+  const color = palette[idx % palette.length];
   const textColor = colorMode === "light" ? "text-black" : "text-white";
 
   return (

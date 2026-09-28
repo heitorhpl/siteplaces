@@ -314,6 +314,25 @@ export function LandingPageEditor() {
                 placeholder="/"
                 className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
             </div>
+            <div>
+              <label className="text-xs text-neutral-500">Velocidade da animação (ms) — opcional</label>
+              <input type="number" min={400} step={100}
+                value={item.header?.logo_speed_ms || ""}
+                onChange={(e) => upd("header", { ...(item.header || {}), logo_speed_ms: e.target.value ? Number(e.target.value) : "" })}
+                placeholder="1600 (padrão)"
+                data-testid="lp-header-logo-speed"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+              <p className="text-[10px] text-neutral-400 mt-1">Tempo entre trocas do hexágono. Menor = mais rápido. Vazio usa o padrão do site (1600ms).</p>
+            </div>
+            <div className="col-span-2">
+              <label className="text-xs text-neutral-500">Paleta de cores do hexágono — opcional</label>
+              <input value={item.header?.logo_colors || ""}
+                onChange={(e) => upd("header", { ...(item.header || {}), logo_colors: e.target.value })}
+                placeholder="#FF5E00, #00B247, #FFD400 (padrão da marca)"
+                data-testid="lp-header-logo-colors"
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" />
+              <p className="text-[10px] text-neutral-400 mt-1">Lista de cores separadas por vírgula (hex). Vazio usa laranja / verde / amarelo padrão. Útil pra campanhas com identidade visual própria.</p>
+            </div>
           </div>
         )}
       </div>

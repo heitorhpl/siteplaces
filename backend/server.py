@@ -735,6 +735,206 @@ async def admin_translate(data: TranslateIn, user: Dict = Depends(get_current_us
 
 
 
+# ============ AI TRANSLATION — MASS "Translate All" ============
+# Iterates over CMS collections (cases, insights, jobs) and, for each doc,
+# translates the standard TRANSLATABLE_FIELDS from PT into EN + ES using the
+# same _translate_one_field pipeline. Runs in the background so the admin
+# doesn't wait; progress is written to `cms_translate_jobs` (singleton doc).
+#
+# By default `only_missing=True` — skips fields that already have a
+# non-empty translation, so re-running is cheap and idempotent (won't waste
+# LLM credits re-translating already-translated content).
+
+TRANSLATABLE_FIELDS_BE = {
+    "cases":    ["title", "subtitle", "concept", "cover_alt",
+                 "situation", "solution", "strategy", "deliveries", "results"],
+    "insights": ["title", "summary", "body", "excerpt"],
+    "jobs":     ["title", "location", "department", "employment_type",
+                 "overview", "responsibilities", "requirements", "extras"],
+}
+
+
+class TranslateAllIn(BaseModel):
+    collections: Optional[List[str]] = None    # default = all keys of TRANSLATABLE_FIELDS_BE
+    target_langs: Optional[List[str]] = None   # default ["en","es"]
+    only_missing: bool = True                  # skip fields already translated
+    preserve_html: bool = True
+
+
+async def _run_translate_all(job_id: str, colls: List[str], langs: List[str], only_missing: bool, preserve_html: bool):
+    """Background task — iterates docs and translates missing fields.
+    Best-effort: any single-field failure keeps the PT source and continues."""
+    try:
+        # Compute totals for progress bar
+        total_units = 0
+        for coll in colls:
+            fields = TRANSLATABLE_FIELDS_BE.get(coll, [])
+            n = await db[f"cms_{coll}"].count_documents({"is_deleted": {"$ne": True}})
+            total_units += n * len(fields) * len(langs)
+        await db.cms_translate_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"total": total_units, "done": 0, "status": "running"}},
+        )
+        done = 0
+        errors: List[str] = []
+        for coll in colls:
+            fields = TRANSLATABLE_FIELDS_BE.get(coll, [])
+            cursor = db[f"cms_{coll}"].find({"is_deleted": {"$ne": True}}, {"_id": 0})
+            async for doc in cursor:
+                translations = doc.get("translations") or {}
+                for lang in langs:
+                    lang_dict = dict(translations.get(lang) or {})
+                    changed = False
+                    for f in fields:
+                        pt_val = doc.get(f)
+                        if pt_val in (None, "", []):
+                            done += 1
+                            continue
+                        if only_missing and lang_dict.get(f):
+                            done += 1
+                            continue
+                        try:
+                            translated = await _translate_one_field(pt_val, lang, coll, preserve_html)
+                            lang_dict[f] = translated
+                            changed = True
+                        except Exception as e:
+                            errors.append(f"{coll}/{doc.get('slug') or doc.get('id')}/{lang}/{f}: {e}")
+                        done += 1
+                        # Persist progress every ~15 units to reduce write pressure
+                        if done % 15 == 0:
+                            await db.cms_translate_jobs.update_one(
+                                {"id": job_id}, {"$set": {"done": done}}
+                            )
+                    if changed:
+                        translations[lang] = lang_dict
+                        await db[f"cms_{coll}"].update_one(
+                            {"id": doc.get("id")},
+                            {"$set": {"translations": translations,
+                                      "updated_at": datetime.now(timezone.utc).isoformat()}},
+                        )
+        await db.cms_translate_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"status": "done", "done": done, "errors": errors[-20:],
+                      "finished_at": datetime.now(timezone.utc).isoformat()}},
+        )
+    except Exception as e:
+        logger.exception("translate-all failed")
+        await db.cms_translate_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"status": "error", "error": str(e)[:500],
+                      "finished_at": datetime.now(timezone.utc).isoformat()}},
+        )
+
+
+@api_router.post("/admin/translate-all")
+async def admin_translate_all(payload: TranslateAllIn, user: Dict = Depends(get_current_admin)):
+    """Kick off a background translate-all job. Only one job runs at a time.
+    Client polls GET /admin/translate-all/status to see progress + finish."""
+    active = await db.cms_translate_jobs.find_one({"status": "running"}, {"_id": 0})
+    if active:
+        return {"ok": False, "detail": "Já existe uma tradução em andamento.", "job": active}
+    colls = [c for c in (payload.collections or list(TRANSLATABLE_FIELDS_BE.keys())) if c in TRANSLATABLE_FIELDS_BE]
+    langs = [l for l in (payload.target_langs or ["en", "es"]) if l in ("en", "es")]
+    if not colls or not langs:
+        raise HTTPException(400, "collections/target_langs inválidos.")
+    job_id = str(uuid.uuid4())
+    await db.cms_translate_jobs.insert_one({
+        "id": job_id, "status": "running", "total": 0, "done": 0,
+        "collections": colls, "target_langs": langs, "only_missing": payload.only_missing,
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "editor": user.get("email"),
+    })
+    import asyncio
+    asyncio.create_task(_run_translate_all(job_id, colls, langs, payload.only_missing, payload.preserve_html))
+    return {"ok": True, "job_id": job_id}
+
+
+@api_router.get("/admin/translate-all/status")
+async def admin_translate_all_status(user: Dict = Depends(get_current_admin)):
+    doc = await db.cms_translate_jobs.find_one({}, {"_id": 0}, sort=[("started_at", -1)])
+    return doc or {"status": "idle"}
+
+
+# ============ GEO-SEO ANALYTICS ============
+# Lightweight page-view tracker for GeoLanding pages (/:cidade,
+# /marketing-imobiliario-:cidade) + admin aggregator. Persists a
+# minimal row per visit in `cms_geo_visits`. Aggregation joins with
+# `cms_leads` where source starts with "geo:" to surface which cities
+# actually convert. Kept intentionally small to preserve LLM budget.
+
+class GeoTrackIn(BaseModel):
+    city_slug: str
+    variant: Optional[str] = "short"            # "short" | "canonical"
+    referrer: Optional[str] = ""
+    utm_source: Optional[str] = ""
+    utm_medium: Optional[str] = ""
+    utm_campaign: Optional[str] = ""
+
+
+@api_router.post("/geo/track")
+async def geo_track(payload: GeoTrackIn, request: Request):
+    """Public — logs a single GeoLanding page-view. Client-side throttles via
+    sessionStorage so we don't double-count reloads."""
+    slug = (payload.city_slug or "").strip().lower()
+    if not slug or len(slug) > 80:
+        return {"ok": False}
+    doc = {
+        "id": str(uuid.uuid4()),
+        "city_slug": slug,
+        "variant": payload.variant or "short",
+        "referrer": (payload.referrer or "")[:400],
+        "utm_source": payload.utm_source or "",
+        "utm_medium": payload.utm_medium or "",
+        "utm_campaign": payload.utm_campaign or "",
+        "user_agent": request.headers.get("user-agent", "")[:300],
+        "ip_hash": None,
+        "visited_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.cms_geo_visits.insert_one(doc)
+    return {"ok": True}
+
+
+@api_router.get("/admin/geo-analytics")
+async def admin_geo_analytics(days: int = 30, user: Dict = Depends(get_current_admin)):
+    """Aggregate top cities by visits + leads for the last `days` days."""
+    days = max(1, min(days, 365))
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    visits_pipe = [
+        {"$match": {"visited_at": {"$gte": since}}},
+        {"$group": {"_id": "$city_slug", "visits": {"$sum": 1},
+                    "last_visit": {"$max": "$visited_at"}}},
+        {"$sort": {"visits": -1}},
+        {"$limit": 200},
+    ]
+    visits = await db.cms_geo_visits.aggregate(visits_pipe).to_list(200)
+    # Leads originating from geo pages (source pattern "geo:<slug>" or referrer contains slug)
+    leads_pipe = [
+        {"$match": {"created_at": {"$gte": since}, "source": {"$regex": "^geo:"}}},
+        {"$group": {"_id": "$source", "leads": {"$sum": 1}}},
+    ]
+    leads_raw = await db.cms_leads.aggregate(leads_pipe).to_list(500)
+    leads_by_slug: Dict[str, int] = {}
+    for row in leads_raw:
+        src = row.get("_id") or ""
+        slug = src.split(":", 1)[1] if ":" in src else src
+        leads_by_slug[slug] = row.get("leads", 0)
+    out = []
+    for v in visits:
+        slug = v.get("_id")
+        out.append({
+            "city_slug": slug,
+            "visits": v.get("visits", 0),
+            "leads": leads_by_slug.get(slug, 0),
+            "last_visit": v.get("last_visit"),
+        })
+    totals = {
+        "visits": sum(x["visits"] for x in out),
+        "leads": sum(x["leads"] for x in out),
+        "cities_with_traffic": len(out),
+    }
+    return {"period_days": days, "totals": totals, "rows": out}
+
+
 # ============ CHATBOT (pré-atendimento — bolha flutuante estilo Emmy) ============
 # Public endpoints for chatbot conversation + lead capture, plus admin CRUD for
 # the CMS inbox. Config lives in KV key "chatbot_config".

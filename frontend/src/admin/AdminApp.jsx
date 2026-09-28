@@ -52,6 +52,8 @@ import ChatbotLeadsList from "./pages/ChatbotLeadsList";
 import CareersConfigEditor from "./pages/CareersConfigEditor";
 import InsightsConfigEditor from "./pages/InsightsConfigEditor";
 import { LandingPagesList, LandingPageEditor } from "./pages/LandingPages";
+import TranslateAll from "./pages/TranslateAll";
+import GeoAnalytics from "./pages/GeoAnalytics";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -116,6 +118,8 @@ export default function AdminApp() {
           <Route path="insights-config" element={<InsightsConfigEditor />} />
           <Route path="landing-pages" element={<LandingPagesList />} />
           <Route path="landing-pages/:id" element={<LandingPageEditor />} />
+          <Route path="translate-all" element={<TranslateAll />} />
+          <Route path="geo-analytics" element={<GeoAnalytics />} />
           <Route path=":coll" element={<CollectionAdmin />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="versions" element={<Versions />} />

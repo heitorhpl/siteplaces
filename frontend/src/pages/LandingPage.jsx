@@ -29,6 +29,15 @@ function resolveSrc(u) {
   return u;
 }
 
+/** Parse a comma-separated hex color list from the CMS ("#FF5E00, #00B247").
+ *  Returns undefined when empty so PlacesLogo falls back to the site defaults. */
+function parseColorList(v) {
+  if (!v) return undefined;
+  if (Array.isArray(v)) return v.length ? v : undefined;
+  const arr = String(v).split(",").map((s) => s.trim()).filter(Boolean);
+  return arr.length ? arr : undefined;
+}
+
 /** Extrai UTMs da URL corrente para atrelar a cada submission. */
 function collectUTM() {
   const q = new URLSearchParams(window.location.search);
@@ -124,14 +133,23 @@ export default function LandingPage() {
         <div className="fixed top-0 inset-x-0 z-40 pointer-events-none" data-testid="lp-brand-sticky">
           <div className="max-w-5xl mx-auto px-6 md:px-12 pt-5 md:pt-7">
             <a href={lp.header.link || "/"} className="pointer-events-auto inline-block" aria-label="Places">
-              <PlacesLogo colorMode={lp.header.brand_color === "black" ? "light" : "dark"} size="text-2xl md:text-3xl" />
+              <PlacesLogo
+                colorMode={lp.header.brand_color === "black" ? "light" : "dark"}
+                size="text-2xl md:text-3xl"
+                speedMs={lp.header.logo_speed_ms}
+                colors={parseColorList(lp.header.logo_colors)}
+              />
             </a>
           </div>
         </div>
       )}
 
       {(lp.blocks || []).map((b, i) => (
-        <Block key={b.id || i} block={b} slug={lp.slug} utm={utm} hideHeroBrand={!!lp.header?.enabled} />
+        <Block key={b.id || i} block={b} slug={lp.slug} utm={utm}
+          hideHeroBrand={!!lp.header?.enabled}
+          logoSpeedMs={lp.header?.logo_speed_ms}
+          logoColors={parseColorList(lp.header?.logo_colors)}
+        />
       ))}
 
       {/* Sticky CTA (mobile) + WhatsApp floating (desktop after scroll) */}
@@ -228,11 +246,11 @@ function ExitIntent({ config, slug, utm }) {
 }
 
 /* ============ Block dispatcher ============ */
-function Block({ block, slug, utm, hideHeroBrand }) {
+function Block({ block, slug, utm, hideHeroBrand, logoSpeedMs, logoColors }) {
   const gap = { paddingTop: block.spacing_px ?? 0 };
   const bgClass = BG_CLASSES[block.bg] || "";
   switch (block.type) {
-    case "hero":        return <HeroBlock block={block} hideBrand={hideHeroBrand} />;
+    case "hero":        return <HeroBlock block={block} hideBrand={hideHeroBrand} logoSpeedMs={logoSpeedMs} logoColors={logoColors} />;
     case "richtext":    return <div style={gap} className={bgClass}><RichBlock block={block} /></div>;
     case "image":       return <div style={gap} className={bgClass}><ImageBlock block={block} /></div>;
     case "gallery":     return <div style={gap} className={bgClass}><GalleryBlock block={block} /></div>;
@@ -256,7 +274,7 @@ function Block({ block, slug, utm, hideHeroBrand }) {
 }
 
 /* ============ Blocks ============ */
-function HeroBlock({ block, hideBrand }) {
+function HeroBlock({ block, hideBrand, logoSpeedMs, logoColors }) {
   const isDark = (block.text_color || "white") === "white";
   const overlay = block.overlay_opacity ?? 0.4;
   return (
@@ -281,7 +299,12 @@ function HeroBlock({ block, hideBrand }) {
             Skipped when a global sticky header brand is enabled (avoids duplication). */}
         {block.show_brand && !hideBrand && (
           <div className="mb-10 md:mb-14" data-testid="lp-hero-brand">
-            <PlacesLogo colorMode={block.brand_color === "black" ? "light" : "dark"} size="text-2xl md:text-3xl" />
+            <PlacesLogo
+              colorMode={block.brand_color === "black" ? "light" : "dark"}
+              size="text-2xl md:text-3xl"
+              speedMs={logoSpeedMs}
+              colors={logoColors}
+            />
           </div>
         )}
         {block.eyebrow && <div className="text-[10px] md:text-xs uppercase tracking-[0.3em] font-semibold text-accent-yellow mb-6">{block.eyebrow}</div>}

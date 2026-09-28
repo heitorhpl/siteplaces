@@ -427,3 +427,27 @@ Toda LP passa a exibir a marca no canto superior direito, com contraste configur
 - Arquivo: `/app/frontend/src/pages/InsightDetail.jsx` (linhas ~74-83, 110-119).
 - `data-testid`: `insight-author-thumb` (foto) / `insight-author-thumb-fallback` (iniciais).
 
+## Traduzir Tudo (IA em massa) — 2026-02-13
+Página `/admin/translate-all` (link "Traduzir Tudo (IA)" na sidebar). Roda um job em background que varre `cases + insights + jobs`, traduzindo campos `TRANSLATABLE_FIELDS_BE` do PT para EN/ES via `_translate_one_field` (Claude Sonnet, Emergent LLM Key).
+
+- Default `only_missing=true` — pula campos já traduzidos (idempotente + econômico em créditos).
+- Job singleton: só uma tradução em massa por vez (evita duplicação e reforça budget LLM).
+- Progresso em `cms_translate_jobs` (total, done, errors[]). Frontend faz polling a cada 3s.
+- Endpoints:
+  - `POST /api/admin/translate-all` → dispara job em background.
+  - `GET /api/admin/translate-all/status` → progresso + erros parciais.
+
+## Geo-SEO Analytics — 2026-02-13
+Página `/admin/geo-analytics` (link "Geo-SEO Analytics" na sidebar). Ranking das cidades que mais recebem tráfego + leads nas 366 URLs Geo-SEO (`/:cidade` + `/marketing-imobiliario-:cidade`).
+
+- `GeoLanding` grava uma visita por sessão em `cms_geo_visits` (throttled via `sessionStorage`).
+- Endpoint público `POST /api/geo/track` (fire-and-forget do frontend).
+- Endpoint admin `GET /api/admin/geo-analytics?days=30` agrega visits (últimos N dias) + leads (junta com `cms_leads` onde `source` inicia com `geo:`).
+- UI: 3 cards totais + tabela ranqueada com visits/leads/conv%/última visita + link pra abrir a página.
+
+## Marca "places" customizável por LP — 2026-02-13
+Além de `enabled/brand_color/link`, o campo `lp.header` agora aceita:
+- `logo_speed_ms` — velocidade da animação do hexágono (ms). Vazio = padrão do site (1600ms).
+- `logo_colors` — lista de cores separadas por vírgula (`#FF5E00, #00B247, #FFD400`). Vazio = paleta padrão laranja/verde/amarelo.
+Passa como props para `PlacesLogo` (`speedMs`, `colors`) tanto no header sticky quanto no brand per-Hero. Útil pra LPs com identidade visual própria (co-branding, campanhas sazonais, incorporadoras com paleta específica).
+

@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import axios from "axios";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
 import { findCityBySlug } from "@/data/cities";
@@ -35,8 +36,28 @@ export default function GeoLanding({ variant: variantProp }) {
   const variant = variantProp || (isCanonical ? "canonical" : "short");
   const city = findCityBySlug(slug);
 
+  // Analytics — logs a single visit per session per (city, variant).
+  // Uses sessionStorage as a cheap throttle so reloads don't inflate counters.
+  // Placed BEFORE the early return to keep hook order stable across renders.
+  useEffect(() => {
+    if (typeof window === "undefined" || !city) return;
+    const key = `geo_track_${city.slug}_${variant}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    const q = new URLSearchParams(window.location.search);
+    axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/geo/track`, {
+      city_slug: city.slug,
+      variant,
+      referrer: document.referrer || "",
+      utm_source: q.get("utm_source") || "",
+      utm_medium: q.get("utm_medium") || "",
+      utm_campaign: q.get("utm_campaign") || "",
+    }).catch(() => {}); // fire-and-forget — never blocks the page
+  }, [city, variant]);
+
   // Slug inválido — usa 404 padrão do site (mantém canonical/SEO limpo).
   if (!city) return <NotFound />;
+
 
   const canonicalUrl = `${SITE_URL}/marketing-imobiliario-${city.slug}`;
   const shortUrl = `${SITE_URL}/${city.slug}`;
