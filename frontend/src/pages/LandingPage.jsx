@@ -86,7 +86,7 @@ export default function LandingPage() {
   const seoImage = lp.og_image || `${siteUrl}/og-default.jpg`;
 
   return (
-    <div className="lp-root min-h-screen bg-white" data-testid={`lp-${lp.slug}`}>
+    <div className="lp-root relative min-h-screen bg-white" data-testid={`lp-${lp.slug}`}>
       <Helmet prioritizeSeoTags>
         <title>{seoTitle}</title>
         <meta name="description" content={seoDesc} />
@@ -127,11 +127,14 @@ export default function LandingPage() {
         )}
       </Helmet>
 
-      {/* Sticky top-LEFT brand (global, per-LP config), alinhado ao content container do hero.
-          `lp.header.enabled` toggles the fixed brand at the top-left of the whole LP.
-          `lp.header.brand_color` = "white" | "black" picks the wordmark typography color. */}
+      {/* Brand no topo-esquerdo, NO FLUXO da página (rola junto, não é fixa).
+          Usa exatamente o mesmo container do conteúdo do hero
+          (`max-w-5xl mx-auto px-6 md:px-12`) e é `absolute` dentro do
+          `.lp-root` relativo — assim a origem horizontal é a largura do
+          DOCUMENTO, não do viewport, e o alinhamento com o H1 do hero é
+          pixel-perfect (com `fixed` a barra de rolagem deslocava ~8px). */}
       {lp.header?.enabled && (
-        <div className="fixed top-0 inset-x-0 z-40 pointer-events-none" data-testid="lp-brand-sticky">
+        <div className="absolute top-0 inset-x-0 z-40 pointer-events-none" data-testid="lp-brand-sticky">
           <div className="max-w-5xl mx-auto px-6 md:px-12 pt-5 md:pt-7">
             <a href={lp.header.link || "/"} className="pointer-events-auto inline-block" aria-label="Places">
               <PlacesLogo
@@ -352,7 +355,11 @@ function HeroBlock({ block, hideBrand, logoSpeedMs, logoColors }) {
         <div className="absolute inset-0 bg-gradient-to-br from-accent-orange to-accent-yellow" />
       )}
       <div className="absolute inset-0" style={{ backgroundColor: `rgba(0,0,0,${overlay})` }} />
-      <div className={`relative z-10 max-w-5xl mx-auto px-6 md:px-12 py-24 md:py-32 ${isDark ? "text-white" : "text-black"}`}>
+      {/* `w-full` é obrigatório: a <section> é flex, então sem ele este
+          container encolhe para o max-content (992px) em vez de ocupar os
+          1024px do max-w-5xl — o que desalinhava o conteúdo do hero em 16px
+          em relação à marca do topo. */}
+      <div className={`relative z-10 w-full max-w-5xl mx-auto px-6 md:px-12 py-24 md:py-32 ${isDark ? "text-white" : "text-black"}`}>
         {/* Per-hero brand (top-LEFT, alinhado com o conteúdo do hero).
             `block.show_brand` toggles it, `block.brand_color` = "white" | "black".
             Skipped when a global sticky header brand is enabled (avoids duplication). */}

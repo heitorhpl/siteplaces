@@ -305,7 +305,7 @@ function HeroEditor({ block, upd, index }) {
                 <option value="white">Branca (para imagens escuras)</option>
                 <option value="black">Preta (para imagens claras)</option>
               </select>
-              <p className="text-[10px] text-neutral-400 mt-1">O símbolo hexagonal ao lado da palavra continua com a animação padrão da marca (laranja / verde / amarelo). <strong>Dica:</strong> se você ativou a <em>marca fixa no topo (sticky)</em> nas configurações da LP, este brand do hero é ocultado automaticamente pra evitar sobreposição.</p>
+              <p className="text-[10px] text-neutral-400 mt-1">O símbolo hexagonal ao lado da palavra continua com a animação padrão da marca (laranja / verde / amarelo). <strong>Dica:</strong> se você ativou a <em>marca no topo da página</em> nas configurações da LP, este brand do hero é ocultado automaticamente pra evitar sobreposição.</p>
             </div>
           )}
         </div>

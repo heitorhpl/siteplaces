@@ -497,3 +497,9 @@ Toggle **Por cidade / Por UF-distrito / Por país** (`GeoAnalytics.jsx`, agrega�
 
 ### Pendente de ação do usuário
 - **Save to GitHub → Redeploy** para levar tudo pra produção.
+
+### Fix — marca da LP: não-fixa + alinhamento pixel-perfect (2026-06)
+- **Não é mais fixa**: o brand do topo saiu de `position: fixed` para `absolute` dentro do `.lp-root` (que virou `relative`). Rola junto com a página. Bônus: `fixed` calculava o container centralizado sobre a largura do *viewport* (incluindo barra de rolagem), o que já introduzia desvio.
+- **Causa raiz do desalinhamento (16px)**: a `<section>` do hero é `flex`, então o container interno (`max-w-5xl mx-auto px-6 md:px-12`) encolhia para o **max-content (992px)** em vez de ocupar os 1024px do `max-w-5xl` — porque o `h1` tem `max-w-4xl` (896px) e ditava a largura. Corrigido com **`w-full`** no container do hero.
+- **Medição pós-fix** (viewport 1920): `brand.left = 496` · `h1.left = 496` · `subtitle.left = 496` · `cta.left = 496` → **delta 0.00px**. Após rolar 1200px, `brand.top = -1200` (confirma que rola junto).
+- Labels do CMS atualizadas: "Marca no topo (sticky)" → "Marca no topo da página".
