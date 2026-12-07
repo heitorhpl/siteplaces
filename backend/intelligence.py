@@ -462,6 +462,11 @@ def _profile_column(df: pd.DataFrame, key: str, label: str, canonical: str) -> D
     if nunique <= max(25, len(df) * 0.4):
         return {"key": key, "label": label, "canonical": canonical, "kind": "category", "filled": filled,
                 "unique": nunique}
+    # Texto que se repete (bairro, profissão livre, corretor) ainda é
+    # distribuição: vira Top N em vez de ser descartado.
+    if nunique < max(2, len(col) * 0.85):
+        return {"key": key, "label": label, "canonical": canonical, "kind": "category_wide", "filled": filled,
+                "unique": nunique}
     return {"key": key, "label": label, "canonical": canonical, "kind": "text", "filled": filled, "unique": nunique}
 
 
@@ -539,6 +544,212 @@ def _doc_kind(doc: str) -> Optional[str]:
     if len(digits) == 14:
         return "Pessoa jurídica (CNPJ)"
     return None
+
+
+# Faixas de CEP por UF (tabela pública dos Correios) — permite inferir o estado
+# a partir do próprio número e cruzar com a UF declarada no cadastro.
+CEP_RANGES = [
+    (1000, 19999, "SP"), (20000, 28999, "RJ"), (29000, 29999, "ES"), (30000, 39999, "MG"),
+    (40000, 48999, "BA"), (49000, 49999, "SE"), (50000, 56999, "PE"), (57000, 57999, "AL"),
+    (58000, 58999, "PB"), (59000, 59999, "RN"), (60000, 63999, "CE"), (64000, 64999, "PI"),
+    (65000, 65999, "MA"), (66000, 68899, "PA"), (68900, 68999, "AP"), (69000, 69299, "AM"),
+    (69300, 69399, "RR"), (69400, 69899, "AM"), (69900, 69999, "AC"), (70000, 72799, "DF"),
+    (72800, 72999, "GO"), (73000, 73699, "DF"), (73700, 76799, "GO"), (77000, 77999, "TO"),
+    (78000, 78899, "MT"), (79000, 79999, "MS"), (80000, 87999, "PR"), (88000, 89999, "SC"),
+    (90000, 99999, "RS"),
+]
+
+
+def _cep_digits(value: Any) -> Optional[str]:
+    digits = re.sub(r"\D", "", str(value or ""))
+    return digits.zfill(8) if 7 <= len(digits) <= 8 else None
+
+
+def _cep_uf(value: Any) -> Optional[str]:
+    digits = _cep_digits(value)
+    if not digits:
+        return None
+    prefix = int(digits[:5])
+    return next((uf for lo, hi, uf in CEP_RANGES if lo <= prefix <= hi), None)
+
+
+def _geo_cascade(df: pd.DataFrame, by_canon: Dict[str, Any], kpis: List, charts: List) -> None:
+    """Cascateamento geográfico: Estado → Cidade → Bairro/Setor, completado pelo
+    CEP quando o cadastro não traz o estado. Onde o comprador mora é a variável
+    que mais explica mídia, preço e produto."""
+    def col(canon):
+        p = by_canon.get(canon)
+        return df[p["key"]].astype(str).str.strip() if p and p["key"] in df.columns else None
+
+    estado = col("estado")
+    cidade = col("cidade")
+    bairro = col("bairro")
+    cep_p = by_canon.get("cep")
+    cep_series = df[cep_p["key"]] if cep_p and cep_p["key"] in df.columns else None
+
+    # Estado derivado do CEP preenche o que falta e denuncia cadastro divergente.
+    cep_uf = cep_series.map(_cep_uf) if cep_series is not None else None
+    if cep_uf is not None and estado is not None:
+        comparable = pd.DataFrame({"declarado": estado.str.upper().str[:2], "cep": cep_uf}).dropna()
+        comparable = comparable[comparable["declarado"] != ""]
+        divergent = int((comparable["declarado"] != comparable["cep"]).sum())
+        if len(comparable):
+            kpis.append({
+                "label": "Cadastros com UF divergente do CEP", "value": divergent, "format": "int",
+                "icon": "map-pin", "tone": "rose" if divergent else "emerald",
+                "hint": f"{round(100 * divergent / len(comparable), 1)}% dos {len(comparable)} cadastros com CEP válido".replace(".", ","),
+            })
+    if estado is None and cep_uf is not None:
+        estado = cep_uf
+
+    levels, series = [], []
+    for label, s in (("Estado", estado), ("Cidade", cidade), ("Bairro / Setor", bairro)):
+        if s is not None and s.replace("", pd.NA).notna().any():
+            levels.append(label)
+            series.append(s.replace("", pd.NA).fillna("Não informado"))
+    if len(series) >= 2:
+        frame = pd.concat(series, axis=1)
+        frame.columns = [f"n{i}" for i in range(len(series))]
+
+        def build(sub: pd.DataFrame, depth: int) -> List[Dict[str, Any]]:
+            vc = sub[f"n{depth}"].value_counts()
+            total = int(vc.sum()) or 1
+            out = []
+            for name, count in vc.head(40).items():
+                node = {"name": str(name)[:48], "value": int(count), "pct": round(100 * int(count) / total, 1)}
+                if depth + 1 < len(series):
+                    node["children"] = build(sub[sub[f"n{depth}"] == name], depth + 1)
+                out.append(node)
+            return out
+
+        charts.append({
+            "id": "geo_cascade", "type": "cascade", "title": "Onde moram — cascata geográfica",
+            "subtitle": "Clique para descer de " + " → ".join(levels).lower() + ". Cada nível mostra volume e percentual dentro do nível acima.",
+            "levels": levels, "data": build(frame, 0), "valueFormat": "int",
+        })
+
+    if bairro is not None:
+        vc = bairro.replace("", pd.NA).dropna().value_counts()
+        if len(vc):
+            charts.append({
+                "id": "dist_bairro_top", "type": "bar", "title": "Bairros que mais compram",
+                "subtitle": f"Top 15 de {len(vc)} bairros presentes na base — concentração de demanda por região",
+                "data": _with_pct([{"name": str(k)[:40], "value": int(v)} for k, v in vc.head(15).items()]),
+                "valueFormat": "int",
+            })
+            kpis.append({
+                "label": "Bairro que mais compra", "value": int(vc.iloc[0]), "format": "int", "icon": "map-pin", "tone": "cyan",
+                "hint": f"{str(vc.index[0])[:32]} · {round(100 * int(vc.iloc[0]) / int(vc.sum()), 1)}% da base".replace(".", ","),
+            })
+            kpis.append({
+                "label": "Bairros diferentes na base", "value": int(len(vc)), "format": "int", "icon": "map-pin", "tone": "yellow",
+                "hint": f"os 5 maiores concentram {round(100 * int(vc.head(5).sum()) / int(vc.sum()), 1)}%".replace(".", ","),
+            })
+
+    if cep_series is not None:
+        digits = cep_series.map(_cep_digits).dropna()
+        if len(digits):
+            kpis.append({
+                "label": "CEPs válidos no cadastro", "value": int(len(digits)), "format": "int", "icon": "map-pin", "tone": "cyan",
+                "hint": f"{round(100 * len(digits) / max(1, len(df)), 1)}% da base — o resto não permite geolocalizar".replace(".", ","),
+            })
+            micro = digits.str[:5].map(lambda p: f"{p[:5]}-xxx")
+            vc = micro.value_counts()
+            if len(vc) > 1:
+                charts.append({
+                    "id": "cep_micro", "type": "bar", "title": "Microrregiões postais (prefixo do CEP)",
+                    "subtitle": "Agrupamento por faixa de CEP — recorte mais fino que bairro, serve de raio para mídia geolocalizada",
+                    "data": _with_pct([{"name": str(k), "value": int(v)} for k, v in vc.head(15).items()]),
+                    "valueFormat": "int",
+                })
+
+
+EMAIL_PROVIDERS = {
+    "gmail.com": "Gmail", "hotmail.com": "Hotmail", "outlook.com": "Outlook", "live.com": "Outlook",
+    "yahoo.com.br": "Yahoo", "yahoo.com": "Yahoo", "icloud.com": "iCloud", "me.com": "iCloud",
+    "bol.com.br": "BOL", "uol.com.br": "UOL", "terra.com.br": "Terra", "globo.com": "Globo",
+}
+
+STREET_TYPES = [
+    ("condom", "Condomínio"), ("residencial", "Residencial fechado"), ("avenida", "Avenida"), ("av.", "Avenida"),
+    ("alameda", "Alameda"), ("travessa", "Travessa"), ("rodovia", "Rodovia"), ("praça", "Praça"),
+    ("quadra", "Quadra / lote"), ("qd", "Quadra / lote"), ("rua", "Rua"),
+]
+
+
+def _derived_charts(df: pd.DataFrame, by_canon: Dict[str, Any], profiles: List[Dict[str, Any]], kpis: List, charts: List) -> None:
+    """Colunas que pareciam inúteis viram leitura: e-mail revela perfil digital,
+    endereço revela padrão urbano, nascimento revela geração."""
+    email_p = by_canon.get("email")
+    if email_p and email_p["key"] in df.columns:
+        mails = df[email_p["key"]].dropna().astype(str).str.lower().str.strip()
+        mails = mails[mails.str.contains("@")]
+        if len(mails):
+            domains = mails.str.split("@").str[-1]
+            kinds = domains.map(lambda d: EMAIL_PROVIDERS.get(d, "Domínio próprio / corporativo"))
+            vc = kinds.value_counts()
+            charts.append({
+                "id": "email_provider", "type": "pie" if len(vc) <= 6 else "bar", "title": "Perfil digital pelo e-mail",
+                "subtitle": "Provedor usado por cada comprador — domínio próprio indica empresário e investidor; Hotmail e BOL indicam faixa etária mais alta",
+                "data": _with_pct([{"name": str(k), "value": int(v)} for k, v in vc.items()]), "valueFormat": "int",
+            })
+            kpis.append({
+                "label": "E-mails no cadastro", "value": int(len(mails)), "format": "int", "icon": "database", "tone": "cyan",
+                "hint": f"{round(100 * len(mails) / max(1, len(df)), 1)}% da base é contatável por e-mail".replace(".", ","),
+            })
+
+    end_p = by_canon.get("endereco")
+    if end_p and end_p["key"] in df.columns:
+        ends = df[end_p["key"]].dropna().astype(str).str.lower()
+        if len(ends):
+            def kind(v):
+                for needle, label in STREET_TYPES:
+                    if needle in v:
+                        return label
+                return "Outros"
+            vc = ends.map(kind).value_counts()
+            if len(vc) > 1:
+                charts.append({
+                    "id": "logradouro_tipo", "type": "pie" if len(vc) <= 6 else "bar", "title": "Padrão urbano do endereço atual",
+                    "subtitle": "Tipo de logradouro onde o comprador mora hoje — quem sai de condomínio fechado compra por motivos diferentes de quem sai de rua aberta",
+                    "data": _with_pct([{"name": str(k), "value": int(v)} for k, v in vc.items()]), "valueFormat": "int",
+                })
+
+    # Geração: pela data de nascimento ou, na falta dela, pela idade.
+    nasc_p = by_canon.get("nascimento")
+    years = None
+    if nasc_p and nasc_p["key"] in df.columns:
+        dates = pd.to_datetime(df[nasc_p["key"]], errors="coerce", dayfirst=True, format="mixed")
+        if dates.notna().any():
+            years = dates.dt.year.dropna()
+    if years is None:
+        idade_p = by_canon.get("idade")
+        if idade_p and idade_p["key"] in df.columns:
+            ages = _to_number(df[idade_p["key"]]).dropna()
+            if len(ages):
+                years = (datetime.now(timezone.utc).year - ages).round()
+    if years is not None and len(years):
+        bands = [(1900, 1945, "Silenciosa (até 1945)"), (1946, 1964, "Baby Boomer (1946–64)"),
+                 (1965, 1980, "Geração X (1965–80)"), (1981, 1996, "Millennial (1981–96)"),
+                 (1997, 2012, "Geração Z (1997–2012)"), (2013, 2100, "Geração Alpha (2013+)")]
+        data = [{"name": lbl, "value": int(((years >= lo) & (years <= hi)).sum())} for lo, hi, lbl in bands]
+        data = [d for d in data if d["value"]]
+        if data:
+            charts.append({
+                "id": "geracao", "type": "bar", "title": "Geração dos compradores",
+                "subtitle": "Recorte geracional — é por aqui que as tendências de comportamento (WGSN) encostam nos seus dados",
+                "data": _with_pct(data), "valueFormat": "int",
+            })
+
+    # Cobertura: o quanto cada coluna está realmente preenchida.
+    coverage = [{"name": p["label"][:28], "value": int(p.get("filled", 0))} for p in profiles if p["kind"] != "empty"]
+    if len(coverage) >= 3:
+        coverage.sort(key=lambda d: d["value"])
+        charts.append({
+            "id": "cobertura_dados", "type": "bar", "title": "Cobertura dos dados por coluna",
+            "subtitle": "Percentual preenchido de cada campo — coluna vazia é insight que você está deixando na mesa",
+            "data": [{**d, "pct": d["value"]} for d in coverage], "valueFormat": "percent", "pctMode": "index",
+        })
 
 
 def _buyer_deep_dive(df: pd.DataFrame, by_canon: Dict[str, Any], kpis: List, charts: List) -> None:
@@ -706,17 +917,26 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
                 "valueFormat": "currency",
             })
 
+    # Geografia em cascata (estado → cidade → bairro) antes das distribuições
+    # simples, para o loop não repetir a mesma história em três gráficos.
+    _geo_cascade(df, by_canon, kpis, charts)
+
     for p in profiles:
-        if p["kind"] != "category" or p.get("unique", 0) < 2:
+        if p["kind"] not in ("category", "category_wide") or p.get("unique", 0) < 2:
             continue
         if p.get("canonical") in IDENTIFIERS:
             continue
-        data = _dist(df, p["key"])
+        # O cascateamento geográfico já conta essa história melhor.
+        if p.get("canonical") in ("bairro", "cidade", "estado") and any(c["id"] == "geo_cascade" for c in charts):
+            continue
+        wide = p["kind"] == "category_wide"
+        data = _dist(df, p["key"], 15 if wide else 12)
         if not data:
             continue
         chart_type = "pie" if p.get("unique", 0) <= 6 else "bar"
         charts.append({
-            "id": f"dist_{p['key']}", "type": chart_type, "title": p["label"],
+            "id": f"dist_{p['key']}", "type": chart_type,
+            "title": f"Top 15 · {p['label']}" if wide else p["label"],
             "subtitle": f"Distribuição · {p['unique']} valores distintos · {p['filled']}% preenchido",
             "data": data, "valueFormat": "int", "canonical": p.get("canonical", ""),
         })
@@ -766,6 +986,10 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
 
     if module == "compradores":
         _buyer_deep_dive(df, by_canon, kpis, charts)
+
+    # Derivações que transformam coluna "inútil" em leitura (e-mail, endereço,
+    # nascimento, cobertura). Vale para todos os módulos.
+    _derived_charts(df, by_canon, profiles, kpis, charts)
 
     missing = []
     present_labels = {_slug(c["label"]) for c in columns} | {p.get("canonical") for p in profiles}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { Building2, Plus, X, Pencil, Trash2, Loader2, ChevronDown, Layers } from "lucide-react";
+import { Building2, Plus, X, Pencil, Trash2, Loader2 } from "lucide-react";
 import { clientApi } from "../../lib/api";
 
 const STAGE_LABEL = {
@@ -20,7 +20,6 @@ const EMPTY = { name: "", type: "Vertical Residencial", stage: "lancamento", cit
  * troca a plataforma inteira de contexto.
  */
 export default function ProductSwitcher({ products, productId, onSelect, onChanged, loading }) {
-  const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -31,7 +30,6 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
     return () => window.removeEventListener("keydown", onKey);
   }, [form]);
 
-  const active = products.find((p) => p.id === productId);
 
   const save = async () => {
     if (!form.name?.trim()) return toast.error("Dê um nome ao produto.");
@@ -66,83 +64,86 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
 
   return (
     <div className="relative" data-testid="product-switcher">
-      <div className="border border-white/10 rounded-2xl bg-[#121212] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-accent-orange/10 border border-accent-orange/30 grid place-items-center shrink-0">
-            <Building2 className="w-5 h-5 text-accent-orange" />
-          </div>
-          <div className="min-w-0 flex-1 basis-[60%]">
-            <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Produto em análise</div>
-            {loading ? (
-              <div className="h-6 w-48 mt-1 rounded bg-white/5 animate-pulse" />
-            ) : active ? (
-              <button onClick={() => setOpen((s) => !s)} data-testid="product-switcher-toggle"
-                className="flex items-center gap-2 group">
-                <span className="font-display text-lg sm:text-xl text-white tracking-tight">{active.name}</span>
-                <ChevronDown className={`w-4 h-4 text-neutral-400 group-hover:text-accent-orange transition-transform ${open ? "rotate-180" : ""}`} />
-              </button>
-            ) : (
-              <div className="font-display text-lg text-neutral-400">Nenhum produto definido</div>
-            )}
-            {active && (
-              <div className="text-[11px] text-neutral-500 flex flex-wrap gap-x-2 mt-0.5">
-                {active.type && <span>{active.type}</span>}
-                {active.stage && <><span>·</span><span>{STAGE_LABEL[active.stage] || active.stage}</span></>}
-                {active.city && <><span>·</span><span>{active.city}</span></>}
-                {active.typologies && <><span>·</span><span>{active.typologies}</span></>}
-                {active.vgv ? <><span>·</span><span>VGV {active.vgv}</span></> : null}
-                <span>·</span>
-                <span className="text-accent-yellow">{active.sources || 0} fonte(s) ativa(s)</span>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center gap-2 basis-full sm:basis-auto justify-end">
-            {active && (
-              <button onClick={() => setForm({ ...EMPTY, ...active })} data-testid="product-edit"
-                className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5" title="Editar produto">
-                <Pencil className="w-4 h-4" />
-              </button>
-            )}
-            <button onClick={() => setForm({ ...EMPTY })} data-testid="product-new"
-              className="text-[11px] font-bold bg-accent-orange text-black px-3.5 py-2 rounded-full flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5" /> Novo produto
-            </button>
-          </div>
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-center gap-2">
+          <Building2 className="w-3.5 h-3.5 text-accent-orange" />
+          <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-400">
+            Produtos {products.length > 0 && <span className="text-neutral-600">· {products.length} cadastrado(s)</span>}
+          </span>
         </div>
+        <button onClick={() => setForm({ ...EMPTY })} data-testid="product-new"
+          className="text-[11px] font-bold bg-accent-orange text-black px-3.5 py-2 rounded-full flex items-center gap-1.5">
+          <Plus className="w-3.5 h-3.5" /> Novo produto
+        </button>
+      </div>
 
-        <AnimatePresence>
-          {open && products.length > 0 && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden" data-testid="product-list">
-              <div className="mt-4 pt-4 border-t border-white/8 grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {products.map((p) => (
-                  <div key={p.id}
-                    className={`border rounded-xl p-3 transition-all ${p.id === productId ? "border-accent-orange/60 bg-accent-orange/[0.07]" : "border-white/10 bg-white/[0.02] hover:border-white/30"}`}>
-                    <button onClick={() => { onSelect(p.id); setOpen(false); }} data-testid={`product-select-${p.id}`}
-                      className="text-left w-full">
-                      <div className="flex items-center gap-2">
-                        <Layers className={`w-3.5 h-3.5 shrink-0 ${p.id === productId ? "text-accent-orange" : "text-neutral-500"}`} />
-                        <span className="text-sm font-semibold text-white truncate">{p.name}</span>
-                      </div>
-                      <div className="text-[10px] font-mono text-neutral-500 mt-1">
-                        {[p.type, STAGE_LABEL[p.stage]].filter(Boolean).join(" · ") || "produto"} · {p.sources || 0} fonte(s) · {p.research || 0} pesquisa(s)
-                      </div>
-                    </button>
-                    <div className="flex gap-1 mt-2">
-                      <button onClick={() => setForm({ ...EMPTY, ...p })} data-testid={`product-edit-${p.id}`}
-                        className="text-[10px] text-neutral-400 hover:text-accent-yellow px-1.5 py-1">Editar</button>
-                      <button onClick={() => remove(p)} data-testid={`product-remove-${p.id}`}
-                        className="text-[10px] text-neutral-400 hover:text-rose-400 px-1.5 py-1 flex items-center gap-1">
-                        <Trash2 className="w-3 h-3" /> Remover
-                      </button>
+      {loading ? (
+        <div className="space-y-2">{[0, 1].map((i) => <div key={i} className="h-20 rounded-2xl bg-white/[0.04] animate-pulse" />)}</div>
+      ) : (
+        <div className="space-y-2" data-testid="product-list">
+          {products.map((p, i) => {
+            const on = p.id === productId;
+            return (
+              <motion.div key={p.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.04 }}
+                onClick={() => onSelect(p.id)}
+                data-testid={`product-select-${p.id}`}
+                className={`group cursor-pointer border rounded-2xl p-4 transition-all ${
+                  on ? "border-accent-orange bg-accent-orange/[0.08] shadow-[0_0_0_1px_rgba(255,94,0,0.25)]"
+                     : "border-white/10 bg-[#121212] hover:border-white/30"
+                }`}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 border ${
+                    on ? "bg-accent-orange/15 border-accent-orange/40" : "bg-white/[0.03] border-white/10"
+                  }`}>
+                    <Building2 className={`w-4 h-4 ${on ? "text-accent-orange" : "text-neutral-500"}`} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className={`font-display text-base sm:text-lg tracking-tight truncate ${on ? "text-white" : "text-neutral-300"}`}>
+                        {p.name}
+                      </span>
+                      {on && (
+                        <span className="text-[9px] font-bold uppercase tracking-widest bg-accent-orange text-black px-2 py-0.5 rounded-full shrink-0">
+                          em análise
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 flex flex-wrap gap-x-2 mt-0.5">
+                      {p.type && <span>{p.type}</span>}
+                      {p.stage && <><span>·</span><span>{STAGE_LABEL[p.stage] || p.stage}</span></>}
+                      {p.city && <><span>·</span><span>{p.city}</span></>}
+                      {p.typologies && <><span>·</span><span>{p.typologies}</span></>}
+                      {p.vgv ? <><span>·</span><span>VGV {p.vgv}</span></> : null}
+                      <span>·</span>
+                      <span className={on ? "text-accent-yellow" : "text-neutral-500"}>
+                        {p.sources || 0} fonte(s) · {p.research || 0} pesquisa(s)
+                      </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </motion.div>
+                  <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button onClick={(e) => { e.stopPropagation(); setForm({ ...EMPTY, ...p }); }}
+                      data-testid={`product-edit-${p.id}`} title="Editar produto"
+                      className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); remove(p); }}
+                      data-testid={`product-remove-${p.id}`} title="Remover produto"
+                      className="p-2 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-white/5">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+          {!products.length && (
+            <div className="border border-dashed border-white/15 rounded-2xl p-6 text-center">
+              <div className="text-sm text-neutral-400">Nenhum produto cadastrado ainda.</div>
+            </div>
           )}
-        </AnimatePresence>
-      </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {form && (

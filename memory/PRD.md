@@ -681,3 +681,14 @@ Audiência impactada · Leads totais captados · Leads enviados ao CRM · Leads 
 - P1: anos novos de WGSN (2029+) entrando pelo próprio PDF do relatório.
 - P2: OCR para PDFs digitalizados.
 - P2: comparar dois produtos lado a lado no mesmo funil.
+
+### Correção 07/12/2026 (tarde) — dinamismo real dos gráficos + cascata geográfica
+Reclamação procedente: a planilha tinha SETOR, CEP, ENDEREÇO e E-MAIL e nenhum gráfico saía deles (10 gráficos em compradores). Causas: (a) coluna com muitos valores distintos virava `kind="text"` e era descartada — SETOR tinha 112 bairros em 164 linhas; (b) `cep`, `endereco` e `email` estavam na lista de identificadores ignorados.
+- `_profile_column`: novo tipo `category_wide` (texto que se repete vira Top 15 em vez de ser jogado fora).
+- `_geo_cascade()`: cascata **Estado → Cidade → Bairro/Setor** (novo tipo de gráfico `cascade`, drill-down clicável com volume e % dentro do nível acima), Top 15 de bairros, microrregiões por prefixo de CEP, KPIs de bairro líder, nº de bairros, concentração dos 5 maiores e CEPs válidos. Tabela pública de faixas de CEP por UF (`CEP_RANGES`) infere o estado pelo número e cruza com a UF declarada → KPI **"Cadastros com UF divergente do CEP"**.
+- `_derived_charts()`: e-mail vira perfil digital (provedor × domínio próprio), endereço vira padrão urbano (condomínio/avenida/quadra-lote), nascimento ou idade vira **geração** (Boomer, X, Millennial, Z — ponte direta com WGSN) e toda base ganha o gráfico de **cobertura por coluna**.
+- Frontend: `components/intel/CascadeChart.jsx` com breadcrumb, barras proporcionais e voltar nível.
+- Resultado medido: compradores foi de 10 → **15 gráficos** e de 3 → 8 KPIs; cascata GO (159 · 97%) → Goiânia (77 · 48,4%) → 40 bairros. Leads e visitas também ganharam perfil de e-mail e cobertura.
+
+### Ajuste 07/12/2026 — produtos empilhados
+O seletor de produto deixou de ser dropdown: agora são **boxes empilhados** sempre visíveis, o selecionado com selo "em análise", e o clique troca dashboard, funil, insights e pesquisas inteiros. Editar/remover aparecem no hover de cada box.

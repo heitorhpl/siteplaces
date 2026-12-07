@@ -6,11 +6,12 @@ import {
 } from "recharts";
 import {
   Database, Banknote, TrendingUp, User, Wallet, Star, Clock, Megaphone,
-  Target, Percent, Calculator, Home, AlertTriangle, Columns3,
+  Target, Percent, Calculator, Home, AlertTriangle, Columns3, MapPin,
 } from "lucide-react";
 import { fmt, fmtFull, TONES, CHART_COLORS } from "./format";
+import CascadeChart from "./CascadeChart";
 
-const ICONS = { database: Database, banknote: Banknote, "trending-up": TrendingUp, user: User, wallet: Wallet, star: Star, clock: Clock, megaphone: Megaphone, target: Target, percent: Percent, calculator: Calculator, home: Home };
+const ICONS = { database: Database, banknote: Banknote, "trending-up": TrendingUp, user: User, wallet: Wallet, star: Star, clock: Clock, megaphone: Megaphone, target: Target, percent: Percent, calculator: Calculator, home: Home, "map-pin": MapPin };
 
 function KpiCard({ kpi, i }) {
   const tone = TONES[kpi.tone] || TONES.orange;
@@ -61,7 +62,7 @@ function ChartCard({ chart, i }) {
   const [hidden, setHidden] = useState([]);
   const data = (chart.data || []).filter((d) => !hidden.includes(d.name));
   const toggle = (name) => setHidden((h) => (h.includes(name) ? h.filter((x) => x !== name) : [...h, name]));
-  const isWide = chart.type === "area" || (chart.data || []).length > 6;
+  const isWide = chart.type === "area" || chart.type === "cascade" || (chart.data || []).length > 6;
 
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05 }}
@@ -72,6 +73,9 @@ function ChartCard({ chart, i }) {
         <h3 className="font-display text-base sm:text-lg text-white tracking-tight">{chart.title}</h3>
         {chart.subtitle && <p className="text-[11px] text-neutral-500 mt-0.5">{chart.subtitle}</p>}
       </div>
+      {chart.type === "cascade" ? (
+        <CascadeChart chart={chart} />
+      ) : (
       <div className="h-[260px] sm:h-[290px]">
         <ResponsiveContainer width="100%" height="100%">
           {chart.type === "area" ? (
@@ -120,6 +124,7 @@ function ChartCard({ chart, i }) {
           )}
         </ResponsiveContainer>
       </div>
+      )}
       {hidden.length > 0 && (
         <button onClick={() => setHidden([])} className="text-[10px] text-accent-yellow mt-2 uppercase tracking-widest">Mostrar todos</button>
       )}
