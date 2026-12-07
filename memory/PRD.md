@@ -633,3 +633,51 @@ Cada etapa lista as fontes que aceita (Meta Ads, Google Ads, TikTok, Órulo/ZAP/
 - P1: conexão direta Meta Ads / Google Ads e CRM/ERP (depende de credencial por cliente).
 - P1: provedor pago de dados por CPF (depende de contrato do cliente).
 - P2: OCR para PDFs digitalizados (hoje exige PDF com texto).
+
+---
+
+## Rodada 07/12/2026 — Produto como eixo, tendências WGSN e Publicações Exclusivas
+
+### 1. Produto (empreendimento) define tudo — `backend/products.py`
+Cada cliente tem N produtos e **toda** a Inteligência passou a ser escopada por `product_id`: pool de arquivos, dashboards, funil, insights, pesquisas e tendências. Reaproveita a coleção já existente do CMS (`cms_client_products`), então o funil fica amarrado ao empreendimento real de Projetos/Documentos.
+- Rotas: `GET/POST/PATCH/DELETE /api/client/intel/products`, `GET /intel/products/stages`, admin `GET /admin/intel/{client_id}/products`.
+- `ensure_default_product()` migra o que foi enviado antes do escopo existir (cria "Carteira geral" se o cliente não tiver produto) — nenhum arquivo antigo some.
+- Remover produto é soft delete e tira os arquivos do cálculo, sem apagar nada.
+- Frontend: `lib/products.js` (hook `useProducts`, produto ativo persistido em localStorage), `components/intel/ProductSwitcher.jsx` (troca, cria e edita produto), interceptor em `lib/api.js` que injeta `product_id` em `/intel`, `/research` e `/trends`.
+- Sem produto, a Inteligência mostra estado vazio pedindo para definir o primeiro.
+
+### 2. PDF onde antes só entrava planilha
+`POST /intel/{module}/upload` aceita `.pdf`: vira fonte `kind="pdf"`, texto extraído com `pypdf` em `ci_docs_text`, aparece no pool como "documento · lido pela IA" e entra no contexto dos insights (`documentos_anexos`) sem poluir as tabelas. Vale também no upload da equipe Places (`/admin/intel/{client}/{module}/upload`, agora com `product_id` obrigatório).
+
+### 3. Tendências WGSN — `backend/trends.py` + `pages/Tendencias.jsx`
+Catálogo curado por ano a partir do Future Consumer da WGSN, com tese do ano, contextualização imobiliária e, por perfil, drivers e "o que muda no seu produto":
+- **2027**: Privacy Keepers · Conventionalists · New Independents · Energisers.
+- **2028**: The Restorers · The Ascendants · The Keepers · The Challengers.
+`POST /trends/cross` cruza as tendências escolhidas com o funil real do produto via GPT-6 Luna e devolve headline, contexto de mercado, **alinhamentos e tensões com evidência numérica do cliente**, insights, movimentos de produto/discurso/mídia, watchlist e lacunas de dados. Cache por fingerprint em `ci_trend_readings`.
+
+### 4. Pesquisas externas com metodologia explícita
+`KNOWN_SOURCES` agora traz Brain (quali-quant), Data Store (quantitativa), Core (quali com levantamento de mercado), **Talkie (quali e cultural)**, WGSN (tendências) e Outra — a metodologia aparece no chip e vai no prompt, para a leitura respeitar a natureza do estudo (não tratar percentual de amostra qualitativa como estatística).
+
+### 5. Publicações Exclusivas — `backend/publications.py` + `pages/Publicacoes.jsx`
+A Places publica PDFs para todos os clientes ou para um específico (CMS: `/admin/publications`, página `PublicationsEditor.jsx`). O cliente vê a listagem com selo "novo", **badge de não lidas no menu** e aviso (toast "Ver agora") ao logar. Leitura marcada no download. Rotas: `/publications`, `/publications/unread`, `/publications/{id}/read|download`.
+
+### 6. Mais indicadores no Dashboard Geral, sempre com número e percentual
+Audiência impactada · Leads totais captados · Leads enviados ao CRM · Leads que agendaram visita · Leads convertidos em venda · Ticket médio de venda · VGV realizado · Investimento em mídia · CPL · Custo por visita · CAC · ROAS. Cada KPI carrega `hint` com a leitura percentual sobre a etapa anterior — e **omite o percentual quando as bases são de períodos diferentes** em vez de mostrar número acima de 100%. No módulo, marcos do próprio arquivo viram KPI (enviado ao CRM, agendou visita, compareceu) com número e % da base. Sinônimos novos de coluna: `crm_enviado`, `agendou_visita`, `lead_convertido`.
+
+### 7. Correção global de estilo
+`accent-orange` e `accent-yellow` não existiam como cores do Tailwind, então todo botão `bg-gradient-to-r from-accent-orange to-accent-yellow` (18 arquivos, incluindo DEMANDAR e Hector) renderizava transparente. Adicionadas em `tailwind.config.js`.
+
+### Validação (preview, 07/12/2026)
+- `/intel/products` devolve os produtos com contagem de fontes; migração atribuiu as 3 fontes legadas ao Aurora Bueno.
+- Escopo conferido: Aurora (compradores 164 / leads 420 / visitas 138) vs Serena Villas Marista vazio em todos os módulos.
+- Upload de PDF: `kind=pdf`, 1.379 caracteres, aparece em `dashboard.docs`.
+- `POST /trends/cross` (2028): 3 alinhamentos, 3 tensões, 6 insights citando números reais ("conversão de 9,5% entre 420 leads", "parcela alta em 24 de 103 visitas").
+- Insights de compradores: 6 itens com o PDF de apoio no contexto.
+- Testing agent (iteration_36): todos os fluxos de UI passaram em desktop e mobile; apontamentos de UI corrigidos nesta rodada (gradiente, contagem de fontes após upload, layout mobile do seletor, percentual acima de 100%, copy da Leitura de Pesquisa).
+
+### Backlog atualizado
+- P1: conexão direta Meta Ads / Google Ads e CRM/ERP por cliente (depende de credencial).
+- P1: provedor pago de dados por CPF (Serasa, BigData Corp, Assertiva).
+- P1: anos novos de WGSN (2029+) entrando pelo próprio PDF do relatório.
+- P2: OCR para PDFs digitalizados.
+- P2: comparar dois produtos lado a lado no mesmo funil.

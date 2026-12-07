@@ -246,7 +246,7 @@ export default function Inteligencia() {
       ) : (
         <>
           <SourcePool module={tab} label={current.label} sources={sources} loading={loading}
-            recommended={guide} onChanged={() => loadModule(tab, true)} />
+            recommended={guide} onChanged={() => { loadModule(tab, true); reloadProducts(); }} />
 
           {refreshing && (
             <div className="flex items-center gap-2 text-xs text-accent-yellow" data-testid="intel-refreshing">

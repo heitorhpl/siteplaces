@@ -25,7 +25,7 @@ export function getActiveProduct() {
 }
 
 clientApi.interceptors.request.use((config) => {
-  if (activeProductId && /\/(intel|research|trends)\//.test(config.url || "")) {
+  if (activeProductId && /\/(intel|research|trends)(\/|$|\?)/.test(config.url || "")) {
     config.params = { product_id: activeProductId, ...(config.params || {}) };
   }
   return config;

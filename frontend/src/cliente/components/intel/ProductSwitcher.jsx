@@ -71,7 +71,7 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
           <div className="w-10 h-10 rounded-xl bg-accent-orange/10 border border-accent-orange/30 grid place-items-center shrink-0">
             <Building2 className="w-5 h-5 text-accent-orange" />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[60%]">
             <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Produto em análise</div>
             {loading ? (
               <div className="h-6 w-48 mt-1 rounded bg-white/5 animate-pulse" />
@@ -86,7 +86,8 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
             )}
             {active && (
               <div className="text-[11px] text-neutral-500 flex flex-wrap gap-x-2 mt-0.5">
-                <span>{STAGE_LABEL[active.stage] || active.type || "Empreendimento"}</span>
+                {active.type && <span>{active.type}</span>}
+                {active.stage && <><span>·</span><span>{STAGE_LABEL[active.stage] || active.stage}</span></>}
                 {active.city && <><span>·</span><span>{active.city}</span></>}
                 {active.typologies && <><span>·</span><span>{active.typologies}</span></>}
                 {active.vgv ? <><span>·</span><span>VGV {active.vgv}</span></> : null}
@@ -95,7 +96,7 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 basis-full sm:basis-auto justify-end">
             {active && (
               <button onClick={() => setForm({ ...EMPTY, ...active })} data-testid="product-edit"
                 className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5" title="Editar produto">
@@ -124,7 +125,7 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
                         <span className="text-sm font-semibold text-white truncate">{p.name}</span>
                       </div>
                       <div className="text-[10px] font-mono text-neutral-500 mt-1">
-                        {STAGE_LABEL[p.stage] || p.type || "produto"} · {p.sources || 0} fonte(s) · {p.research || 0} pesquisa(s)
+                        {[p.type, STAGE_LABEL[p.stage]].filter(Boolean).join(" · ") || "produto"} · {p.sources || 0} fonte(s) · {p.research || 0} pesquisa(s)
                       </div>
                     </button>
                     <div className="flex gap-1 mt-2">

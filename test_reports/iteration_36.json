@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend E2E (Playwright, desktop 1920x800 + mobile 390x844) of Área do Cliente Inteligência round: login, ProductSwitcher (list/select/create/edit/delete), per-product scoping (Aurora with data vs Serena empty, also on Leitura de Pesquisa), Dashboard Geral KPIs with number + percent hint, PDF + CSV upload in Compradores pool, toggle/remove sources, research origins incl. Talkie with methodology hints, WGSN 2027/2028 (thesis, 4 profiles, 'O que muda no seu produto', toggles, real AI cross ~30s), Publicações (novo badge, toast, download clears novo + badge, persists after reload), regression of Visão Geral/Projetos/Documentos/Financeiro/Acompanhamento/Demandas, mobile drawer navigation. All functional flows PASS. Main problem: every button using Tailwind gradient classes from-accent-orange/to-accent-yellow renders with NO background (transparent, black text on black) because accent-orange/accent-yellow are not Tailwind colors — affects product-save, trends-cross-btn, publicacao-download, research-export-pdf, floating-demandar and hector-toggle on all client pages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Gradient buttons (global)", "issue": "Classes bg-gradient-to-r from-accent-orange to-accent-yellow generate nothing (tailwind.config.js has no accent-orange/accent-yellow colors; only .bg-accent-orange exists as plain CSS in index.css). Computed style: backgroundImage none, backgroundColor transparent, color black -> button text practically invisible. Seen on 'Criar produto'/'Salvar alterações', 'Cruzar com os meus dados'/'Refazer o cruzamento', 'Baixar PDF' (publicações), 'PDF da leitura', floating DEMANDAR and Hector buttons (these last two look like ghost text overlapping content on mobile). 18 files use it (grep from-accent-orange).", "selector": "[data-testid=product-save], [data-testid=trends-cross-btn], [data-testid^=publicacao-download-], [data-testid=research-export-pdf], [data-testid=floating-demandar], [data-testid=hector-toggle]", "priority": "HIGH"},
+      {"component": "ProductSwitcher source count", "issue": "'N fonte(s) ativa(s)' in header and 'N fonte(s)' in product list are not refreshed after upload/toggle/remove in SourcePool: TEST product kept showing 0 fonte(s) with 2 active files. SourcePool onChanged only reloads the module, not the products list.", "selector": "[data-testid=product-switcher]", "priority": "MEDIUM"},
+      {"component": "ProductSwitcher subtitle", "issue": "Subtitle shows STAGE_LABEL[stage] || type, so when stage is set the product type is never shown (edited type 'Horizontal' not visible; Aurora shows type only because it has no stage).", "selector": "[data-testid=product-switcher]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Inteligência/Tendências/Leitura – mobile 390px", "issues": ["ProductSwitcher row: name block is flex-1 min-w-0 next to edit + 'Novo produto' buttons without wrapping, so 'Residencial Aurora Bueno' breaks one word per line and metadata stacks into a narrow column; put buttons on their own row on small screens (e.g. basis-full sm:basis-auto)."]},
+      {"screen": "Inteligência Dashboard Geral", "issues": ["KPI 'Leads convertidos em venda' = 164 with hint '39,0% dos leads do CRM e 118,8% das visitas' — percent >100% is confusing (buyers file count vs 40 CRM conversions / 35 visit conversions). The AI trend reading itself points out this inconsistency; consider capping/annotating or using CRM conversions."]},
+      {"screen": "Leitura de Pesquisa header", "issues": ["Intro copy lists 'Brain, Data Store, Core ou estudo interno' but not Talkie/WGSN which are now origins."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add colors to tailwind.config.js theme.extend.colors: 'accent-orange': '#FF5E00', 'accent-yellow': '#D4FF00' (or nest orange/yellow under accent) so all from-/to-accent-* gradient buttons render; verify product-save, trends-cross-btn, publicacao-download, floating-demandar, hector-toggle",
+    "Reload products (useProducts.reload) after SourcePool upload/toggle/remove so the fonte(s) ativa(s) count updates",
+    "Fix ProductSwitcher layout on mobile (wrap action buttons below the name)",
+    "Show both type and stage in ProductSwitcher subtitle",
+    "Review 'Leads convertidos em venda' percent >100% and add Talkie/WGSN to Leitura de Pesquisa intro copy"
+  ],
+  "critical_code_review_comments": [
+    "api.js interceptor regex /\\/(intel|research|trends)\\// requires trailing slash; a future call like clientApi.get('/trends') would silently miss product_id",
+    "Mobile drawer NavLinks and close button had no data-testid (added by tester)"
+  ],
+  "updated_files": ["/app/frontend/src/cliente/Layout.jsx (added data-testid mobile-<testid> on mobile drawer links and cliente-mobile-menu-close)"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~90% functional flows pass; 1 HIGH visual bug affecting several CTAs"},
+  "seed_data_creation": "Created product TEST_Produto QA (prod_ff24da35545c) with 2 sources (TEST_compradores.csv, TEST_doc.pdf) — sources removed and product deleted via UI. Side effect on seed state: publication a6ddecda-a01b-4eea-b9a4-9fc670219846 ('Panorama do mercado imobiliário — 4º trimestre') is now marked read for cliente.demo (download was the feature under test); a new WGSN 2027 cross reading was generated for Aurora (2028 reading regenerated).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login cliente.demo@places.com.br / Demo@2026. Products: Aurora prod_12198b2bf40b (data), Serena prod_1943bf2c8d97 (empty). Active product persisted in localStorage places_active_product. Publication now read for demo user, so to retest badge/novo a new publication or read reset is needed. Mobile drawer links: data-testid mobile-cliente-nav-*. Retest gradient buttons visibility after tailwind fix (check getComputedStyle backgroundImage != none)."
+}

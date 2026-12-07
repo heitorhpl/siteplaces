@@ -13,6 +13,8 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        'accent-orange': '#FF5E00',
+        'accent-yellow': '#D4FF00',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

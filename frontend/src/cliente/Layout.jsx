@@ -209,14 +209,14 @@ export default function ClientLayout() {
           <motion.div initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} className="lg:hidden fixed inset-y-0 left-0 w-72 bg-black z-40 border-r border-white/5 p-4">
             <div className="flex justify-between items-center mb-6">
               <div className="font-display text-2xl">places<span className="text-accent-orange">.</span></div>
-              <button onClick={() => setMobileOpen(false)}><X className="w-5 h-5" /></button>
+              <button onClick={() => setMobileOpen(false)} data-testid="cliente-mobile-menu-close"><X className="w-5 h-5" /></button>
             </div>
             <nav className="space-y-1">
               {GROUPS.map((g) => (
                 <div key={g.group} className="mb-2">
                   <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
                   {g.items.map((n) => (
-                    <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)}
+                    <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)} data-testid={`mobile-${n.testid}`}
                       className={({ isActive }) => `flex items-center gap-2.5 px-3 py-3 text-sm rounded-lg ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
                       <n.icon className="w-4 h-4" /> <span className="flex-1">{n.label}</span>
                       {n.badge === "publications" && unreadPubs > 0 && (

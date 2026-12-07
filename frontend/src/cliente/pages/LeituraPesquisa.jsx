@@ -110,7 +110,8 @@ export default function LeituraPesquisa() {
           A leitura que a pesquisa não fez
         </h1>
         <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-3xl leading-relaxed">
-          Solte o PDF de uma pesquisa — Brain, Data Store, Core ou estudo interno — e a plataforma devolve mais do que um
+          Solte o PDF de uma pesquisa — Brain (quali-quant), Data Store (quantitativa), Core (quali com levantamento de
+          mercado), Talkie (quali e cultural), WGSN (tendências) ou estudo interno — e a plataforma devolve mais do que um
           resumo: metodologia e vieses, indicadores virando gráfico, contradições internas, oportunidades escondidas no
           dado, riscos subestimados e as perguntas que o estudo deveria ter feito.
         </p>

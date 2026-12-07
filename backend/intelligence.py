@@ -1227,7 +1227,12 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
                 ticket = float(k["value"] or 0)
 
         def pct(part, whole):
-            return f"{round(100 * part / whole, 1)}%".replace(".", ",") if whole else None
+            """Só devolve percentual quando a comparação faz sentido: base maior
+            que a parte. Acima disso, os arquivos são de períodos diferentes e o
+            número viraria mentira."""
+            if not whole or part > whole:
+                return None
+            return f"{round(100 * part / whole, 1)}%".replace(".", ",")
 
         K = out["kpis"].append
         leads_totais = (contatos or 0) + (leads or 0)
@@ -1245,8 +1250,12 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
             K({"label": "Leads que agendaram visita", "value": visitas, "format": "int", "icon": "home", "tone": "cyan",
                "hint": pct(visitas, leads) and f"{pct(visitas, leads)} dos leads do CRM agendaram"})
         if vendas:
+            conv_hint = " e ".join([h for h in (
+                pct(vendas, leads) and f"{pct(vendas, leads)} dos leads do CRM",
+                pct(vendas, visitas) and f"{pct(vendas, visitas)} das visitas",
+            ) if h]) or "arquivos de períodos diferentes — comparar com cautela"
             K({"label": "Leads convertidos em venda", "value": vendas, "format": "int", "icon": "trending-up", "tone": "emerald",
-               "hint": pct(vendas, leads) and f"{pct(vendas, leads)} dos leads do CRM e {pct(vendas, visitas)} das visitas"})
+               "hint": conv_hint})
         if ticket:
             K({"label": "Ticket médio de venda", "value": ticket, "format": "currency", "icon": "banknote", "tone": "yellow",
                "hint": "preço médio praticado nas vendas do período"})
