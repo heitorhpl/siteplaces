@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, FolderKanban, FileText, TrendingUp, GitBranch, Send,
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
-  Radar, LineChart, MapPin, MessageCircle, FolderArchive,
+  Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -14,6 +14,7 @@ import NPSModal from "./components/NPSModal";
 
 const BASE_NAV = [
   { to: "/cliente", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
+  { to: "/cliente/inteligencia", label: "Inteligência", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
   { to: "/cliente/projetos", label: "Projetos & Campanhas", icon: FolderKanban, testid: "cliente-nav-projetos" },
   { to: "/cliente/documentos", label: "Documentos", icon: FileText, testid: "cliente-nav-documentos" },
   { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },

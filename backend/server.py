@@ -1621,6 +1621,13 @@ _client_admin_router = _APIRouter(prefix="/api/admin")
 register_client_routes(db)
 register_admin_client_routes(_client_admin_router, db, get_current_admin)
 
+# ============ INTELIGÊNCIA (área do cliente) ============
+# Ingestão de planilhas → dashboard adaptativo → insights de IA (GPT-6 Luna).
+from client_area import make_get_current_client  # noqa
+from intelligence import register_intel_routes, register_intel_admin_routes  # noqa
+register_intel_routes(client_router, db, make_get_current_client(db), put_object, get_object)
+register_intel_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+
 
 # Extend KV_KEYS whitelist with client-area keys
 KV_KEYS.extend(["client_briefing_config", "client_integrations", "client_area_config", "careers_config", "history_timeline"])

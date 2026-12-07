@@ -529,3 +529,55 @@ Frontend: `LeadsRepository.jsx` com chips de origem + contadores, busca com debo
 - `/api/admin/all-leads` retornou 6 leads agrupados (`contato: 4, chatbot: 1, lp: 1`) com o campo customizado `empreendimento` preservado; CSV OK.
 - LP de teste: 12 logos importados do site, bot Marina visível acima do balão de WhatsApp, `wa.me/5562988887777?text=Ola%20da%20LP` correto.
 - CMS: painéis de WhatsApp/bot/exit-intent presentes, seletor com 12 marcas, Repositório de Leads com filtro por origem e detalhe expandido.
+
+## Iteração 40 (2026-12) — Área de Inteligência na Área do Cliente
+
+Decisões do usuário: Meta/Google Ads por upload agora (API depois) · todos os módulos de uma vez · cliente **e** equipe Places podem subir planilhas · IA = **GPT-6 Luna** (Universal Key) · planilha real de referência enviada (`BANANA MENINA - RELATORIO DE CLIENTES.xlsx`) · "dê um show em usabilidade".
+
+### Backend — `/app/backend/intelligence.py` (novo, ~700 linhas)
+Registrado em `server.py` via `register_intel_routes(client_router, db, make_get_current_client(db), put_object, get_object)` e `register_intel_admin_routes`.
+
+Coleções: `ci_sources` (pool de arquivos), `ci_rows` (linhas normalizadas), `ci_insights` (cache por fingerprint).
+
+- **Ingestão**: `.xlsx/.xls/.csv`, até 25MB, 50k linhas/arquivo. Arquivo original vai para o Emergent Object Storage (`places-cms/intel/{client_id}/{uuid}.ext`) → re-download byte a byte idêntico.
+- **Detecção de cabeçalho** (`_detect_header`): planilhas de CRM reais vêm com título e linha vazia antes dos cabeçalhos. Pontua as 12 primeiras linhas (texto curto + unicidade + preenchimento da linha seguinte − penalidade por profundidade). Calibrado com o arquivo real do usuário (cabeçalho na linha 3). `_tidy` descarta colunas vazias, "Unnamed" e colunas de numeração sequencial.
+- **Mapeamento semântico**: 28 campos canônicos com sinônimos (nome, documento, renda/salário, nascimento, estado_civil/DescEstCiv, bairro/setor, estado/uf, origem, convertido, motivo…). Fuzzy ordenado por tamanho de sinônimo, então "DATA DE NASCIMENTO" vira `nascimento` e não `data`. No arquivo real: 15/15 colunas mapeadas corretamente.
+- **Dashboard adaptativo** (`build_dashboard`): perfila cada coluna (numeric/date/category/text + % preenchido) e **gera** KPIs e gráficos conforme o que existe — série temporal por mês, distribuições (pizza até 6 valores, barra acima disso), ticket médio por segmento, faixa etária nomeada, histogramas. Colunas-ruído (CEP, CPF, telefone, nascimento) ficam fora de linha do tempo e histograma. Retorna também `detected_columns` e `missing_recommended`.
+- **Insights de IA**: `POST /intel/{module}/insights` → GPT-6 Luna (emergentintegrations) com schema JSON fixo: `headline`, `insights[{title,severity,confidence,metric,body,tip}]`, `experiments[{title,hypothesis,how}]`, `data_gaps[]`. Cache por `fingerprint` (hash das fontes ativas + nº de linhas) → mexeu no pool, os insights ficam `stale` e a UI avisa.
+- **Dashboard Geral**: `GET /intel/overview` cruza os módulos → funil **leads → visitas → vendas** com taxa de passagem, CPL, CAC e as 3 taxas de conversão. Funil só aparece com 2+ etapas preenchidas.
+- Guia de colunas por módulo + `GET /intel/template/{module}.csv`.
+
+Rotas: `POST /intel/{module}/upload`, `GET /intel/{module}/sources`, `PATCH /intel/sources/{id}` (ativo/inativo), `DELETE /intel/sources/{id}`, `GET /intel/sources/{id}/download`, `GET /intel/{module}/dashboard`, `GET|POST /intel/{module}/insights`, `GET /intel/overview`, `GET /intel/guide/{module}`. Admin: `POST /api/admin/intel/{client_id}/{module}/upload`, `GET /api/admin/intel/{client_id}/sources`.
+
+### Frontend
+- `cliente/pages/Inteligencia.jsx` — 6 abas (Dashboard Geral, Compradores, Sustentação, Leads, Visitas, Pesquisas externas). Rota `/cliente/inteligencia` + item "Inteligência" na sidebar.
+- `components/intel/SourcePool.jsx` — drag-and-drop multi-arquivo, cartão por fonte com **toggle ativo/inativo**, linhas/colunas/tamanho, re-download do original, remoção, selo "enviado pela Places", e modal "Guia de colunas recomendadas" (fecha com ESC) + download do modelo .csv.
+- `components/intel/DynamicDashboard.jsx` — KPIs + gráficos Recharts montados a partir do spec do backend, chips com as colunas lidas e alerta âmbar das colunas ausentes. Legenda clicável esconde séries.
+- `components/intel/InsightsPanel.jsx` — cards de insight com severidade, confiança, métrica e **dica acionável**; seção "Próximos testes de marketing"; "O que elevaria a precisão"; aviso de análise desatualizada; botão Exportar PDF.
+- `components/intel/FunnelChart.jsx` — funil animado com taxa de passagem, etapa clicável.
+- `components/intel/reportPdf.js` — jsPDF + autotable: capa Places, fontes usadas, KPIs, funil, **gráficos da tela convertidos de SVG para imagem**, insights com dica, testes de marketing e lacunas de dados.
+- `admin/pages/IntelUpload.jsx` — `/admin/intel-upload`: equipe Places sobe planilha escolhendo cliente + módulo.
+- Dependências novas: `jspdf`, `jspdf-autotable` (frontend) · `openpyxl` (backend).
+
+### Validação (preview, cliente `cliente.demo@places.com.br`)
+- Planilha real (164 linhas, cabeçalho na 3ª linha): 15 colunas mapeadas, KPIs idade média 45,4 e renda média R$ 15,3 mil, 8 gráficos.
+- IA gerou 5 insights com números reais ("Salário preenchido em 48% dos registros", "159 de 164 em GO"), 3 testes de marketing e 5 lacunas.
+- Download devolveu arquivo **idêntico** ao original (cmp OK). Toggle off → dashboard vazio; toggle on → volta.
+- Upload pela UI, guia de colunas, PDF baixado (`places-inteligencia-compradores-2026-12-07.pdf`), upload pelo admin em nome do cliente: todos OK.
+- Funil com dados de teste: 420 leads → 138 visitas (32,9%) → 164 vendas; CPL R$ 93,18; CAC R$ 238,63.
+
+### Observação
+Ficaram no pool do cliente demo, para o usuário explorar: `ref.xlsx` (arquivo real enviado), `leads.csv` e `visitas.csv` (**dados sintéticos de teste** — podem ser removidos com um clique no próprio pool).
+
+### Backlog desta área
+- P1: integração direta com Meta Ads e Google Ads (precisa de token de cada conta de anúncio).
+- P2: cruzamento entre módulos no mesmo insight (ex: motivo de não compra × canal de origem).
+- P2: agendar reanálise automática quando uma fonte nova entra.
+
+### Ajuste — reatividade total do painel (mesma iteração)
+Pedido: "subi um arquivo a mais, já recalibra; se for o caso surge mais um gráfico, já altera os insights — no máximo com um breve carregamento. E esses arquivos ficam fixos no pool."
+- `runInsights(module, force, auto)`: a IA passou a rodar **sozinha** sempre que o fingerprint do pool muda (upload, remoção, ativar/desativar). O botão virou "Reanalisar" (força manualmente).
+- `loadModule(module, soft)`: recarga `soft` mantém o painel na tela enquanto recalcula (sem piscar esqueleto), com a faixa "Recalibrando o painel com o pool atual de arquivos…".
+- `InsightsPanel` mostra "A IA está relendo os dados com o pool atual…" durante a releitura.
+- Identificadores (nome, e-mail, telefone, CPF, endereço, comentário) deixaram de virar gráfico de distribuição.
+- **Teste real medido**: pool com 1 arquivo (164 linhas) → 3 KPIs, 8 gráficos, 7 colunas recomendadas faltando. Subindo uma 2ª planilha com colunas comerciais (96 linhas) → 260 linhas, **5 KPIs** (surgiram Volume total e Ticket médio), **22 gráficos** (surgiram evolução de vendas, ticket médio por empreendimento/tipologia/forma de pagamento/origem/corretor) e **0 colunas faltando**. Removendo o arquivo, volta a 8 gráficos e 3 KPIs, com insights regerados automaticamente (stale = false).

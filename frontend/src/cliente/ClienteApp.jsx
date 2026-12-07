@@ -6,6 +6,7 @@ import ClientLogin from "./Login";
 import ClientAuthCallback from "./AuthCallback";
 import ClientLayout from "./Layout";
 import Dashboard from "./pages/Dashboard";
+import Inteligencia from "./pages/Inteligencia";
 import Projetos from "./pages/Projetos";
 import Documentos from "./pages/Documentos";
 import Financeiro from "./pages/Financeiro";
@@ -31,6 +32,7 @@ export default function ClienteApp() {
         <Route path="callback" element={<ClientAuthCallback />} />
         <Route element={<ClientLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="inteligencia" element={<Inteligencia />} />
           <Route path="projetos" element={<Projetos />} />
           <Route path="documentos" element={<Documentos />} />
           <Route path="financeiro" element={<Financeiro />} />

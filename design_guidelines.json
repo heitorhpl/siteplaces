@@ -1,137 +1,261 @@
 {
   "project_info": {
-    "name": "Places",
-    "domain": "Premium Real Estate Marketing/Branding Agency",
-    "archetype": "Archetype 4 (Swiss & High-Contrast) + Archetype 5 (Luxury)",
-    "description": "Institutional premium website transmitting robust history (R$15bi+ VGL, 300+ launches), proprietary 4-pillar method, full-service capacity. Sophisticated, autoral, editorial, technological."
+    "name": "Places - Área do Cliente | Inteligência Imobiliária",
+    "domain": "Plataforma de Inteligência e Analytics Imobiliário B2B",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) + Archetype 5 (Luxury / Tactical Performance)",
+    "description": "Área de Inteligência B2B com ingestão drag-and-drop de planilhas (pool dinâmico de fontes com toggles, downloads e remoção), dashboards reativos modulares, funil interativo (leads -> visitas -> conversões), insights de IA com plano de ação acionável e exportação em PDF."
   },
   "theme": {
-    "strategy": "Alternating light and dark sections (NOT a toggle). High-contrast blocks with deep graphite/black for impact areas. Vibrant strategic accents.",
+    "strategy": "Tema escuro nativo (Dark Mode exclusivo para a Área do Cliente em #0B0B0B e #141414), integrando os tokens existentes Places: accent-orange (#FF5E00) e accent-yellow (#D4FF00), complementados por tons táticos de dados (emerald #10B981, cyan #06B6D4, purple #A855F7, rose #F43F5E).",
+    "background_base": "#0B0B0B",
+    "surface_cards": "#141414",
+    "surface_secondary": "#1A1A1A",
+    "border_subtle": "rgba(255, 255, 255, 0.08)",
+    "border_active": "rgba(255, 94, 0, 0.4)",
     "colors": {
-      "light_section": {
-        "background": "#F4F4F0",
-        "surface": "#FFFFFF",
-        "text_primary": "#0F1115",
-        "text_secondary": "#52525B",
-        "border": "#E4E4E0"
-      },
-      "dark_section": {
-        "background": "#0A0A0A",
-        "surface": "#1A1A1A",
-        "text_primary": "#FFFFFF",
-        "text_secondary": "#A1A1AA",
-        "border": "#27272A"
-      },
-      "accents": {
-        "yellow": "#D4FF00",
-        "orange": "#FF5E00",
-        "green": "#00E59B"
-      }
+      "dark_base": "#0B0B0B",
+      "surface_card": "#141414",
+      "surface_card_hover": "#1C1C1C",
+      "border": "#27272A",
+      "border_highlight": "#FF5E00",
+      "text_primary": "#FFFFFF",
+      "text_muted": "#A1A1AA",
+      "text_faint": "#71717A",
+      "accent_orange": "#FF5E00",
+      "accent_yellow": "#D4FF00",
+      "status_success": "#10B981",
+      "status_warning": "#F59E0B",
+      "status_error": "#EF4444",
+      "status_info": "#06B6D4"
     }
   },
   "typography": {
-    "strategy": "Contemporary, clean, strong editorial presence. Massive titles, tight tracking on headings, generous line height on body.",
+    "strategy": "Display tipográfico expressivo com Cabinet Grotesk para títulos e números monumentais (tracking-tight), emparelhado com Poppins para labels de dados, inputs e micro-copy técnico.",
     "fonts": {
       "heading": {
         "family": "'Cabinet Grotesk', sans-serif",
-        "css_import": "@import url('https://fonts.cdnfonts.com/css/cabinet-grotesk');",
-        "usage": "H1, H2, large impact numbers, section titles. Use tracking-tighter."
+        "usage": "H1, H2, H3, valores de KPI, títulos de seções e modais."
       },
       "body": {
-        "family": "'Poppins', sans-serif",
-        "css_import": "@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');",
-        "usage": "Paragraphs, UI elements, labels, buttons."
+        "family": "'Poppins', system-ui, sans-serif",
+        "usage": "Parágrafos, chips de arquivos, tabelas, dicas de IA e botões."
+      },
+      "mono": {
+        "family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        "usage": "Tamanho de arquivos, contagem de linhas de dados, hashes e badges de status."
       }
     },
     "scales": {
-      "hero_title": "text-6xl sm:text-7xl lg:text-8xl tracking-tighter font-black leading-none",
-      "section_title": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-bold",
-      "manifesto_text": "text-2xl sm:text-3xl leading-snug font-medium",
-      "body_text": "text-base lg:text-lg leading-relaxed text-secondary"
+      "page_title": "text-2xl sm:text-3xl lg:text-4xl font-display tracking-tight text-white",
+      "section_title": "text-lg sm:text-xl font-display tracking-tight text-white",
+      "kpi_value": "text-2xl sm:text-3xl lg:text-4xl font-display font-black tracking-tight",
+      "kpi_label": "text-[10px] sm:text-xs uppercase tracking-widest text-neutral-400 font-medium",
+      "body_base": "text-xs sm:text-sm text-neutral-300 leading-relaxed",
+      "micro_label": "text-[10px] uppercase tracking-wider font-semibold"
     }
   },
-  "spacing_and_layout": {
-    "strategy": "Precision grid, massive breathing room (respiro), editorial asymmetry.",
-    "container": "max-w-[1440px] mx-auto px-6 md:px-12",
-    "section_padding": "py-24 md:py-32 lg:py-40",
-    "grid_system": {
-      "bento_cases": "grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8. Highlight case spans 8 cols, secondary cases span 4 cols.",
-      "manifesto": "grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-start"
-    }
-  },
-  "components": {
-    "header": {
-      "style": "Sticky, transparent to compact with crystal glassmorphism.",
-      "classes": "fixed top-0 w-full z-50 transition-all duration-300 backdrop-blur-xl bg-white/70 dark:bg-black/60 border-b border-black/5 dark:border-white/10"
-    },
-    "marquee": {
-      "style": "Editorial ribbon, kinetic texture. Slow, smooth drift.",
-      "classes": "flex whitespace-nowrap overflow-hidden py-12 bg-black text-white text-7xl font-heading font-bold uppercase tracking-tight gap-12"
-    },
-    "bento_card": {
-      "style": "Sharp edges or extremely subtle radius (rounded-md), no heavy shadows. 1px border. Image hover zoom.",
-      "classes": "group relative overflow-hidden bg-surface border border-border"
-    },
-    "floating_concierge": {
-      "style": "Tech-forward, floating at bottom-right, pulsing accent dot.",
-      "classes": "fixed bottom-8 right-8 z-50 bg-black text-white rounded-full p-4 shadow-2xl border border-white/10 flex items-center gap-3 hover:scale-105 transition-transform"
-    },
-    "command_palette": {
-      "style": "High-end macOS spotlight feel, glassmorphic overlay, precise typography.",
-      "trigger": "Hidden on mobile, visible in header on desktop (Ctrl+K)"
-    },
-    "buttons": {
-      "primary": "bg-[#D4FF00] text-black px-8 py-4 font-semibold hover:bg-white transition-colors duration-300 flex items-center gap-2",
-      "secondary": "bg-transparent border border-black dark:border-white px-8 py-4 font-medium hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors"
-    }
-  },
-  "animations": {
-    "engine": "Framer Motion for micro-interactions, Lenis for smooth scroll, GSAP ScrollTrigger for complex scroll reveals.",
-    "rules": {
-      "smooth_scroll": "MANDATORY. Use @studio-freight/lenis.",
-      "hover_magnetic": "Apply magnetic hover effect on primary CTAs and header links.",
-      "scroll_reveal": "Elements should fade up and in slightly (y: 30, opacity: 0 -> 1) as they enter the viewport.",
-      "parallax": "Hero images and internal case gallery images must have subtle y-axis parallax."
-    }
-  },
-  "images": {
-    "strategy": "Premium editorial photography. Avoid generic stock. Use Unsplash URLs provided.",
-    "hero_and_architecture": [
-      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBsdXh1cnklMjBhcmNoaXRlY3R1cmUlMjBleHRlcmlvcnxlbnwwfHx8fDE3ODI4NTAwMzJ8MA&ixlib=rb-4.1.0&q=85",
-      "https://images.pexels.com/photos/13203184/pexels-photo-13203184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
-    ],
-    "interiors_cases": [
-      "https://images.unsplash.com/photo-1602872029708-84d970d3382b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwzfHxwcmVtaXVtJTIwcmVhbCUyMGVzdGF0ZSUyMGludGVyaW9yJTIwZGVzaWdufGVufDB8fHx8MTc4Mjg1MDAzMnww&ixlib=rb-4.1.0&q=85",
-      "https://images.pexels.com/photos/8134821/pexels-photo-8134821.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
-    ],
-    "agency_team": [
-      "https://images.unsplash.com/photo-1522071820081-009f0129c71c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxjcmVhdGl2ZSUyMGFnZW5jeSUyMHRlYW0lMjB3b3JraW5nfGVufDB8fHx8MTc4Mjg1MDAzMnww&ixlib=rb-4.1.0&q=85",
-      "https://images.pexels.com/photos/3194519/pexels-photo-3194519.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
-    ],
-    "client_logos": [
-      "https://images.pexels.com/photos/9973170/pexels-photo-9973170.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-      "https://images.pexels.com/photos/26576975/pexels-photo-26576975.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+  "modules_architecture": {
+    "description": "Navegação por 6 submódulos de inteligência via segmented tabs pill-style no topo da página de Inteligência.",
+    "modules": [
+      {
+        "id": "geral",
+        "label": "Dashboard Geral",
+        "icon": "LayoutDashboard",
+        "color": "text-accent-orange",
+        "description": "Visão consolidada multicanais: funil macro leads -> visitas -> vendas, CAC/CPL global e alertas preditivos de vendas."
+      },
+      {
+        "id": "compradores",
+        "label": "Compradores",
+        "icon": "Users",
+        "color": "text-accent-yellow",
+        "description": "Perfil sociodemográfico, renda declarada, modalidade de financiamento, tipologia preferida e tempo médio até fechamento."
+      },
+      {
+        "id": "sustentacao",
+        "label": "Sustentação",
+        "icon": "TrendingUp",
+        "color": "text-emerald-400",
+        "description": "Saúde pós-lançamento, velocidade de vendas (VSO mensal), estoque remanescente por andar/torre e absorção de mercado."
+      },
+      {
+        "id": "leads",
+        "label": "Leads & Tráfego",
+        "icon": "MousePointerClick",
+        "color": "text-cyan-400",
+        "description": "Performance de canais (Meta Ads, Google Ads, Orgânico, Stand), custo por lead qualificado (CPLQ) e taxa de contato inicial."
+      },
+      {
+        "id": "visitas",
+        "label": "Visitas & Stand",
+        "icon": "MapPin",
+        "color": "text-purple-400",
+        "description": "Fluxo de visitas no stand e decorado, corretores com maior conversão, dias de pico e taxa de retorno."
+      },
+      {
+        "id": "pesquisas",
+        "label": "Pesquisas & Não-Compra",
+        "icon": "MessageCircleQuestion",
+        "color": "text-rose-400",
+        "description": "Motivos de perda levantados em pesquisas externas (preço/m², planta, localização, condições bancárias) e matriz de objeções."
+      }
     ]
+  },
+  "source_pool_spec": {
+    "name": "Pool de Fontes Inteligente (Drag-and-Drop & Active Toggles)",
+    "container_style": "border border-white/10 rounded-2xl p-5 md:p-6 bg-[#121212] relative overflow-hidden",
+    "dropzone_rules": {
+      "idle_state": "border-2 border-dashed border-white/15 hover:border-accent-orange/60 bg-white/[0.02] hover:bg-accent-orange/[0.02] rounded-xl p-6 transition-all duration-300 text-center cursor-pointer",
+      "drag_active_state": "border-2 border-dashed border-accent-orange bg-accent-orange/10 scale-[1.01] transition-transform",
+      "supported_formats": [".xlsx", ".xls", ".csv"],
+      "max_file_size": "25MB",
+      "auto_parse": "Leitura client-side das colunas e linhas para mapeamento automático instantâneo sem delay de servidor."
+    },
+    "file_chips_bar": {
+      "description": "Lista de cartões compactos mostrando quais arquivos estão alimentando o modelo em tempo real.",
+      "card_style": "border border-white/10 bg-[#161616] rounded-xl p-3 flex items-center justify-between gap-3 hover:border-white/20 transition-all",
+      "chip_elements": [
+        "Status dot (verde se ativo, cinza se inativo)",
+        "Nome do arquivo truncado com ícone de planilha",
+        "Badge com número de linhas detectadas e tamanho (ex: '1.420 linhas · 240 KB')",
+        "Módulo detectado com tag de afinidade ('Compradores', 'Leads', 'Visitas')",
+        "Toggle Switch On/Off para incluir ou excluir a fonte do cálculo dinâmico instantaneamente",
+        "Botão de Re-download do arquivo original anexado",
+        "Botão de Remoção (lixeira com confirmação suave)"
+      ]
+    },
+    "columns_guide_drawer": {
+      "title": "Guia de Colunas Recomendadas",
+      "trigger": "Botão com ícone de lâmpada/tabela 'Ver colunas recomendadas para este módulo'",
+      "ux_behavior": "Modal ou accordion expansível mostrando os cabeçalhos esperados (ex: Nome, E-mail, Origem, Valor Venda, Data Visita, Motivo Desistência) com templates .csv de exemplo para download de 1-clique."
+    }
+  },
+  "dashboard_kpis_spec": {
+    "layout": "Grid assimétrica auto-responsiva (grid-cols-2 lg:grid-cols-4 gap-4)",
+    "kpi_card_archetype": {
+      "wrapper": "border border-white/10 hover:border-accent-orange/40 rounded-xl p-5 bg-gradient-to-br from-white/[0.03] to-white/[0.005] transition-all relative overflow-hidden group",
+      "elements": [
+        "Icon container: 40x40px com fundo black/50 e borda tênue",
+        "Micro-label: text-[10px] tracking-widest uppercase text-neutral-400",
+        "Valor principal: Cabinet Grotesk text-3xl font-black text-white group-hover:text-accent-yellow transition-colors",
+        "Delta indicator: Badge pill-shaped com seta (+12.4% vs mês anterior)",
+        "Micro-progress bar ou sparkline discreta no rodapé do card"
+      ]
+    }
+  },
+  "interactive_charts_spec": {
+    "library": "Recharts (já instalado na versão 3.6.0)",
+    "components_used": [
+      "ResponsiveContainer",
+      "AreaChart / Area (tendências temporais com gradiente sutil)",
+      "BarChart / Bar (comparações entre canais e motivos de não compra)",
+      "PieChart / Cell (distribuição percentual de tipologias ou perfis)",
+      "FunnelChart / custom visual funnel (Leads -> Visitas Agendadas -> Visitas Realizadas -> Propostas -> Vendas)"
+    ],
+    "funnel_specifics": {
+      "concept": "Funil de Vendas Imobiliário Interativo com taxas de passagem entre cada etapa",
+      "stages": [
+        { "stage": "Leads Totais", "benchmark_conversion": "100%" },
+        { "stage": "Contatados / Qualificados", "benchmark_conversion": "45%" },
+        { "stage": "Visitas Agendadas", "benchmark_conversion": "20%" },
+        { "stage": "Visitas Realizadas no Stand", "benchmark_conversion": "14%" },
+        { "stage": "Propostas Comerciais", "benchmark_conversion": "4.8%" },
+        { "stage": "Contratos Assinados (Vendas)", "benchmark_conversion": "2.2%" }
+      ],
+      "interaction": "Ao clicar numa etapa do funil, os KPIs e a seção de insights filtram dinamicamente para o estágio selecionado."
+    }
+  },
+  "ai_insights_and_tips_spec": {
+    "section_title": "Inteligência Estruturada & Recomendações de Ação",
+    "badge": "Análise Sintetizada por IA Places",
+    "card_structure": {
+      "wrapper": "border border-white/10 bg-[#151515] hover:border-accent-orange/50 rounded-2xl p-6 transition-all duration-300 space-y-4",
+      "header": {
+        "tag": "Badge de Severidade/Oportunidade (Oportunidade Alta / Atenção Imediata / Tendência de Venda)",
+        "confidence_score": "Indicador visual de confiabilidade do insight (ex: 94% de correlação)",
+        "title": "Título incisivo e executivo em Cabinet Grotesk text-lg font-bold"
+      },
+      "insight_body": "Texto explicativo e direto destacando o padrão descoberto na planilha cruzada.",
+      "actionable_tip": {
+        "wrapper": "bg-accent-orange/10 border-l-4 border-accent-orange p-3.5 rounded-r-xl flex items-start gap-3",
+        "icon": "Sparkles ou Lightbulb em text-accent-orange",
+        "label": "DICA ACIONÁVEL PLACES:",
+        "content": "Instrução tática que a equipe comercial ou a agência deve executar nos próximos 7 dias."
+      }
+    }
+  },
+  "pdf_export_spec": {
+    "trigger_button": "Exportar Relatório Executivo (PDF)",
+    "styling": "Botão com ícone FileDown, gradiente from-accent-orange to-accent-yellow text-black font-bold px-4 py-2 rounded-full text-xs shadow-lg",
+    "content_exported": [
+      "Cabeçalho com logo Places, nome do cliente/empresa, data de extração",
+      "Lista de fontes de planilhas ativas no momento da geração",
+      "Resumo dos 4 principais KPIs consolidados",
+      "Taxa de conversão do funil leads -> visitas -> vendas",
+      "Lista completa de Insights de IA e plano de Dicas Acionáveis formatadas para apresentação a diretoria"
+    ]
+  },
+  "states_handling": {
+    "empty_state": {
+      "visual": "Ícone de upload animado com pulsação suave em cinza escuro e laranja",
+      "title": "Nenhuma fonte de dados conectada neste módulo",
+      "description": "Arraste uma planilha de compradores ou leads (.xlsx / .csv) ou escolha uma planilha modelo para testar em tempo real.",
+      "quick_action": "Botão 'Carregar Planilha Modelo com Dados Reais' para demonstração instantânea"
+    },
+    "processing_state": {
+      "visual": "Barra de progresso pulsante com texto dinâmico: 'Lendo cabeçalhos...', 'Estruturando KPIs...', 'Calculando correlações de IA...'",
+      "backdrop": "Skeleton loaders nos cards de KPI e gráficos com animação de shimmer"
+    },
+    "column_missing_warning": {
+      "visual": "Alerta âmbar não bloqueante informando quais colunas foram identificadas e quais colunas complementares enriqueceriam o funil (ex: 'Coluna de Valor de Venda ausente; valores estimados baseados na média')."
+    }
+  },
+  "integrations_ads_spec": {
+    "modal_name": "Conectar Meta Ads & Google Ads",
+    "status": "Modo de simulação em tempo real e chave de webhook já compatível com a API de integrações do backend (/api/cliente/integrations/meta e /api/cliente/integrations/google)."
+  },
+  "navigation_placement": {
+    "sidebar_entry": {
+      "label": "Inteligência",
+      "icon": "BrainCircuit ou Sparkles",
+      "to": "/cliente/inteligencia",
+      "testid": "cliente-nav-inteligencia",
+      "position": "Logo após 'Dashboard', no topo da lista principal"
+    }
   },
   "testing_attributes": {
-    "rule": "All interactive elements MUST have a data-testid attribute.",
-    "examples": [
-      "data-testid='nav-services-link'",
-      "data-testid='hero-cta-button'",
-      "data-testid='floating-concierge-trigger'",
-      "data-testid='case-filter-btn'"
+    "mandatory_elements": [
+      "data-testid='cliente-nav-inteligencia'",
+      "data-testid='inteligencia-tab-geral'",
+      "data-testid='inteligencia-tab-compradores'",
+      "data-testid='inteligencia-tab-sustentacao'",
+      "data-testid='inteligencia-tab-leads'",
+      "data-testid='inteligencia-tab-visitas'",
+      "data-testid='inteligencia-tab-pesquisas'",
+      "data-testid='dropzone-planilhas'",
+      "data-testid='input-file-planilhas'",
+      "data-testid='btn-carregar-modelo'",
+      "data-testid='btn-colunas-recomendadas'",
+      "data-testid='btn-exportar-pdf'",
+      "data-testid='file-chip-card-*'",
+      "data-testid='toggle-source-*'",
+      "data-testid='download-source-*'",
+      "data-testid='remove-source-*'",
+      "data-testid='kpi-card-*'",
+      "data-testid='funnel-step-*'",
+      "data-testid='insight-card-*'",
+      "data-testid='insight-tip-*'"
     ]
   },
-  "main_agent_instructions": {
-    "stack": "React.js, Tailwind CSS, Framer Motion, Lenis, Lucide Icons.",
-    "rules": [
-      "DO NOT USE TYPESCRIPT (.tsx). Use standard Javascript (.jsx or .js).",
-      "Implement alternating light and dark background sections logically, passing down inverted text classes.",
-      "Ensure Poppins and Cabinet Grotesk are loaded via Google Fonts/CDN in index.html or index.css.",
-      "Build Shadcn-like components manually with Tailwind if Shadcn is not natively installed or too rigid for creative elements.",
-      "Strictly avoid Inter and Roboto.",
-      "Do NOT use generic purple/blue gradients. Rely on graphite, white, and sharp yellow/green accents.",
-      "Add data-testids to EVERYTHING clickable."
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "code_rules": [
+      "Use JavaScript/JSX standard (.jsx / .js) - DO NOT write TypeScript files (.tsx).",
+      "Maintain strict dark theme coherence with #0B0B0B background, #141414 cards and #27272A borders.",
+      "Use Framer Motion for micro-interactions (staggered cards, scale hover, tab shifts).",
+      "Ensure dropdowns, popovers and drawers have opaque dark backgrounds (never transparent).",
+      "Use Sonner for toast notifications on upload, toggle changes, and PDF generation.",
+      "Never crash if a column has unexpected nulls; always supply sensible fallback calculations.",
+      "Add data-testid to EVERY clickable and key display component."
     ]
   }
 }
