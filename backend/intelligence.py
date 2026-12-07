@@ -618,7 +618,13 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
     """Monta /api/client/intel/* no router da área do cliente."""
 
     def _cid(user: Dict) -> str:
-        return user.get("id") or user.get("client_id")
+        # Isolamento por cliente: todo documento de inteligência é gravado e
+        # lido com este id. Sem id, nada é lido/escrito (evita qualquer
+        # possibilidade de dados de clientes diferentes caírem no mesmo pool).
+        cid = user.get("id") or user.get("client_id")
+        if not cid:
+            raise HTTPException(401, "Sessão de cliente inválida")
+        return cid
 
     @router.get("/intel/guide/{module}")
     async def intel_guide(module: str, user: Dict = Depends(client_dep)):
