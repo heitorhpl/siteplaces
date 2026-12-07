@@ -13,7 +13,7 @@ Fluxo:
   4. Insights + dicas acionáveis via GPT-6 Luna, com cache por fingerprint
      (muda a fonte → muda o fingerprint → recalcula).
 
-Módulos: compradores · sustentacao · leads · visitas · pesquisas (+ geral)
+Módulos: audiencia · contatos · leads · visitas · compradores · pesquisas (+ geral)
 """
 from __future__ import annotations
 
@@ -45,7 +45,6 @@ MODULES = {
     "leads": "Leads no CRM",
     "visitas": "Visitas agendadas",
     "compradores": "Compradores",
-    "sustentacao": "Sustentação",
     "pesquisas": "Pesquisas externas",
 }
 
@@ -112,16 +111,6 @@ PURPOSE = {
             "Morar ou investir, primeira ou segunda moradia, com ou sem filhos",
             "Qual canal de mídia entregou venda, não só lead",
             "Clusters de profissão, bairro e faixa de renda para novos públicos",
-        ],
-    },
-    "sustentacao": {
-        "role": "Pós-venda — fora do funil",
-        "what": "Chamados, SLA e satisfação depois da chave na mão.",
-        "measures": [
-            "Temas que mais geram demanda por empreendimento",
-            "SLA real de atendimento e backlog aberto",
-            "Correlação entre tempo de resposta e satisfação",
-            "Risco reputacional que afeta indicação e recompra",
         ],
     },
     "pesquisas": {
@@ -268,16 +257,6 @@ RECOMMENDED: Dict[str, List[Dict[str, str]]] = {
         {"col": "Empreendimento", "why": "Interesse declarado, mesmo sem qualificação."},
         {"col": "Status", "why": "Se virou lead no CRM ou ficou na base fria."},
         {"col": "Cidade", "why": "Raio de captação do cadastro."},
-    ],
-    "sustentacao": [
-        {"col": "Protocolo / Chamado", "why": "Volume real de atendimentos."},
-        {"col": "Data", "why": "Curva de chamados por período."},
-        {"col": "Categoria / Assunto", "why": "Concentra os temas que mais geram demanda."},
-        {"col": "Empreendimento", "why": "Isola problemas por produto/obra."},
-        {"col": "Status", "why": "Backlog aberto vs resolvido."},
-        {"col": "Tempo de Resposta (h)", "why": "SLA médio e gargalos de atendimento."},
-        {"col": "Nota de Satisfação", "why": "Correlaciona SLA com satisfação."},
-        {"col": "Comentário", "why": "Alimenta a análise qualitativa da IA."},
     ],
     "leads": [
         {"col": "Nome", "why": "Identificação e deduplicação."},

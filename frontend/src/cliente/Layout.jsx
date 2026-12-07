@@ -6,7 +6,8 @@ import {
   LayoutDashboard, FolderKanban, FileText, TrendingUp, GitBranch, Send,
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
-  Compass, BookOpen,
+  Compass, BookOpen, ListChecks, Image, CalendarDays, Megaphone, Sparkles,
+  Calculator, AlertTriangle,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -22,10 +23,25 @@ const NAV_GROUPS = [
     group: "Conta",
     items: [
       { to: "/cliente", end: true, label: "Visão Geral", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
+      { to: "/cliente/produtos", label: "Produtos", icon: Building2, testid: "cliente-nav-produtos" },
       { to: "/cliente/documentos", label: "Documentos & Contrato", icon: FileText, testid: "cliente-nav-documentos" },
       { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
-      { to: "/cliente/demandas", label: "Demandas", icon: Send, testid: "cliente-nav-demandas" },
       { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
+      { to: "/cliente/relatorio-entregas", label: "Relatório de Entregas", icon: ListChecks, testid: "cliente-nav-relatorio-entregas" },
+    ],
+  },
+  {
+    group: "Demandar",
+    items: [
+      { to: "/cliente/demandar/peca", label: "Demandar Peça", icon: Image, testid: "cliente-nav-demandar-peca" },
+      { to: "/cliente/demandar/reuniao", label: "Demandar Reunião", icon: CalendarDays, testid: "cliente-nav-demandar-reuniao" },
+      { to: "/cliente/demandar/estrategia", label: "Demandar Estratégia", icon: Compass, testid: "cliente-nav-demandar-estrategia" },
+      { to: "/cliente/demandar/midia", label: "Demandar Mídia", icon: Megaphone, testid: "cliente-nav-demandar-midia" },
+      { to: "/cliente/demandar/branding", label: "Demandar Branding/Conceito", icon: Sparkles, testid: "cliente-nav-demandar-branding" },
+      { to: "/cliente/demandar/cotacao", label: "Demandar Cotação (Produção)", icon: Calculator, testid: "cliente-nav-demandar-cotacao" },
+      { to: "/cliente/demandar/feedback", label: "Dar Feedback", icon: MessageCircle, testid: "cliente-nav-demandar-feedback" },
+      { to: "/cliente/demandar/reclamacao", label: "Fazer Reclamação", icon: AlertTriangle, testid: "cliente-nav-demandar-reclamacao" },
+      { to: "/cliente/demandas", label: "Minhas Demandas", icon: Send, testid: "cliente-nav-demandas" },
     ],
   },
   {
@@ -34,6 +50,7 @@ const NAV_GROUPS = [
       { to: "/cliente/inteligencia", label: "Funil & Dashboards", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
       { to: "/cliente/leitura-pesquisa", label: "Leitura de Pesquisa", icon: ScanSearch, testid: "cliente-nav-leitura-pesquisa" },
       { to: "/cliente/tendencias", label: "Tendências WGSN", icon: Compass, testid: "cliente-nav-tendencias" },
+      { key: "talkie", to: "/cliente/talkie", label: "Pesquisas Talkie", icon: MessageCircle, testid: "cliente-nav-talkie" },
       { to: "/cliente/publicacoes", label: "Publicações Exclusivas", icon: BookOpen, badge: "publications", testid: "cliente-nav-publicacoes" },
     ],
   },
@@ -50,12 +67,6 @@ const NAV_GROUPS = [
       { key: "orulo", to: "/cliente/radar-orulo", label: "Radar Órulo", icon: Radar, testid: "cliente-nav-orulo" },
       { key: "fipezap", to: "/cliente/radar-fipezap", label: "Radar FipeZap", icon: LineChart, testid: "cliente-nav-fipezap" },
       { key: "ibge", to: "/cliente/ibge", label: "IBGE Demográfico", icon: MapPin, testid: "cliente-nav-ibge" },
-    ],
-  },
-  {
-    group: "Avaliação",
-    items: [
-      { key: "talkie", to: "/cliente/talkie", label: "Pesquisas Talkie", icon: MessageCircle, testid: "cliente-nav-talkie" },
     ],
   },
 ];

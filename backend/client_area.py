@@ -142,11 +142,12 @@ class GoogleSessionRequest(BaseModel):
 
 
 class DemandCreate(BaseModel):
+    kind: Optional[str] = None
     campaign_id: Optional[str] = None
     product_id: Optional[str] = None
-    department: str
-    work_front: str
-    piece_type: str
+    department: str = ""
+    work_front: str = ""
+    piece_type: str = ""
     objectives: str = ""
     formats: str = ""
     budget: str = ""
@@ -744,16 +745,17 @@ def register_client_routes(db: AsyncIOMotorDatabase):
             token = clickup_cfg.get("api_token")
             list_id = clickup_cfg.get("list_id")
             if token and list_id:
-                title = f"[{payload.department}] {payload.piece_type} — {user.get('company') or user.get('name') or user.get('email')}"
+                from demands_catalog import demand_type
+                dt = demand_type(payload.kind or "") or {}
+                label = dt.get("label") or payload.department or "Demanda"
+                subject = payload.piece_type or (payload.custom_fields or {}).get("assunto") or (payload.custom_fields or {}).get("motivo") or (payload.custom_fields or {}).get("escopo") or ""
+                title = f"[{label}] {subject} — {user.get('company') or user.get('name') or user.get('email')}".replace(" —  —", " —")
+                extra = "\n".join(f"**{k}:** {v if not isinstance(v, list) else ', '.join(v)}" for k, v in (payload.custom_fields or {}).items() if v)
                 body = "\n".join([
                     f"**Cliente:** {user.get('company') or user.get('name')}",
+                    f"**Tipo:** {label}",
                     f"**Frente:** {payload.work_front}",
-                    f"**Objetivos:** {payload.objectives}",
-                    f"**Formatos:** {payload.formats}",
-                    f"**Orçamento:** {payload.budget}",
-                    f"**Proibições:** {payload.prohibitions}",
-                    f"**Obrigatoriedades:** {payload.obligations}",
-                    f"**Referências:** {payload.references}",
+                    extra,
                     f"**Descrição:** {payload.description}",
                 ])
                 r = requests.post(

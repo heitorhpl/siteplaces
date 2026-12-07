@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  LayoutDashboard, Users, LifeBuoy, Magnet, Footprints, ClipboardList,
+  LayoutDashboard, Users, Magnet, Footprints, ClipboardList,
   Loader2, Database, Sparkles, UploadCloud, Plug, ArrowRight, Megaphone,
   ContactRound, FileSearch, Building2,
 } from "lucide-react";
@@ -28,7 +28,6 @@ const FUNNEL = [
 
 // Módulos que não pertencem ao funil.
 const EXTRA = [
-  { id: "sustentacao", label: "Sustentação", Icon: LifeBuoy },
   { id: "pesquisas", label: "Pesquisas externas", Icon: ClipboardList },
 ];
 
@@ -43,7 +42,6 @@ const CONNECTORS = {
   visitas: ["CV CRM", "Facilita", "Agenda do stand"],
   compradores: ["ERP UAU", "Sienge", "Mega", "Planilha do financeiro"],
   pesquisas: ["Brain · quali-quant", "Data Store · quantitativa", "Core · quali + mercado", "Talkie · quali e cultural", "WGSN · tendências", "Pesquisa interna"],
-  sustentacao: ["Zendesk", "Movidesk", "Planilha de chamados"],
 };
 
 export default function Inteligencia() {

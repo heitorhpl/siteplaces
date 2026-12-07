@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { clientApi } from "../lib/api";
 import { motion } from "framer-motion";
-import { CheckCircle2, XCircle, Circle, ArrowRight, Check, X as XIcon } from "lucide-react";
+import { CheckCircle2, XCircle, Circle, ArrowRight, Check, X as XIcon, Plug } from "lucide-react";
 import { toast } from "sonner";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 
 export default function Acompanhamento() {
   const [campaigns, setCampaigns] = useState([]);
   const [params] = useSearchParams();
   const [selected, setSelected] = useState(params.get("campaign") || "");
   const [data, setData] = useState(null);
+  const [clickup, setClickup] = useState(null);
+  const [cuStatus, setCuStatus] = useState(null);
+
+  useEffect(() => {
+    clientApi.get("/clickup/tasks").then(({ data }) => setClickup(data)).catch(() => setClickup(null));
+    clientApi.get("/clickup/status").then(({ data }) => setCuStatus(data)).catch(() => setCuStatus(null));
+  }, []);
 
   useEffect(() => {
     clientApi.get("/campaigns").then(({ data }) => {
@@ -44,6 +51,40 @@ export default function Acompanhamento() {
         <option value="">Selecione uma campanha…</option>
         {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
+
+      {clickup && (
+        <section className="border border-white/10 rounded-2xl bg-[#121212] p-5" data-testid="acompanhamento-clickup">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Plug className={`w-3.5 h-3.5 ${clickup.live ? "text-emerald-400" : "text-accent-yellow"}`} />
+              <span className="text-[10px] uppercase tracking-widest font-bold text-neutral-400">
+                Operação no ClickUp {clickup.live ? "· ao vivo" : "· demonstração"}
+              </span>
+            </div>
+            <Link to="/cliente/relatorio-entregas" data-testid="acompanhamento-ver-relatorio"
+              className="text-[11px] font-bold text-accent-yellow flex items-center gap-1">
+              Relatório de Entregas <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          {!clickup.live && cuStatus?.message && (
+            <p className="text-[11px] text-neutral-500 mb-3 leading-relaxed">{cuStatus.message}</p>
+          )}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {clickup.tasks.slice(0, 9).map((t, i) => (
+              <div key={i} className="border border-white/8 rounded-xl p-3" data-testid={`clickup-task-${i}`}>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <span className={`w-1.5 h-1.5 rounded-full ${t.status === "entregue" ? "bg-emerald-400" : t.status === "em_andamento" ? "bg-accent-yellow" : "bg-white/30"}`} />
+                  <span className="text-[9px] uppercase tracking-widest text-neutral-500">
+                    {t.status === "entregue" ? "entregue" : t.status === "em_andamento" ? "em produção" : "na fila"}
+                  </span>
+                </div>
+                <div className="text-xs text-white leading-snug line-clamp-2">{t.name}</div>
+                <div className="text-[10px] font-mono text-neutral-600 mt-1">{t.front}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {data && (
         <div className="border border-white/10 rounded-xl p-6 md:p-8 bg-white/[0.02]">

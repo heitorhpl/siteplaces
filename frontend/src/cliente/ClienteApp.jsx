@@ -10,6 +10,9 @@ import Inteligencia from "./pages/Inteligencia";
 import LeituraPesquisa from "./pages/LeituraPesquisa";
 import Tendencias from "./pages/Tendencias";
 import Publicacoes from "./pages/Publicacoes";
+import Demandar from "./pages/Demandar";
+import Produtos from "./pages/Produtos";
+import RelatorioEntregas from "./pages/RelatorioEntregas";
 import Projetos from "./pages/Projetos";
 import Documentos from "./pages/Documentos";
 import Financeiro from "./pages/Financeiro";
@@ -39,6 +42,9 @@ export default function ClienteApp() {
           <Route path="leitura-pesquisa" element={<LeituraPesquisa />} />
           <Route path="tendencias" element={<Tendencias />} />
           <Route path="publicacoes" element={<Publicacoes />} />
+          <Route path="produtos" element={<Produtos />} />
+          <Route path="relatorio-entregas" element={<RelatorioEntregas />} />
+          <Route path="demandar/:kind" element={<Demandar />} />
           <Route path="projetos" element={<Projetos />} />
           <Route path="documentos" element={<Documentos />} />
           <Route path="financeiro" element={<Financeiro />} />

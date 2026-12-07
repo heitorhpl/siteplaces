@@ -26,11 +26,21 @@ PRODUCT_STAGES = [
 
 SCOPED_COLLECTIONS = ("ci_sources", "ci_rows", "ci_research", "ci_insights", "ci_trend_readings")
 
-ALLOWED_FIELDS = ("name", "developer", "type", "city", "typologies", "sizes", "vgv", "period", "photo", "stage", "notes")
+ALLOWED_FIELDS = ("name", "developer", "type", "city", "typologies", "sizes", "vgv", "period", "photo", "stage", "notes",
+                  "status", "segment", "uf", "region", "address", "suites", "parking", "units", "towers", "floors",
+                  "units_per_floor", "price_range", "ticket", "entry_range", "payment_terms", "sales_channels", "crm",
+                  "purpose", "target_audience", "differentials", "leisure", "sustainability", "construction_status",
+                  "construction_pct", "delivery_period", "builder", "drive_folder_url", "clickup_list_id")
 
 
 def _clean(payload: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: payload.get(k) for k in ALLOWED_FIELDS if payload.get(k) not in (None, "")}
+    out: Dict[str, Any] = {}
+    for k in ALLOWED_FIELDS:
+        v = payload.get(k)
+        if v in (None, ""):
+            continue
+        out[k] = v if not isinstance(v, list) else [str(x) for x in v if str(x).strip()]
+    return out
 
 
 async def ensure_default_product(db: AsyncIOMotorDatabase, client_id: str) -> Optional[str]:
@@ -107,6 +117,7 @@ def register_product_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_
             "id": f"prod_{uuid.uuid4().hex[:12]}",
             "client_id": _cid(user),
             "stage": "lancamento",
+            "status": "Ativo",
             **data,
             "is_deleted": False,
             "created_by": user.get("email") or "cliente",
@@ -122,7 +133,10 @@ def register_product_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_
         if not prod:
             raise HTTPException(404, "Produto não encontrado")
         data = _clean(payload)
-        await db.cms_client_products.update_one({"id": product_id}, {"$set": data})
+        await db.cms_client_products.update_one({"id": product_id}, {"$set": {
+            **data, "updated_by": user.get("email") or "cliente",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }})
         return {**prod, **data}
 
     @router.delete("/intel/products/{product_id}")
