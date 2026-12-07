@@ -39,7 +39,7 @@ export default function Publicacoes() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement("a");
       a.href = url; a.download = p.filename; a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
       setPubs((list) => list.map((x) => (x.id === p.id ? { ...x, read: true } : x)));
       window.dispatchEvent(new Event("places:publications-read"));
     } catch {
@@ -98,7 +98,7 @@ export default function Publicacoes() {
                 <span className="text-[10px] uppercase tracking-widest font-bold text-accent-orange">
                   {CATEGORY_LABEL[p.category] || p.category}
                 </span>
-                {!p.read && <span className="text-[9px] font-bold uppercase tracking-widest bg-accent-orange text-black px-2 py-0.5 rounded-full">novo</span>}
+                {!p.read && <span data-testid={`publicacao-novo-${p.id}`} className="text-[9px] font-bold uppercase tracking-widest bg-accent-orange text-black px-2 py-0.5 rounded-full">novo</span>}
               </div>
               <h3 className="font-display text-base text-white leading-snug">{p.title}</h3>
               {p.summary && <p className="text-xs text-neutral-400 leading-relaxed flex-1">{p.summary}</p>}

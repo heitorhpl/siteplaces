@@ -128,7 +128,8 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
                       </div>
                     </button>
                     <div className="flex gap-1 mt-2">
-                      <button onClick={() => setForm({ ...EMPTY, ...p })} className="text-[10px] text-neutral-400 hover:text-accent-yellow px-1.5 py-1">Editar</button>
+                      <button onClick={() => setForm({ ...EMPTY, ...p })} data-testid={`product-edit-${p.id}`}
+                        className="text-[10px] text-neutral-400 hover:text-accent-yellow px-1.5 py-1">Editar</button>
                       <button onClick={() => remove(p)} data-testid={`product-remove-${p.id}`}
                         className="text-[10px] text-neutral-400 hover:text-rose-400 px-1.5 py-1 flex items-center gap-1">
                         <Trash2 className="w-3 h-3" /> Remover
@@ -158,7 +159,7 @@ export default function ProductSwitcher({ products, productId, onSelect, onChang
                 <button onClick={() => setForm(null)} className="p-2 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
               </div>
               <div className="p-5 space-y-3">
-                <Field label="Nome do produto" testid="product-field-name">
+                <Field label="Nome do produto">
                   <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Ex: Residencial Jardim Europa" data-testid="product-input-name" className={INPUT} />
                 </Field>
