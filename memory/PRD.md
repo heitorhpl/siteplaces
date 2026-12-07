@@ -581,3 +581,55 @@ Pedido: "subi um arquivo a mais, já recalibra; se for o caso surge mais um grá
 - `InsightsPanel` mostra "A IA está relendo os dados com o pool atual…" durante a releitura.
 - Identificadores (nome, e-mail, telefone, CPF, endereço, comentário) deixaram de virar gráfico de distribuição.
 - **Teste real medido**: pool com 1 arquivo (164 linhas) → 3 KPIs, 8 gráficos, 7 colunas recomendadas faltando. Subindo uma 2ª planilha com colunas comerciais (96 linhas) → 260 linhas, **5 KPIs** (surgiram Volume total e Ticket médio), **22 gráficos** (surgiram evolução de vendas, ticket médio por empreendimento/tipologia/forma de pagamento/origem/corretor) e **0 colunas faltando**. Removendo o arquivo, volta a 8 gráficos e 3 KPIs, com insights regerados automaticamente (stale = false).
+
+## Iteração 41 (2026-12) — Plataforma de B.I.: funil completo, cruzamentos e Leitura de Pesquisa
+
+### Funil de 5 etapas (menu em formato de funil)
+`FUNNEL_ORDER = audiencia → contatos → leads → visitas → compradores`, mais `sustentacao` e `pesquisas` fora do funil.
+- **Audiência geral**: alcance, impressões, cliques, frequência, investimento por canal.
+- **Contatos gerais**: cadastros sem interesse real (volume bruto).
+- **Leads no CRM**: cards gerados pelo atendimento por IA (interesse real).
+- **Visitas agendadas**: agendamento, comparecimento/no-show, conversão.
+- **Compradores**: quem assinou.
+`FunnelNav.jsx` desenha o menu como funil (cada etapa 11% mais estreita), com volume por etapa e marcação de "sem dados".
+
+### "Usamos esta etapa para aferir…" (`PURPOSE` no backend + `PurposeCard`)
+Cada seção abre com papel no funil, o que é a etapa e 4–5 leituras que ela permite. Inclui o Dashboard Geral.
+
+### Compradores — camada profunda (`_buyer_deep_dive`)
+Novos campos canônicos e análises, todos condicionais à existência da coluna:
+- Entrada paga (média, total, % sobre o valor) e **faixas de entrada** (até 5%, 5–10%, 10–20%, 20–30%, +30%).
+- Parcela média, maior parcela da carteira, **"em que parcela cada comprador está"** (concentração e risco de inadimplência).
+- % de **fluxo de pagamento aprovado**.
+- **Morar ou investir**, **primeira ou segunda moradia**, **com ou sem filhos**.
+- **VGV gerado por canal de mídia** (venda, não só lead).
+- Leitura do documento: **PF × PJ**, **região fiscal de emissão do CPF** (9º dígito — dado derivado do próprio número, revela migração), CPFs com dígito inválido e documentos duplicados.
+- **Receita Federal**: não existe base pública de CPF (LGPD). Implementado o que é legítimo e offline (validação + região fiscal + duplicidade). Enriquecimento via provedor pago (Serasa/BigData Corp/Assertiva) fica pendente da chave do cliente.
+
+### Números + percentuais em TODOS os indicadores
+`_with_pct()` anexa `pct` (e `total`) a toda série do backend; gráficos de média usam `pctMode: "index"` (% da média geral). No frontend: tooltip customizado (valor + %), `LabelList` com valor acima da barra e % dentro, rótulo e legenda da pizza com valor e %.
+
+### Dashboard Geral — cruzamento real
+`GET /intel/overview` agora percorre as 5 etapas: funil com taxa sobre a etapa anterior, **CPL, custo por visita, CAC, ROAS, VGV** e as 5 taxas de passagem (audiência→contato, contato→lead, lead→visita, visita→venda, lead→venda).
+`POST|GET /intel/cross-insights` → insights **de cruzamento** (schema próprio, campo `crosses`) que procuram padrões que nenhuma etapa isolada mostra. Rodam automaticamente quando o fingerprint do funil muda.
+
+### Leitura de Pesquisa (`research_reader.py` + `LeituraPesquisa.jsx`)
+Módulo fora do funil. Drag-and-drop de **PDF** com origem pré-configurada (Brain, Data Store, Core, outra). Extrai texto com `pypdf` (até 90k caracteres), guarda o original no Object Storage e manda para GPT-6 Luna com um schema que devolve: título, headline, resumo executivo, **metodologia e vieses identificados**, indicadores com leitura, **gráficos** (viram Recharts), o que o material afirma, **o que o material NÃO disse (conjecturas com raciocínio, implicação e confiança)**, contradições, oportunidades escondidas, riscos subestimados, **perguntas que a pesquisa deveria ter feito** e recomendação Places para 30 dias. Export em PDF próprio (`researchPdf.js`).
+Rotas: `POST /research/upload`, `GET /research/docs|sources`, `POST /research/{id}/read`, `GET /research/{id}/download`, `DELETE /research/{id}`.
+
+### Integrações por etapa (`CONNECTORS`)
+Cada etapa lista as fontes que aceita (Meta Ads, Google Ads, TikTok, Órulo/ZAP/VivaReal, CV CRM, Facilita, Salesforce, Anapro, ERP UAU, Sienge, Mega, Zendesk, Movidesk, Brain/Data Store/Core) com o caminho atual por planilha e o encaixe pronto para API.
+
+### Menu da Área do Cliente em 5 categorias
+**Conta** (Visão Geral, Documentos & Contrato, Financeiro, Demandas, Arquivo de Entregas) · **Inteligência** (Funil & Dashboards, Leitura de Pesquisa) · **Projetos** (Projetos & Campanhas, Acompanhamento) · **Mercado** (Radar Órulo, Radar FipeZap, IBGE Demográfico) · **Avaliação** (Pesquisas Talkie). Grupos sem item visível somem; feature flags preservados.
+
+### Validação (preview)
+- Funil renderizado com 5 etapas, volumes e taxas (420 leads → 138 visitas 32,86% → 164 compradores). KPIs: CPL R$ 93,18 · custo por visita R$ 283,59 · CAC R$ 238,63.
+- Rótulos de % conferidos no DOM: `100 · 61%`, `58 · 35,4%`, `84 · 53,2%`, `19,9%` etc.
+- Leitura de Pesquisa com PDF real: 8 indicadores, 5 gráficos, **6 conjecturas** (ex.: "A afirmação de demanda reprimida não está demonstrada", "Instagram funciona como etapa de validação, não só vitrine"), contradições e 3 perguntas faltantes.
+- Menu com os 5 grupos renderizando.
+
+### Backlog
+- P1: conexão direta Meta Ads / Google Ads e CRM/ERP (depende de credencial por cliente).
+- P1: provedor pago de dados por CPF (depende de contrato do cliente).
+- P2: OCR para PDFs digitalizados (hoje exige PDF com texto).

@@ -16,8 +16,13 @@ export default function FunnelChart({ stages = [], onSelect, selected }) {
     <section className="border border-white/10 rounded-2xl bg-[#141414] p-5" data-testid="intel-funnel">
       <div className="mb-4">
         <div className="text-[10px] uppercase tracking-widest font-semibold text-accent-orange">Funil comercial</div>
-        <h3 className="font-display text-lg sm:text-xl text-white tracking-tight">Leads → Visitas → Conversões</h3>
-        <p className="text-[11px] text-neutral-500 mt-0.5">Calculado cruzando os módulos ativos. Clique numa etapa para destacar.</p>
+        <h3 className="font-display text-lg sm:text-xl text-white tracking-tight">
+          {stages.map((s) => s.stage).join(" → ")}
+        </h3>
+        <p className="text-[11px] text-neutral-500 mt-0.5">
+          Cada etapa mostra o volume absoluto e o percentual sobre a etapa anterior — é aí que aparece onde o funil vaza.
+          Clique numa etapa para destacar.
+        </p>
       </div>
       <div className="space-y-3">
         {stages.map((s, i) => {

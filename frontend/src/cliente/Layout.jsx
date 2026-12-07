@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, FolderKanban, FileText, TrendingUp, GitBranch, Send,
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
-  Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit,
+  Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -12,22 +12,48 @@ import HectorBot from "./components/HectorBot";
 import DemandModal from "./components/DemandModal";
 import NPSModal from "./components/NPSModal";
 
-const BASE_NAV = [
-  { to: "/cliente", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
-  { to: "/cliente/inteligencia", label: "Inteligência", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
-  { to: "/cliente/projetos", label: "Projetos & Campanhas", icon: FolderKanban, testid: "cliente-nav-projetos" },
-  { to: "/cliente/documentos", label: "Documentos", icon: FileText, testid: "cliente-nav-documentos" },
-  { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
-  { to: "/cliente/acompanhamento", label: "Acompanhamento", icon: GitBranch, testid: "cliente-nav-acompanhamento" },
-  { to: "/cliente/demandas", label: "Demandas", icon: Send, testid: "cliente-nav-demandas" },
-];
-
-const FEATURE_NAV = [
-  { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
-  { key: "orulo", to: "/cliente/radar-orulo", label: "Radar Órulo", icon: Radar, testid: "cliente-nav-orulo" },
-  { key: "fipezap", to: "/cliente/radar-fipezap", label: "Radar FipeZap", icon: LineChart, testid: "cliente-nav-fipezap" },
-  { key: "ibge", to: "/cliente/ibge", label: "IBGE Demográfico", icon: MapPin, testid: "cliente-nav-ibge" },
-  { key: "talkie", to: "/cliente/talkie", label: "Pesquisas Talkie", icon: MessageCircle, testid: "cliente-nav-talkie" },
+// Menu agrupado em 5 categorias: Conta (relação com a agência), Inteligência
+// (dados do cliente), Projetos (execução), Mercado (dados externos) e
+// Avaliação (voz do cliente final).
+const NAV_GROUPS = [
+  {
+    group: "Conta",
+    items: [
+      { to: "/cliente", end: true, label: "Visão Geral", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
+      { to: "/cliente/documentos", label: "Documentos & Contrato", icon: FileText, testid: "cliente-nav-documentos" },
+      { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
+      { to: "/cliente/demandas", label: "Demandas", icon: Send, testid: "cliente-nav-demandas" },
+      { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
+    ],
+  },
+  {
+    group: "Inteligência",
+    items: [
+      { to: "/cliente/inteligencia", label: "Funil & Dashboards", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
+      { to: "/cliente/leitura-pesquisa", label: "Leitura de Pesquisa", icon: ScanSearch, testid: "cliente-nav-leitura-pesquisa" },
+    ],
+  },
+  {
+    group: "Projetos",
+    items: [
+      { to: "/cliente/projetos", label: "Projetos & Campanhas", icon: FolderKanban, testid: "cliente-nav-projetos" },
+      { to: "/cliente/acompanhamento", label: "Acompanhamento", icon: GitBranch, testid: "cliente-nav-acompanhamento" },
+    ],
+  },
+  {
+    group: "Mercado",
+    items: [
+      { key: "orulo", to: "/cliente/radar-orulo", label: "Radar Órulo", icon: Radar, testid: "cliente-nav-orulo" },
+      { key: "fipezap", to: "/cliente/radar-fipezap", label: "Radar FipeZap", icon: LineChart, testid: "cliente-nav-fipezap" },
+      { key: "ibge", to: "/cliente/ibge", label: "IBGE Demográfico", icon: MapPin, testid: "cliente-nav-ibge" },
+    ],
+  },
+  {
+    group: "Avaliação",
+    items: [
+      { key: "talkie", to: "/cliente/talkie", label: "Pesquisas Talkie", icon: MessageCircle, testid: "cliente-nav-talkie" },
+    ],
+  },
 ];
 
 export default function ClientLayout() {
@@ -49,10 +75,10 @@ export default function ClientLayout() {
     }
   }, [user]);
 
-  const NAV = [
-    ...BASE_NAV,
-    ...FEATURE_NAV.filter((n) => features[n.key]),
-  ];
+  // Itens com `key` dependem do feature flag do cliente; grupo vazio some.
+  const GROUPS = NAV_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((n) => !n.key || features[n.key]) }))
+    .filter((g) => g.items.length);
 
   const hasPendingNps = pendingNps.length > 0;
 
@@ -68,14 +94,19 @@ export default function ClientLayout() {
           <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-1">Área do Cliente</div>
         </Link>
         <nav className="flex-1 overflow-y-auto py-4 px-3 no-scrollbar space-y-0.5">
-          {NAV.map((n) => (
-            <NavLink
-              key={n.to} to={n.to} end={n.end}
-              data-testid={n.testid}
-              className={({ isActive }) => `flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg transition ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
-            >
-              <n.icon className="w-4 h-4" /> {n.label}
-            </NavLink>
+          {GROUPS.map((g) => (
+            <div key={g.group} className="mb-3">
+              <div className="px-3 pb-1.5 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
+              {g.items.map((n) => (
+                <NavLink
+                  key={n.to} to={n.to} end={n.end}
+                  data-testid={n.testid}
+                  className={({ isActive }) => `flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg transition ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
+                >
+                  <n.icon className="w-4 h-4" /> {n.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
           <button
             onClick={() => setDemandOpen(true)}
@@ -146,11 +177,16 @@ export default function ClientLayout() {
               <button onClick={() => setMobileOpen(false)}><X className="w-5 h-5" /></button>
             </div>
             <nav className="space-y-1">
-              {NAV.map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) => `flex items-center gap-2.5 px-3 py-3 text-sm rounded-lg ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
-                  <n.icon className="w-4 h-4" /> {n.label}
-                </NavLink>
+              {GROUPS.map((g) => (
+                <div key={g.group} className="mb-2">
+                  <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
+                  {g.items.map((n) => (
+                    <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) => `flex items-center gap-2.5 px-3 py-3 text-sm rounded-lg ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
+                      <n.icon className="w-4 h-4" /> {n.label}
+                    </NavLink>
+                  ))}
+                </div>
               ))}
             </nav>
             <button onClick={logout} className="mt-6 w-full flex items-center justify-center gap-2 text-xs text-neutral-400 border border-white/10 py-2 rounded-lg">

@@ -35,12 +35,105 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 logger = logging.getLogger(__name__)
 
+# Etapas do funil, da base para o topo da conversão. A ordem aqui é a ordem
+# do funil na interface.
+FUNNEL_ORDER = ["audiencia", "contatos", "leads", "visitas", "compradores"]
+
 MODULES = {
+    "audiencia": "Audiência geral",
+    "contatos": "Contatos gerais",
+    "leads": "Leads no CRM",
+    "visitas": "Visitas agendadas",
     "compradores": "Compradores",
     "sustentacao": "Sustentação",
-    "leads": "Leads",
-    "visitas": "Visitas",
     "pesquisas": "Pesquisas externas",
+}
+
+# "Usamos esta categoria para aferir sobre isso, isso e aquilo" — exibido no
+# topo de cada seção para o cliente entender o papel da etapa no funil.
+PURPOSE = {
+    "geral": {
+        "role": "Visão consolidada — o funil inteiro",
+        "what": "Cruza todas as etapas: audiência alcançada, contatos gerais, leads no CRM, visitas agendadas e compradores, somando ainda pós-venda e pesquisas externas.",
+        "measures": [
+            "Onde o funil vaza: qual passagem entre etapas perde mais gente",
+            "CPL, custo por visita, CAC e ROAS calculados com dados reais",
+            "Se o canal que traz audiência é o mesmo que entrega venda",
+            "Se a objeção da pesquisa externa aparece no fluxo de pagamento dos compradores",
+            "Descasamento entre o público-alvo da campanha e o comprador real",
+        ],
+    },
+    "audiencia": {
+        "role": "Topo do funil — quem foi alcançado",
+        "what": "O público que as campanhas tocaram: alcance, impressões, cliques, frequência e investimento por canal.",
+        "measures": [
+            "Quanto público cada canal realmente entrega por real investido",
+            "Se a frequência está saturando o público (mesma pessoa vendo demais)",
+            "Qual criativo/campanha converte atenção em clique",
+            "A base de comparação para o CPL: audiência → contato → lead",
+        ],
+    },
+    "contatos": {
+        "role": "Base do funil — volume bruto",
+        "what": "Cadastros gerais que ainda não demonstraram interesse real: formulários, listas, promoções, captações de evento.",
+        "measures": [
+            "Quanto do volume captado é só volume (sem intenção)",
+            "Quais canais trazem cadastro barato mas sem qualidade",
+            "Qualidade de preenchimento (telefone e e-mail válidos)",
+            "O filtro entre cadastro geral e lead de verdade",
+        ],
+    },
+    "leads": {
+        "role": "Meio do funil — interesse real",
+        "what": "Leads que viraram card no CRM, normalmente qualificados pelo atendimento por IA: já demonstraram intenção.",
+        "measures": [
+            "Taxa de qualificação: do cadastro geral ao card no CRM",
+            "Velocidade e qualidade do atendimento por etapa do CRM",
+            "Custo por lead qualificado por canal e campanha",
+            "Onde o lead trava antes de agendar visita",
+        ],
+    },
+    "visitas": {
+        "role": "Fundo do funil — intenção comprovada",
+        "what": "Visitas agendadas e realizadas no stand ou decorado: presença física é o maior sinal de compra.",
+        "measures": [
+            "Comparecimento: quanto do agendado vira visita de fato",
+            "Conversão visita → venda por corretor e por empreendimento",
+            "Objeções levantadas por quem visitou e não comprou",
+            "Qual canal gera visita, e não apenas lead",
+        ],
+    },
+    "compradores": {
+        "role": "Conversão — quem assinou",
+        "what": "Perfil completo de quem comprou: demografia, renda, finalidade, condição de pagamento e canal de origem.",
+        "measures": [
+            "Quem é o comprador real versus o público-alvo da campanha",
+            "Ticket, entrada, parcela e saúde do fluxo de pagamento",
+            "Morar ou investir, primeira ou segunda moradia, com ou sem filhos",
+            "Qual canal de mídia entregou venda, não só lead",
+            "Clusters de profissão, bairro e faixa de renda para novos públicos",
+        ],
+    },
+    "sustentacao": {
+        "role": "Pós-venda — fora do funil",
+        "what": "Chamados, SLA e satisfação depois da chave na mão.",
+        "measures": [
+            "Temas que mais geram demanda por empreendimento",
+            "SLA real de atendimento e backlog aberto",
+            "Correlação entre tempo de resposta e satisfação",
+            "Risco reputacional que afeta indicação e recompra",
+        ],
+    },
+    "pesquisas": {
+        "role": "Dados externos — a verdade de fora",
+        "what": "Pesquisas com quem visitou e não comprou, e estudos de mercado de terceiros (Brain, Data Store, Core e outros).",
+        "measures": [
+            "Por que não fechou: preço, parcela, localização, planta ou prazo",
+            "Para qual concorrente o cliente foi, e por qual motivo",
+            "Percepção de marca e de produto versus o que a campanha promete",
+            "Ticket pretendido do mercado versus ticket praticado",
+        ],
+    },
 }
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -82,6 +175,21 @@ SYNONYMS: Dict[str, List[str]] = {
     "tipologia": ["tipologia", "tipo", "planta", "metragem", "dormitorios", "quartos", "area"],
     "forma_pagamento": ["forma_pagamento", "pagamento", "modalidade", "financiamento", "condicao_pagamento"],
     "investimento": ["investimento", "custo", "verba", "gasto", "spend", "valor_investido", "cpl"],
+    "valor_entrada": ["valor_entrada", "entrada", "entrada_paga", "sinal", "valor_sinal", "entrada_valor"],
+    "fluxo_pagamento": ["fluxo_pagamento", "fluxo", "status_pagamento", "situacao_pagamento", "fluxo_aprovado", "analise_credito", "status_credito"],
+    "parcelas": ["parcelas", "qtd_parcelas", "numero_parcelas", "n_parcelas", "parcelas_pagas", "parcela_atual", "qtde_parcelas"],
+    "parcela_valor": ["valor_parcela", "parcela_valor", "valor_da_parcela", "mensalidade", "prestacao"],
+    "finalidade": ["finalidade", "objetivo", "proposito", "uso", "morar_ou_investir", "perfil_compra", "intencao"],
+    "segunda_moradia": ["segunda_moradia", "segunda_residencia", "primeira_moradia", "tipo_moradia", "vai_morar", "moradia"],
+    "filhos": ["filhos", "tem_filhos", "qtd_filhos", "numero_filhos", "dependentes"],
+    "canal_midia": ["canal_midia", "midia", "canal_de_midia", "veiculo", "plataforma", "utm_medium"],
+    "campanha_criativo": ["criativo", "anuncio_nome", "ad_name", "peca"],
+    "impressoes": ["impressoes", "impressions", "visualizacoes", "exibicoes"],
+    "alcance": ["alcance", "reach", "pessoas_alcancadas"],
+    "cliques": ["cliques", "clicks", "clique_no_link", "link_clicks"],
+    "frequencia": ["frequencia", "frequency"],
+    "agendada": ["agendada", "data_agendamento", "visita_agendada", "agendamento"],
+    "compareceu": ["compareceu", "comparecimento", "presenca", "realizada", "no_show"],
     "convertido": ["convertido", "converteu", "comprou", "venda", "fechou", "ganho"],
     "motivo": ["motivo", "motivo_nao_compra", "motivo_desistencia", "objecao", "razao", "motivo_perda"],
     "nota": ["nota", "score", "avaliacao", "nps", "pontuacao"],
@@ -127,6 +235,37 @@ RECOMMENDED: Dict[str, List[Dict[str, str]]] = {
         {"col": "Cidade / Bairro", "why": "Mapa de origem do comprador e raio de captação."},
         {"col": "Origem / Como conheceu", "why": "Atribui a venda ao canal de marketing."},
         {"col": "Corretor", "why": "Performance por time de vendas."},
+        {"col": "Valor de Entrada", "why": "Entrada média paga e faixa de entrada sobre o valor do imóvel."},
+        {"col": "Valor da Parcela", "why": "Parcela média da carteira e comprometimento de renda."},
+        {"col": "Parcelas", "why": "Em que parcela cada comprador está — concentração e risco da carteira."},
+        {"col": "Fluxo de Pagamento", "why": "Percentual de fluxos aprovados na análise de crédito."},
+        {"col": "Finalidade (morar/investir)", "why": "Separa morador de investidor — muda a mensagem de campanha."},
+        {"col": "Segunda Moradia", "why": "Residência principal ou segundo endereço."},
+        {"col": "Filhos", "why": "Composição familiar define planta ideal e argumento de venda."},
+        {"col": "Canal de Mídia", "why": "VGV real gerado por canal, não apenas lead."},
+        {"col": "CPF/CNPJ", "why": "PF x PJ, duplicidade, validade e região fiscal de emissão do CPF."},
+    ],
+    "audiencia": [
+        {"col": "Data", "why": "Curva de entrega da campanha no tempo."},
+        {"col": "Canal / Plataforma", "why": "Meta, Google, portais — de onde vem a audiência."},
+        {"col": "Campanha", "why": "Performance por campanha."},
+        {"col": "Criativo / Anúncio", "why": "Qual peça prende atenção."},
+        {"col": "Impressões", "why": "Volume de exibições entregue."},
+        {"col": "Alcance", "why": "Pessoas únicas atingidas."},
+        {"col": "Cliques", "why": "Atenção que virou intenção (CTR)."},
+        {"col": "Frequência", "why": "Se o mesmo público está saturando."},
+        {"col": "Investimento", "why": "Custo por mil, por clique e por lead."},
+        {"col": "Empreendimento", "why": "Isola a leitura por produto."},
+    ],
+    "contatos": [
+        {"col": "Nome", "why": "Identificação e deduplicação da base."},
+        {"col": "E-mail / Telefone", "why": "Qualidade do preenchimento e possibilidade de reativação."},
+        {"col": "Data", "why": "Quando o cadastro entrou."},
+        {"col": "Origem / Canal", "why": "Qual canal traz volume sem intenção."},
+        {"col": "Campanha", "why": "Qual ação gerou o cadastro."},
+        {"col": "Empreendimento", "why": "Interesse declarado, mesmo sem qualificação."},
+        {"col": "Status", "why": "Se virou lead no CRM ou ficou na base fria."},
+        {"col": "Cidade", "why": "Raio de captação do cadastro."},
     ],
     "sustentacao": [
         {"col": "Protocolo / Chamado", "why": "Volume real de atendimentos."},
@@ -150,6 +289,9 @@ RECOMMENDED: Dict[str, List[Dict[str, str]]] = {
         {"col": "Convertido (sim/não)", "why": "Fecha o funil lead → venda."},
     ],
     "visitas": [
+        {"col": "Data do Agendamento", "why": "Quando a visita foi marcada — base do comparecimento."},
+        {"col": "Compareceu (sim/não)", "why": "Taxa de no-show: quanto do agendado vira visita de fato."},
+        {"col": "Horário", "why": "Melhor janela de agendamento para o stand."},
         {"col": "Data da Visita", "why": "Fluxo de visitas no stand por período."},
         {"col": "Empreendimento", "why": "Qual stand recebe mais gente."},
         {"col": "Origem", "why": "Canal que gera visita, não só lead."},
@@ -319,6 +461,15 @@ def _profile_column(df: pd.DataFrame, key: str, label: str, canonical: str) -> D
     return {"key": key, "label": label, "canonical": canonical, "kind": "text", "filled": filled, "unique": nunique}
 
 
+def _with_pct(data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Todo indicador carrega número E percentual — exigência do cliente."""
+    total = sum(float(d.get("value") or 0) for d in data) or 1.0
+    for d in data:
+        d["pct"] = round(100 * float(d.get("value") or 0) / total, 1)
+        d["total"] = total
+    return data
+
+
 def _dist(df: pd.DataFrame, key: str, limit: int = 12) -> List[Dict[str, Any]]:
     vc = df[key].dropna().astype(str).str.strip().value_counts()
     top = vc.head(limit)
@@ -326,7 +477,7 @@ def _dist(df: pd.DataFrame, key: str, limit: int = 12) -> List[Dict[str, Any]]:
     rest = int(vc.iloc[limit:].sum()) if len(vc) > limit else 0
     if rest:
         out.append({"name": "Outros", "value": rest})
-    return out
+    return _with_pct(out)
 
 
 def _timeseries(df: pd.DataFrame, date_key: str, value_key: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -342,7 +493,7 @@ def _timeseries(df: pd.DataFrame, date_key: str, value_key: Optional[str] = None
     out = []
     for period, val in agg.items():
         out.append({"name": f"{BR_MONTHS[period.month - 1]}/{str(period.year)[2:]}", "value": float(val) if value_key else int(val)})
-    return out[-24:]
+    return _with_pct(out[-24:])
 
 
 TRUE_WORDS = {"sim", "s", "true", "1", "yes", "y", "ganho", "ganha", "convertido", "comprou", "fechado", "fechou", "venda", "vendido"}
@@ -350,6 +501,136 @@ TRUE_WORDS = {"sim", "s", "true", "1", "yes", "y", "ganho", "ganha", "convertido
 
 def _truthy_count(series: pd.Series) -> int:
     return int(series.dropna().astype(str).str.strip().str.lower().isin(TRUE_WORDS).sum())
+
+
+def _cpf_uf(cpf: str) -> Optional[str]:
+    """9º dígito do CPF indica a região fiscal de emissão (dado público,
+    derivado do próprio número — não há consulta a base protegida)."""
+    digits = re.sub(r"\D", "", str(cpf or ""))
+    if len(digits) != 11:
+        return None
+    region = {
+        "0": "RS", "1": "DF/GO/MS/MT/TO", "2": "AC/AM/AP/PA/RO/RR", "3": "CE/MA/PI",
+        "4": "AL/PB/PE/RN", "5": "BA/SE", "6": "MG", "7": "ES/RJ", "8": "SP", "9": "PR/SC",
+    }
+    return region.get(digits[8])
+
+
+def _cpf_valid(cpf: str) -> Optional[bool]:
+    digits = re.sub(r"\D", "", str(cpf or ""))
+    if len(digits) != 11 or len(set(digits)) == 1:
+        return None if len(digits) != 11 else False
+    for i in (9, 10):
+        total = sum(int(digits[n]) * ((i + 1) - n) for n in range(i))
+        check = (total * 10) % 11 % 10
+        if check != int(digits[i]):
+            return False
+    return True
+
+
+def _doc_kind(doc: str) -> Optional[str]:
+    digits = re.sub(r"\D", "", str(doc or ""))
+    if len(digits) == 11:
+        return "Pessoa física (CPF)"
+    if len(digits) == 14:
+        return "Pessoa jurídica (CNPJ)"
+    return None
+
+
+def _buyer_deep_dive(df: pd.DataFrame, by_canon: Dict[str, Any], kpis: List, charts: List) -> None:
+    """Camada analítica exclusiva de Compradores: condição de pagamento,
+    finalidade de uso, composição familiar, canal de mídia e leitura do
+    documento. Cada bloco só entra se a coluna existir na planilha."""
+    def num(canon):
+        p = by_canon.get(canon)
+        return _to_number(df[p["key"]]).dropna() if p and p["key"] in df.columns else pd.Series(dtype=float)
+
+    valor = num("valor")
+    entrada = num("valor_entrada")
+    parcela = num("parcela_valor")
+    parcelas = num("parcelas")
+
+    if len(entrada):
+        kpis.append({"label": "Entrada média paga", "value": float(entrada.mean()), "format": "currency", "icon": "banknote", "tone": "emerald"})
+        kpis.append({"label": "Entrada total recebida", "value": float(entrada.sum()), "format": "currency", "icon": "wallet", "tone": "yellow"})
+        if len(valor) and valor.mean():
+            kpis.append({"label": "Entrada sobre o valor", "value": round(100 * entrada.mean() / valor.mean(), 1), "format": "percent", "icon": "percent", "tone": "cyan"})
+            bands = [(0, 5, "até 5%"), (5, 10, "5–10%"), (10, 20, "10–20%"), (20, 30, "20–30%"), (30, 101, "acima de 30%")]
+            ratio = (entrada / valor.reindex(entrada.index)).dropna() * 100
+            data = [{"name": lbl, "value": int(((ratio > lo) & (ratio <= hi)).sum())} for lo, hi, lbl in bands]
+            charts.append({"id": "entrada_faixa", "type": "bar", "title": "Percentual de entrada pago",
+                           "subtitle": "Quantos compradores em cada faixa de entrada sobre o valor do imóvel",
+                           "data": _with_pct([d for d in data if d["value"]]), "valueFormat": "int"})
+
+    if len(parcela):
+        kpis.append({"label": "Parcela média", "value": float(parcela.mean()), "format": "currency", "icon": "calculator", "tone": "orange"})
+        kpis.append({"label": "Maior parcela da carteira", "value": float(parcela.max()), "format": "currency", "icon": "trending-up", "tone": "rose"})
+
+    if len(parcelas):
+        kpis.append({"label": "Parcela média em curso", "value": float(parcelas.mean()), "format": "decimal", "icon": "clock", "tone": "cyan"})
+        counts = parcelas.round().astype(int).value_counts().sort_index()
+        charts.append({
+            "id": "parcelas_dist", "type": "bar", "title": "Em que parcela cada comprador está",
+            "subtitle": "Quantos compradores estão pagando cada parcela — mostra concentração de carteira e risco de inadimplência",
+            "data": _with_pct([{"name": f"{int(k)}ª", "value": int(v)} for k, v in counts.items()][:30]),
+            "valueFormat": "int",
+        })
+
+    fluxo = by_canon.get("fluxo_pagamento")
+    if fluxo and fluxo["key"] in df.columns:
+        aprovados = _truthy_count(df[fluxo["key"]]) or int(df[fluxo["key"]].astype(str).str.lower().str.contains("aprov").sum())
+        kpis.append({"label": "Fluxo de pagamento aprovado", "value": round(100 * aprovados / max(1, len(df)), 1), "format": "percent", "icon": "target", "tone": "emerald"})
+
+    # Morar x investir, moradia e filhos — perfil de uso do imóvel
+    for canon, title, subtitle in (
+        ("finalidade", "Morar ou investir", "Finalidade declarada da compra — muda completamente a mensagem de campanha"),
+        ("segunda_moradia", "Primeira ou segunda moradia", "Se o imóvel será a residência principal ou um segundo endereço"),
+        ("filhos", "Composição familiar", "Com ou sem filhos — define planta ideal e argumento de venda"),
+    ):
+        p = by_canon.get(canon)
+        if p and p["key"] in df.columns and df[p["key"]].notna().any():
+            data = _dist(df, p["key"], 8)
+            if data:
+                charts.append({"id": f"perfil_{canon}", "type": "pie" if len(data) <= 6 else "bar",
+                               "title": title, "subtitle": subtitle, "data": data, "valueFormat": "int"})
+
+    canal = by_canon.get("canal_midia") or by_canon.get("origem")
+    if canal and canal["key"] in df.columns and len(valor):
+        grp = pd.DataFrame({"k": df[canal["key"]].astype(str).str.strip(), "v": _to_number(df[by_canon["valor"]["key"]])}).dropna()
+        if not grp.empty:
+            total_vgv = float(grp["v"].sum()) or 1.0
+            agg = grp.groupby("k")["v"].sum().sort_values(ascending=False).head(12)
+            charts.append({
+                "id": "vgv_por_canal", "type": "bar", "title": "VGV gerado por canal de mídia",
+                "subtitle": "Quanto de venda cada canal realmente entregou — não apenas lead",
+                "data": [{"name": str(k)[:40], "value": float(v), "pct": round(100 * float(v) / total_vgv, 1)} for k, v in agg.items()],
+                "valueFormat": "currency",
+            })
+
+    # Leitura do documento: PF x PJ, validade e região fiscal de emissão do CPF
+    doc_p = by_canon.get("documento")
+    if doc_p and doc_p["key"] in df.columns:
+        docs = df[doc_p["key"]].dropna().astype(str)
+        kinds = [k for k in (_doc_kind(d) for d in docs) if k]
+        if kinds:
+            data = _with_pct([{"name": k, "value": int(v)} for k, v in pd.Series(kinds).value_counts().items()])
+            charts.append({"id": "doc_tipo", "type": "pie", "title": "Pessoa física x pessoa jurídica",
+                           "subtitle": "Compra no CPF ou no CNPJ — indica investidor e planejamento tributário",
+                           "data": data, "valueFormat": "int"})
+        ufs = [u for u in (_cpf_uf(d) for d in docs) if u]
+        if ufs:
+            vc = pd.Series(ufs).value_counts().head(10)
+            charts.append({"id": "cpf_uf", "type": "bar", "title": "Região fiscal de emissão do CPF",
+                           "subtitle": "Derivado do próprio número do CPF (dado público): revela migração — comprador que tirou documento em outro estado",
+                           "data": _with_pct([{"name": str(k), "value": int(v)} for k, v in vc.items()]), "valueFormat": "int"})
+        valid = [v for v in (_cpf_valid(d) for d in docs) if v is not None]
+        if valid:
+            invalid = valid.count(False)
+            if invalid:
+                kpis.append({"label": "CPFs com dígito inválido", "value": invalid, "format": "int", "icon": "target", "tone": "rose"})
+        dup = int(docs.str.replace(r"\D", "", regex=True).duplicated().sum())
+        if dup:
+            kpis.append({"label": "Documentos duplicados", "value": dup, "format": "int", "icon": "database", "tone": "rose"})
 
 
 def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str) -> Dict[str, Any]:
@@ -426,11 +707,12 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
             grouped = pd.DataFrame({"k": df[p["key"]].astype(str).str.strip(), "v": nums}).dropna()
             if not grouped.empty:
                 agg = grouped.groupby("k")["v"].mean().sort_values(ascending=False).head(10)
+                overall = float(grouped["v"].mean()) or 1.0
                 charts.append({
                     "id": f"avg_{p['key']}", "type": "bar", "title": f"Ticket médio por {p['label']}",
-                    "subtitle": "Média do valor em cada segmento",
-                    "data": [{"name": str(k)[:40], "value": float(v)} for k, v in agg.items()],
-                    "valueFormat": "currency",
+                    "subtitle": f"Média do valor em cada segmento · média geral {overall:,.0f}".replace(",", "."),
+                    "data": [{"name": str(k)[:40], "value": float(v), "pct": round(100 * float(v) / overall, 1)} for k, v in agg.items()],
+                    "valueFormat": "currency", "pctMode": "index",
                 })
 
     idade_p = by_canon.get("idade")
@@ -441,7 +723,7 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
         charts.append({
             "id": "faixa_etaria", "type": "bar", "title": "Faixa etária",
             "subtitle": "Quantos compradores em cada faixa de idade",
-            "data": [d for d in data if d["value"]], "valueFormat": "int",
+            "data": _with_pct([d for d in data if d["value"]]), "valueFormat": "int",
         })
 
     for p in profiles:
@@ -459,9 +741,12 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
             charts.append({
                 "id": f"hist_{p['key']}", "type": "bar", "title": f"Faixas de {p['label']}",
                 "subtitle": "Quantos registros em cada faixa",
-                "data": [{"name": f"{int(iv.left)}–{int(iv.right)}", "value": int(v)} for iv, v in counts.items()],
+                "data": _with_pct([{"name": f"{int(iv.left)}–{int(iv.right)}", "value": int(v)} for iv, v in counts.items()]),
                 "valueFormat": "int",
             })
+
+    if module == "compradores":
+        _buyer_deep_dive(df, by_canon, kpis, charts)
 
     missing = []
     present_labels = {_slug(c["label"]) for c in columns} | {p.get("canonical") for p in profiles}
@@ -515,7 +800,26 @@ INSIGHT_SCHEMA = """Responda com este JSON exato:
 Gere entre 4 e 7 insights e entre 2 e 4 testes de marketing."""
 
 
-async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: str, summary: Dict[str, Any], fingerprint: str, force: bool = False) -> Dict[str, Any]:
+CROSS_SCHEMA = """Você está lendo TODAS as etapas do funil juntas. Procure padrões que
+nenhuma etapa isolada revela: desperdício entre etapas, canal que gera audiência mas não venda,
+perfil que entra no CRM mas nunca visita, objeção da pesquisa externa que aparece no fluxo de
+pagamento dos compradores, descasamento entre público-alvo da campanha e comprador real.
+Responda com este JSON exato:
+{
+  "headline": "diagnóstico do funil inteiro em uma frase, com números",
+  "insights": [
+    {"title": "...", "severity": "oportunidade | atencao | critico | tendencia", "confidence": 0-100,
+     "metric": "números das etapas envolvidas", "crosses": ["Etapa A", "Etapa B"],
+     "body": "o padrão de cruzamento encontrado, com números das duas pontas",
+     "tip": "ação concreta para os próximos 7 dias"}
+  ],
+  "experiments": [{"title": "...", "hypothesis": "...", "how": "..."}],
+  "data_gaps": ["o que falta para fechar a leitura do funil"]
+}
+Gere entre 5 e 8 insights, todos de CRUZAMENTO entre etapas diferentes."""
+
+
+async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: str, summary: Dict[str, Any], fingerprint: str, force: bool = False, cross: bool = False) -> Dict[str, Any]:
     cached = await db.ci_insights.find_one({"client_id": client_id, "module": module, "fingerprint": fingerprint}, {"_id": 0})
     if cached and not force:
         return cached
@@ -533,9 +837,9 @@ async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: st
     ).with_model("openai", "gpt-6-luna")
 
     prompt = (
-        f"MÓDULO: {MODULES.get(module, module)}\n"
+        f"MÓDULO: {'FUNIL COMPLETO (cruzamento de todas as etapas)' if cross else MODULES.get(module, module)}\n"
         f"RESUMO ESTATÍSTICO DAS PLANILHAS ATIVAS:\n{json.dumps(summary, ensure_ascii=False, default=str)[:14000]}\n\n"
-        f"{INSIGHT_SCHEMA}"
+        f"{CROSS_SCHEMA if cross else INSIGHT_SCHEMA}"
     )
     raw = await chat.send_message(UserMessage(text=prompt))
     text = (raw or "").strip()
@@ -762,57 +1066,127 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
 
     @router.get("/intel/overview")
     async def intel_overview(user: Dict = Depends(client_dep)):
-        """Dashboard Geral — funil leads → visitas → conversões cruzando os módulos."""
+        """Dashboard Geral — cruza TODAS as etapas: audiência → contatos →
+        leads no CRM → visitas → compradores, mais sustentação e pesquisas."""
         client_id = _cid(user)
-        out: Dict[str, Any] = {"modules": {}, "funnel": [], "kpis": []}
-        totals = {}
+        out: Dict[str, Any] = {"modules": {}, "funnel": [], "kpis": [], "cross": [], "purpose": PURPOSE}
+        dashes: Dict[str, Dict[str, Any]] = {}
         for module in MODULES:
             df, cols, sources = await _load_df(db, client_id, module)
             if df.empty:
-                out["modules"][module] = {"rows": 0, "sources": 0, "label": MODULES[module]}
+                out["modules"][module] = {"rows": 0, "sources": 0, "label": MODULES[module], "in_funnel": module in FUNNEL_ORDER}
                 continue
             dash = build_dashboard(df, cols, module)
+            dashes[module] = dash
             out["modules"][module] = {
                 "rows": dash["rows"], "sources": len(sources), "label": MODULES[module],
-                "kpis": dash["kpis"][:4], "conversions": dash.get("conversions", 0),
+                "in_funnel": module in FUNNEL_ORDER,
+                "kpis": dash["kpis"][:5], "conversions": dash.get("conversions", 0),
                 "top_chart": next((c for c in dash["charts"] if c["type"] in ("pie", "bar")), None),
             }
-            totals[module] = dash
 
-        leads = out["modules"].get("leads", {}).get("rows", 0)
-        visitas = out["modules"].get("visitas", {}).get("rows", 0)
-        vendas = out["modules"].get("compradores", {}).get("rows", 0)
-        conv_visitas = out["modules"].get("visitas", {}).get("conversions", 0)
-        if vendas == 0 and conv_visitas:
-            vendas = conv_visitas
-        stages = [("Leads captados", leads), ("Visitas realizadas", visitas), ("Vendas fechadas", vendas)]
-        base = leads or visitas or vendas or 1
-        out["funnel"] = [
-            {"stage": name, "value": value, "rate": round(100 * value / base, 1) if value else 0.0}
-            for name, value in stages if value or name == "Leads captados"
+        def rows_of(m):
+            return out["modules"].get(m, {}).get("rows", 0)
+
+        audiencia = rows_of("audiencia")
+        # Em audiência, a métrica de topo é alcance/impressões, não nº de linhas.
+        for key in ("Alcance total", "Impressões"):
+            for k in dashes.get("audiencia", {}).get("kpis", []):
+                if k["label"].lower().startswith(key.split()[0].lower()):
+                    audiencia = max(audiencia, int(float(k["value"] or 0)))
+        contatos, leads, visitas = rows_of("contatos"), rows_of("leads"), rows_of("visitas")
+        vendas = rows_of("compradores") or out["modules"].get("visitas", {}).get("conversions", 0)
+
+        stages = [
+            ("Audiência alcançada", audiencia, "audiencia"),
+            ("Contatos gerais", contatos, "contatos"),
+            ("Leads no CRM", leads, "leads"),
+            ("Visitas agendadas", visitas, "visitas"),
+            ("Compradores", vendas, "compradores"),
         ]
-        if sum(1 for _, v in stages if v) < 2:
-            # Um estágio sozinho não é funil — evita mostrar "100%" sem contexto.
-            out["funnel"] = []
+        filled = [s for s in stages if s[1]]
+        base = filled[0][1] if filled else 1
+        if len(filled) >= 2:
+            out["funnel"] = [
+                {"stage": name, "value": value, "module": mod, "rate": round(100 * value / base, 2)}
+                for name, value, mod in filled
+            ]
+
         invest = 0.0
-        for dash in totals.values():
+        for dash in dashes.values():
             for k in dash.get("kpis", []):
                 if k["label"] == "Investimento total":
                     invest += float(k["value"] or 0)
+        vgv = 0.0
+        for k in dashes.get("compradores", {}).get("kpis", []):
+            if k["label"] == "Volume total":
+                vgv = float(k["value"] or 0)
+
+        K = out["kpis"].append
         if invest:
-            out["kpis"].append({"label": "Investimento total", "value": invest, "format": "currency", "icon": "megaphone", "tone": "rose"})
-            if leads:
-                out["kpis"].append({"label": "CPL — custo por lead", "value": invest / leads, "format": "currency", "icon": "calculator", "tone": "cyan"})
-            if vendas:
-                out["kpis"].append({"label": "CAC — custo por venda", "value": invest / vendas, "format": "currency", "icon": "target", "tone": "orange"})
-        if leads and vendas:
-            out["kpis"].append({"label": "Conversão lead → venda", "value": round(100 * vendas / leads, 2), "format": "percent", "icon": "percent", "tone": "emerald"})
-        if visitas and leads:
-            out["kpis"].append({"label": "Conversão lead → visita", "value": round(100 * visitas / leads, 2), "format": "percent", "icon": "trending-up", "tone": "yellow"})
-        if visitas and vendas:
-            out["kpis"].append({"label": "Conversão visita → venda", "value": round(100 * vendas / visitas, 2), "format": "percent", "icon": "home", "tone": "cyan"})
+            K({"label": "Investimento em mídia", "value": invest, "format": "currency", "icon": "megaphone", "tone": "rose"})
+            if leads: K({"label": "CPL — custo por lead no CRM", "value": invest / leads, "format": "currency", "icon": "calculator", "tone": "cyan"})
+            if visitas: K({"label": "Custo por visita agendada", "value": invest / visitas, "format": "currency", "icon": "home", "tone": "yellow"})
+            if vendas: K({"label": "CAC — custo por venda", "value": invest / vendas, "format": "currency", "icon": "target", "tone": "orange"})
+            if vgv: K({"label": "ROAS — retorno sobre mídia", "value": round(vgv / invest, 2), "format": "decimal", "icon": "trending-up", "tone": "emerald"})
+        if vgv:
+            K({"label": "VGV realizado", "value": vgv, "format": "currency", "icon": "banknote", "tone": "emerald"})
+        for a, b, label in (
+            ("audiencia", "contatos", "Audiência → contato"),
+            ("contatos", "leads", "Contato → lead no CRM"),
+            ("leads", "visitas", "Lead → visita"),
+            ("visitas", "compradores", "Visita → venda"),
+            ("leads", "compradores", "Lead → venda"),
+        ):
+            va = {"audiencia": audiencia, "contatos": contatos, "leads": leads, "visitas": visitas, "compradores": vendas}
+            if va[a] and va[b]:
+                out["cross"].append({"label": label, "value": round(100 * va[b] / va[a], 2), "format": "percent"})
+
         out["total_rows"] = sum(m.get("rows", 0) for m in out["modules"].values())
+        out["fingerprint"] = hashlib.sha256(json.dumps(
+            {m: v.get("rows", 0) for m, v in out["modules"].items()}, sort_keys=True).encode()).hexdigest()
         return out
+
+    @router.post("/intel/cross-insights")
+    async def intel_overview_insights(payload: Optional[Dict] = None, user: Dict = Depends(client_dep)):
+        """Insights de CRUZAMENTO: a IA lê todas as etapas juntas e procura
+        padrões que nenhum módulo isolado revela."""
+        client_id = _cid(user)
+        summary: Dict[str, Any] = {"etapas": {}, "funil": [], "taxas": []}
+        for module in MODULES:
+            df, cols, _s = await _load_df(db, client_id, module)
+            if df.empty:
+                continue
+            dash = build_dashboard(df, cols, module)
+            summary["etapas"][MODULES[module]] = {
+                "papel_no_funil": PURPOSE.get(module, {}).get("role", ""),
+                "registros": dash["rows"],
+                "kpis": dash["kpis"],
+                "distribuicoes": [{"titulo": c["title"], "dados": c["data"][:10]} for c in dash["charts"] if c["type"] in ("pie", "bar")][:8],
+            }
+        if not summary["etapas"]:
+            raise HTTPException(400, "Nenhuma fonte ativa em nenhuma etapa do funil.")
+        ov = await intel_overview(user)  # reaproveita o cálculo do funil
+        summary["funil"] = ov["funnel"]
+        summary["taxas"] = ov["cross"]
+        summary["kpis_gerais"] = ov["kpis"]
+        fp = ov["fingerprint"]
+        return await generate_insights(db, client_id, "geral", summary, fp,
+                                       force=bool((payload or {}).get("force")), cross=True)
+
+    @router.get("/intel/cross-insights")
+    async def intel_overview_insights_cached(user: Dict = Depends(client_dep)):
+        ov = await intel_overview(user)
+        doc = await db.ci_insights.find_one({"client_id": _cid(user), "module": "geral", "fingerprint": ov["fingerprint"]}, {"_id": 0})
+        if doc:
+            return {**doc, "stale": False}
+        last = await db.ci_insights.find_one({"client_id": _cid(user), "module": "geral"}, {"_id": 0}, sort=[("created_at", -1)])
+        return {**(last or {"insights": []}), "stale": bool(last)}
+
+    @router.get("/intel/purpose")
+    async def intel_purpose(user: Dict = Depends(client_dep)):
+        return {"purpose": PURPOSE, "funnel_order": FUNNEL_ORDER, "modules": MODULES}
+
 
 
 def register_intel_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):

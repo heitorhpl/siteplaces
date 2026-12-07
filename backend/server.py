@@ -1625,7 +1625,9 @@ register_admin_client_routes(_client_admin_router, db, get_current_admin)
 # Ingestão de planilhas → dashboard adaptativo → insights de IA (GPT-6 Luna).
 from client_area import make_get_current_client  # noqa
 from intelligence import register_intel_routes, register_intel_admin_routes  # noqa
+from research_reader import register_research_routes  # noqa
 register_intel_routes(client_router, db, make_get_current_client(db), put_object, get_object)
+register_research_routes(client_router, db, make_get_current_client(db), put_object, get_object)
 register_intel_admin_routes(_client_admin_router, db, get_current_admin, put_object)
 
 

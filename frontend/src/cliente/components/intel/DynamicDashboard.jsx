@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList,
 } from "recharts";
 import {
   Database, Banknote, TrendingUp, User, Wallet, Star, Clock, Megaphone,
@@ -32,6 +32,24 @@ function KpiCard({ kpi, i }) {
   );
 }
 
+/** Todo indicador mostra número E percentual — em tooltip, rótulo e legenda. */
+function pctLabel(pct, mode) {
+  if (pct == null) return "";
+  return mode === "index" ? `${pct}% da média` : `${String(pct).replace(".", ",")}%`;
+}
+
+function ChartTooltip({ active, payload, label, valueFormat, pctMode }) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload || {};
+  return (
+    <div className="bg-[#0d0d0d] border border-white/15 rounded-xl px-3 py-2 shadow-xl" data-testid="chart-tooltip">
+      <div className="text-xs font-semibold text-white">{p.name || label}</div>
+      <div className="text-[11px] font-mono text-accent-yellow mt-0.5">{fmtFull(p.value, valueFormat)}</div>
+      {p.pct != null && <div className="text-[11px] font-mono text-neutral-400">{pctLabel(p.pct, pctMode)}</div>}
+    </div>
+  );
+}
+
 const tooltipStyle = {
   contentStyle: { background: "#111", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, fontSize: 12 },
   labelStyle: { color: "#fff", fontWeight: 600 },
@@ -53,7 +71,7 @@ function ChartCard({ chart, i }) {
         <h3 className="font-display text-base sm:text-lg text-white tracking-tight">{chart.title}</h3>
         {chart.subtitle && <p className="text-[11px] text-neutral-500 mt-0.5">{chart.subtitle}</p>}
       </div>
-      <div className="h-[240px] sm:h-[260px]">
+      <div className="h-[260px] sm:h-[290px]">
         <ResponsiveContainer width="100%" height="100%">
           {chart.type === "area" ? (
             <AreaChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
@@ -66,16 +84,22 @@ function ChartCard({ chart, i }) {
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="name" tick={{ fill: "#71717A", fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: "#71717A", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v) => fmt(v, chart.valueFormat)} />
-              <Tooltip {...tooltipStyle} formatter={(v) => [fmtFull(v, chart.valueFormat), "Total"]} />
+              <Tooltip content={<ChartTooltip valueFormat={chart.valueFormat} pctMode={chart.pctMode} />} />
               <Area type="monotone" dataKey="value" stroke="#FF5E00" strokeWidth={2} fill={`url(#g-${chart.id})`} activeDot={{ r: 5, fill: "#D4FF00" }} />
             </AreaChart>
           ) : chart.type === "pie" ? (
             <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="80%" paddingAngle={3} stroke="none">
+              <Pie data={data} dataKey="value" nameKey="name" innerRadius="48%" outerRadius="78%" paddingAngle={3} stroke="none"
+                label={({ value, pct }) => `${fmt(value, chart.valueFormat)} · ${String(pct ?? "").replace(".", ",")}%`}
+                labelLine={{ stroke: "rgba(255,255,255,0.25)" }}>
                 {data.map((d, k) => <Cell key={d.name} fill={CHART_COLORS[k % CHART_COLORS.length]} />)}
               </Pie>
-              <Tooltip {...tooltipStyle} formatter={(v, n) => [fmtFull(v, chart.valueFormat), n]} />
+              <Tooltip content={<ChartTooltip valueFormat={chart.valueFormat} pctMode={chart.pctMode} />} />
               <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: 11, color: "#A1A1AA", cursor: "pointer" }}
+                formatter={(value) => {
+                  const d = (chart.data || []).find((x) => x.name === value);
+                  return `${value} — ${fmt(d?.value, chart.valueFormat)} (${String(d?.pct ?? "").replace(".", ",")}%)`;
+                }}
                 onClick={(e) => toggle(e.value)} />
             </PieChart>
           ) : (
@@ -83,9 +107,13 @@ function ChartCard({ chart, i }) {
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="name" tick={{ fill: "#71717A", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} angle={data.length > 6 ? -25 : 0} textAnchor={data.length > 6 ? "end" : "middle"} height={data.length > 6 ? 56 : 28} />
               <YAxis tick={{ fill: "#71717A", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v) => fmt(v, chart.valueFormat)} />
-              <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} formatter={(v) => [fmtFull(v, chart.valueFormat), "Total"]} />
+              <Tooltip content={<ChartTooltip valueFormat={chart.valueFormat} pctMode={chart.pctMode} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
               <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                 {data.map((d, k) => <Cell key={d.name} fill={CHART_COLORS[k % CHART_COLORS.length]} />)}
+                <LabelList dataKey="value" position="top" fill="#E5E5E5" fontSize={10}
+                  formatter={(v) => fmt(v, chart.valueFormat)} />
+                <LabelList dataKey="pct" position="insideTop" fill="#0a0a0a" fontSize={9} fontWeight={700}
+                  formatter={(v) => (v != null ? `${String(v).replace(".", ",")}%` : "")} />
               </Bar>
             </BarChart>
           )}

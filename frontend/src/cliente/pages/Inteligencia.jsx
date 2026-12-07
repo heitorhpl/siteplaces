@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   LayoutDashboard, Users, LifeBuoy, Magnet, Footprints, ClipboardList,
-  Loader2, Database, Sparkles, UploadCloud, Plug, ArrowRight,
+  Loader2, Database, Sparkles, UploadCloud, Plug, ArrowRight, Megaphone,
+  ContactRound, FileSearch,
 } from "lucide-react";
 import { clientApi } from "../lib/api";
 import { useClientAuth } from "../lib/auth";
@@ -11,21 +12,43 @@ import SourcePool from "../components/intel/SourcePool";
 import DynamicDashboard from "../components/intel/DynamicDashboard";
 import InsightsPanel from "../components/intel/InsightsPanel";
 import FunnelChart from "../components/intel/FunnelChart";
+import FunnelNav, { PurposeCard } from "../components/intel/FunnelNav";
 import { fmt, fmtFull, TONES } from "../components/intel/format";
 
-const MODULES = [
-  { id: "geral", label: "Dashboard Geral", Icon: LayoutDashboard, desc: "Visão consolidada: funil leads → visitas → vendas, CPL e CAC." },
-  { id: "compradores", label: "Compradores", Icon: Users, desc: "Perfil de quem comprou: renda, idade, origem, tipologia e ticket." },
-  { id: "sustentacao", label: "Sustentação", Icon: LifeBuoy, desc: "Chamados pós-venda, SLA, categorias e satisfação." },
-  { id: "leads", label: "Leads", Icon: Magnet, desc: "Volume, canais, campanhas, qualificação e custo por lead." },
-  { id: "visitas", label: "Visitas", Icon: Footprints, desc: "Fluxo no stand, corretor, conversão e objeções." },
-  { id: "pesquisas", label: "Pesquisas externas", Icon: ClipboardList, desc: "Quem visitou e não comprou: motivos, notas e concorrentes." },
+// As 5 etapas do funil, na ordem da conversão (vira o menu em formato de funil).
+const FUNNEL = [
+  { id: "audiencia", label: "Audiência geral", Icon: Megaphone },
+  { id: "contatos", label: "Contatos gerais", Icon: ContactRound },
+  { id: "leads", label: "Leads no CRM", Icon: Magnet },
+  { id: "visitas", label: "Visitas agendadas", Icon: Footprints },
+  { id: "compradores", label: "Compradores", Icon: Users },
 ];
+
+// Módulos que não pertencem ao funil.
+const EXTRA = [
+  { id: "sustentacao", label: "Sustentação", Icon: LifeBuoy },
+  { id: "pesquisas", label: "Pesquisas externas", Icon: ClipboardList },
+];
+
+const ALL_MODULES = [{ id: "geral", label: "Dashboard Geral", Icon: LayoutDashboard }, ...FUNNEL, ...EXTRA];
+
+// Integrações oferecidas por etapa — tudo começa por planilha e fica pronto
+// para a conexão direta quando houver credencial.
+const CONNECTORS = {
+  audiencia: ["Meta Ads", "Google Ads", "TikTok Ads", "Portais (Órulo, ZAP, VivaReal)"],
+  contatos: ["Meta Lead Ads", "Formulários do site", "Listas de evento"],
+  leads: ["CV CRM", "Facilita", "Salesforce", "Anapro", "ERP UAU", "Sienge"],
+  visitas: ["CV CRM", "Facilita", "Agenda do stand"],
+  compradores: ["ERP UAU", "Sienge", "Mega", "Planilha do financeiro"],
+  pesquisas: ["Brain", "Data Store", "Core", "Pesquisa interna"],
+  sustentacao: ["Zendesk", "Movidesk", "Planilha de chamados"],
+};
 
 export default function Inteligencia() {
   const { user } = useClientAuth();
   const [tab, setTab] = useState("geral");
-  const current = MODULES.find((m) => m.id === tab);
+  const current = ALL_MODULES.find((m) => m.id === tab);
+  const [purpose, setPurpose] = useState({});
 
   const [sources, setSources] = useState([]);
   const [dashboard, setDashboard] = useState(null);
@@ -33,6 +56,7 @@ export default function Inteligencia() {
   const [stale, setStale] = useState(false);
   const [guide, setGuide] = useState([]);
   const [overview, setOverview] = useState(null);
+  const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -66,6 +90,7 @@ export default function Inteligencia() {
       setSources(s || []);
       setDashboard(d);
       setGuide(g || []);
+      setCounts((c) => ({ ...c, [module]: d?.rows || 0 }));
       const fresh = ins?.insights?.length && !ins.stale;
       setInsightsDoc(ins?.insights?.length ? ins : null);
       setStale(!!ins?.stale);
@@ -80,8 +105,22 @@ export default function Inteligencia() {
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await clientApi.get("/intel/overview");
+      const [{ data }, cross] = await Promise.all([
+        clientApi.get("/intel/overview"),
+        clientApi.get("/intel/cross-insights").then((r) => r.data).catch(() => null),
+      ]);
       setOverview(data);
+      setCounts(Object.fromEntries(Object.entries(data.modules || {}).map(([k, v]) => [k, v.rows || 0])));
+      const fresh = cross?.insights?.length && !cross.stale;
+      setInsightsDoc(cross?.insights?.length ? cross : null);
+      setStale(!!cross?.stale);
+      if (data?.total_rows && !fresh) {
+        setAiLoading(true);
+        clientApi.post("/intel/cross-insights", {})
+          .then(({ data: d }) => { setInsightsDoc(d); setStale(false); })
+          .catch(() => {})
+          .finally(() => setAiLoading(false));
+      }
     } catch {
       setOverview(null);
     } finally {
@@ -90,11 +129,27 @@ export default function Inteligencia() {
   }, []);
 
   useEffect(() => {
+    clientApi.get("/intel/purpose").then(({ data }) => setPurpose(data.purpose || {})).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (tab === "geral") loadOverview();
     else loadModule(tab);
   }, [tab, loadModule, loadOverview]);
 
-  const generateInsights = (force = false) => runInsights(tab, force, false);
+  const generateInsights = async (force = false) => {
+    if (tab !== "geral") return runInsights(tab, force, false);
+    setAiLoading(true);
+    try {
+      const { data } = await clientApi.post("/intel/cross-insights", { force });
+      setInsightsDoc(data);
+      setStale(false);
+      toast.success(`${(data.insights || []).length} insights de cruzamento gerados.`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Não consegui cruzar as etapas agora.");
+    }
+    setAiLoading(false);
+  };
 
   const activeSources = useMemo(() => sources.filter((s) => s.active), [sources]);
 
@@ -114,26 +169,58 @@ export default function Inteligencia() {
         </p>
       </header>
 
-      {/* Tabs dos módulos */}
-      <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        {MODULES.map((m) => {
-          const active = tab === m.id;
-          return (
-            <button key={m.id} onClick={() => setTab(m.id)}
-              data-testid={`inteligencia-tab-${m.id}`}
-              className={`shrink-0 text-xs font-semibold px-4 py-2.5 rounded-full border transition-all flex items-center gap-2 ${
-                active ? "bg-accent-orange text-black border-accent-orange" : "border-white/12 text-neutral-300 hover:border-white/35 hover:text-white"
-              }`}>
-              <m.Icon className="w-3.5 h-3.5" /> {m.label}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Menu em formato de funil + módulos fora do funil */}
+      <div className="grid lg:grid-cols-[minmax(0,420px)_1fr] gap-5 items-start">
+        <div className="space-y-3">
+          <button onClick={() => setTab("geral")} data-testid="inteligencia-tab-geral"
+            className={`w-full text-left rounded-lg border px-4 py-3 transition-all flex items-center gap-2.5 ${
+              tab === "geral" ? "border-accent-orange bg-accent-orange/15" : "border-white/12 bg-white/[0.03] hover:border-white/35"
+            }`}>
+            <LayoutDashboard className={`w-4 h-4 ${tab === "geral" ? "text-accent-orange" : "text-neutral-300"}`} />
+            <span className="text-xs font-semibold text-white">Dashboard Geral</span>
+            <span className="ml-auto text-[10px] uppercase tracking-widest text-neutral-500">cruza tudo</span>
+          </button>
 
-      <p className="text-[11px] text-neutral-500 -mt-3">{current?.desc}</p>
+          <div>
+            <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500 mb-2 px-1">Funil — do alcance à assinatura</div>
+            <FunnelNav stages={FUNNEL} active={tab} onSelect={setTab} counts={counts} />
+          </div>
+
+          <div>
+            <div className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500 mb-2 px-1">Fora do funil</div>
+            <div className="space-y-1.5">
+              {EXTRA.map((m) => (
+                <button key={m.id} onClick={() => setTab(m.id)} data-testid={`inteligencia-tab-${m.id}`}
+                  className={`w-full text-left rounded-lg border px-4 py-2.5 transition-all flex items-center gap-2.5 ${
+                    tab === m.id ? "border-accent-orange bg-accent-orange/15" : counts[m.id] ? "border-white/12 bg-white/[0.03] hover:border-white/35" : "border-dashed border-white/10 hover:border-white/25"
+                  }`}>
+                  <m.Icon className={`w-4 h-4 ${tab === m.id ? "text-accent-orange" : counts[m.id] ? "text-neutral-300" : "text-neutral-600"}`} />
+                  <span className={`text-xs font-semibold ${counts[m.id] ? "text-neutral-200" : "text-neutral-500"}`}>{m.label}</span>
+                  {counts[m.id] ? <span className="ml-auto text-[11px] font-mono text-accent-yellow">{counts[m.id].toLocaleString("pt-BR")}</span> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-5 min-w-0">
+          <PurposeCard purpose={purpose[tab]} label={current?.label} />
 
       {tab === "geral" ? (
-        <OverviewPanel overview={overview} loading={loading} onGoTo={setTab} />
+        <>
+          <OverviewPanel overview={overview} loading={loading} onGoTo={setTab} />
+          {overview?.total_rows > 0 && (
+            <InsightsPanel
+              moduleLabel="Funil completo"
+              clientName={user?.company || user?.name}
+              dashboard={{ sources: [], kpis: overview?.kpis || [], funnel: overview?.funnel || [] }}
+              insightsDoc={insightsDoc}
+              loading={aiLoading}
+              stale={stale}
+              onGenerate={generateInsights}
+            />
+          )}
+        </>
       ) : (
         <>
           <SourcePool module={tab} label={current.label} sources={sources} loading={loading}
@@ -181,21 +268,32 @@ export default function Inteligencia() {
             </>
           )}
 
-          {(tab === "leads" || tab === "visitas") && (
-            <div className="border border-white/10 rounded-2xl bg-[#121212] p-5 flex flex-wrap items-center gap-4" data-testid="intel-ads-integration">
-              <Plug className="w-5 h-5 text-cyan-400 shrink-0" />
-              <div className="flex-1 min-w-[240px]">
-                <div className="text-sm font-semibold text-white">Meta Ads e Google Ads</div>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Por enquanto, exporte o relatório de leads da plataforma de anúncios e solte o arquivo no pool acima —
-                  a leitura das colunas de campanha, canal e investimento é automática. A conexão direta por API entra
-                  numa próxima etapa.
-                </p>
+          {CONNECTORS[tab] && (
+            <div className="border border-white/10 rounded-2xl bg-[#121212] p-5" data-testid="intel-connectors">
+              <div className="flex items-start gap-3">
+                <Plug className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-white">Fontes que esta etapa aceita</div>
+                  <p className="text-xs text-neutral-400 mt-0.5 mb-3">
+                    Hoje: exporte o relatório da ferramenta e solte no pool acima — a leitura das colunas é automática,
+                    reconhecendo os nomes usados por cada plataforma. A conexão direta por API fica pronta para ligar assim
+                    que houver credencial da conta.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CONNECTORS[tab].map((c) => (
+                      <span key={c} className="text-[11px] px-2.5 py-1 rounded-full border border-white/12 text-neutral-300 bg-white/[0.03]">
+                        {c} <span className="text-neutral-600">· planilha</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           )}
         </>
       )}
+        </div>
+      </div>
     </div>
   );
 }
