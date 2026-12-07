@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   Image, Calendar, Compass, Megaphone, Sparkles, Calculator, MessageCircle,
-  AlertTriangle, Send, Loader2, ArrowLeft, CheckCircle2,
+  AlertTriangle, Send, Loader2, ArrowLeft, CheckCircle2, Zap, Rocket, ExternalLink,
 } from "lucide-react";
 import { clientApi } from "../lib/api";
 import Field from "../components/Field";
@@ -12,7 +12,7 @@ import Field from "../components/Field";
 const ICONS = {
   image: Image, calendar: Calendar, compass: Compass, megaphone: Megaphone,
   sparkles: Sparkles, calculator: Calculator, "message-circle": MessageCircle,
-  "alert-triangle": AlertTriangle,
+  "alert-triangle": AlertTriangle, zap: Zap, rocket: Rocket,
 };
 
 const CORE_KEYS = ["piece_type", "description", "desired_deadline"];
@@ -26,7 +26,7 @@ export default function Demandar() {
   const [campaigns, setCampaigns] = useState([]);
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -42,7 +42,7 @@ export default function Demandar() {
 
   const type = useMemo(() => types.find((t) => t.id === kind), [types, kind]);
 
-  useEffect(() => { setForm({}); setSent(false); }, [kind]);
+  useEffect(() => { setForm({}); setSent(null); }, [kind]);
 
   const upd = useCallback((k, v) => setForm((s) => ({ ...s, [k]: v })), []);
 
@@ -57,7 +57,7 @@ export default function Demandar() {
         const v = form[f.key];
         if (v && !(Array.isArray(v) && !v.length)) custom[f.label] = Array.isArray(v) ? v.join(" · ") : v;
       });
-      await clientApi.post("/demands", {
+      const { data: created } = await clientApi.post("/demands", {
         kind: type.id,
         product_id: form.product_id || "",
         campaign_id: form.campaign_id || "",
@@ -68,7 +68,7 @@ export default function Demandar() {
         desired_deadline: form.desired_deadline || null,
         custom_fields: custom,
       });
-      setSent(true);
+      setSent(created || {});
       toast.success("Pedido registrado. A Places já recebeu.");
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Não consegui enviar o pedido.");
@@ -92,10 +92,22 @@ export default function Demandar() {
         <p className="text-sm text-neutral-300 mt-2 max-w-md mx-auto">
           O pedido entrou na fila da Places e já aparece em Minhas Demandas, onde você acompanha o status.
         </p>
+        {sent.clickup_task_url ? (
+          <a href={sent.clickup_task_url} target="_blank" rel="noopener noreferrer" data-testid="demandar-clickup-link"
+            className="inline-flex items-center gap-1.5 mt-3 text-[11px] font-bold text-accent-yellow">
+            <ExternalLink className="w-3 h-3" /> tarefa aberta no ClickUp
+          </a>
+        ) : (
+          <div className="text-[11px] text-neutral-500 mt-3" data-testid="demandar-clickup-pendente">
+            {sent.clickup_status === "nao_configurado"
+              ? "O ClickUp deste produto ainda não está conectado — a Places registra a tarefa manualmente."
+              : "A tarefa está sendo aberta na operação da Places."}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 justify-center mt-5">
           <button onClick={() => navigate("/cliente/demandas")} data-testid="demandar-ver-demandas"
             className="text-xs font-bold bg-accent-orange text-black px-5 py-2.5 rounded-full">Ver minhas demandas</button>
-          <button onClick={() => { setForm({}); setSent(false); }}
+          <button onClick={() => { setForm({}); setSent(null); }}
             className="text-xs font-bold border border-white/20 text-white px-5 py-2.5 rounded-full">Fazer outro pedido</button>
         </div>
       </motion.div>

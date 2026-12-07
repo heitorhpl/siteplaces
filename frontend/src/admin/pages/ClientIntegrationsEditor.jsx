@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
-import { Save, ExternalLink, Info } from "lucide-react";
+import { Save, Info, Plug, Loader2 } from "lucide-react";
 
 const DEFAULTS = {
   clickup: { api_token: "", list_id: "", team_id: "" },
@@ -14,6 +14,21 @@ const DEFAULTS = {
 export default function ClientIntegrationsEditor() {
   const [cfg, setCfg] = useState(DEFAULTS);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  const testClickup = async () => {
+    setTesting(true);
+    try {
+      const { data } = await api.post("/admin/clickup/test", {
+        api_token: cfg.clickup.api_token, list_id: cfg.clickup.list_id,
+      });
+      if (data.ok) toast.success(data.message);
+      else toast.error(data.message);
+    } catch {
+      toast.error("Não consegui falar com o ClickUp agora.");
+    }
+    setTesting(false);
+  };
 
   useEffect(() => {
     api.get("/content/kv/client_integrations").then(({ data }) => {
@@ -46,6 +61,13 @@ export default function ClientIntegrationsEditor() {
         <F label="API Token"><input type="password" value={cfg.clickup.api_token} onChange={(e) => upd("clickup", "api_token", e.target.value)} placeholder="pk_… ou token pessoal" className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" data-testid="integ-clickup-token" /></F>
         <F label="List ID (onde criar tarefas)"><input value={cfg.clickup.list_id} onChange={(e) => upd("clickup", "list_id", e.target.value)} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" data-testid="integ-clickup-list" /></F>
         <F label="Team ID (opcional)"><input value={cfg.clickup.team_id} onChange={(e) => upd("clickup", "team_id", e.target.value)} className="w-full border border-black/15 px-3 py-2 rounded text-sm font-mono" /></F>
+        <div className="flex items-center gap-3 pt-1">
+          <button onClick={testClickup} disabled={testing} data-testid="integ-clickup-test"
+            className="text-xs font-bold border border-black/20 px-4 py-2 rounded-full hover:bg-accent-orange hover:border-accent-orange disabled:opacity-50 flex items-center gap-1.5">
+            {testing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plug className="w-3 h-3" />} Testar conexão
+          </button>
+          <span className="text-[11px] text-neutral-500">Salve depois de testar. Cada produto pode ter a sua própria lista na ficha do produto.</span>
+        </div>
       </Panel>
 
       <Panel title="Meta Ads (Facebook Marketing API)" description="Impressões, cliques, spend, CTR, CPC. Requer acesso a act_{AD_ACCOUNT_ID}.">

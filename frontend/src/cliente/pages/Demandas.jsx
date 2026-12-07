@@ -13,6 +13,7 @@ const STATUS_META = {
 const KIND_LABEL = {
   peca: "Peça", reuniao: "Reunião", estrategia: "Estratégia", midia: "Mídia",
   branding: "Branding/Conceito", cotacao: "Cotação (Produção)", feedback: "Feedback", reclamacao: "Reclamação",
+  acao: "Ação", campanha: "Campanha",
 };
 
 export default function Demandas() {
@@ -78,6 +79,9 @@ export default function Demandas() {
                 <div className="text-right text-xs text-neutral-500 space-y-1">
                   <div className="flex items-center gap-1 justify-end"><Clock className="w-3 h-3" /> {new Date(d.created_at).toLocaleDateString("pt-BR")}</div>
                   {d.desired_deadline && <div>Prazo: {new Date(d.desired_deadline).toLocaleDateString("pt-BR")}</div>}
+                  {!d.clickup_task_url && d.clickup_status === "nao_configurado" && (
+                    <div className="text-[10px] text-neutral-600" data-testid={`demanda-clickup-pendente-${d.id}`}>registro manual</div>
+                  )}
                   {d.clickup_task_url && <a href={d.clickup_task_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-orange hover:underline"><ExternalLink className="w-3 h-3" /> ClickUp</a>}
                 </div>
               </div>

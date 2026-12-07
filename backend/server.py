@@ -1629,13 +1629,14 @@ from research_reader import register_research_routes  # noqa
 from products import register_product_routes, register_product_admin_routes  # noqa
 from product_sheet import register_product_sheet_routes  # noqa
 from demands_catalog import register_demand_catalog_routes  # noqa
-from clickup import register_clickup_routes  # noqa
+from clickup import register_clickup_routes, register_clickup_admin_routes  # noqa
 from trends import register_trend_routes  # noqa
 from publications import register_publication_routes, register_publication_admin_routes  # noqa
 register_product_routes(client_router, db, make_get_current_client(db))
 register_product_sheet_routes(client_router, make_get_current_client(db))
 register_demand_catalog_routes(client_router, make_get_current_client(db))
 register_clickup_routes(client_router, db, make_get_current_client(db))
+register_clickup_admin_routes(_client_admin_router, db, get_current_admin)
 register_intel_routes(client_router, db, make_get_current_client(db), put_object, get_object)
 register_research_routes(client_router, db, make_get_current_client(db), put_object, get_object)
 register_trend_routes(client_router, db, make_get_current_client(db))

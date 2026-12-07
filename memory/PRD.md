@@ -719,3 +719,10 @@ Testing agent (iteration_37): fluxos aprovados em desktop e mobile — 8 formul�
 
 ### Pendente para ligar o ClickUp de verdade
 Token da conta ClickUp da Places + `clickup_list_id` por produto. Enquanto não vier, tudo roda em demonstração marcada.
+
+### Ajuste 07/12/2026 (noite 2) — Demandar no topo, novos tipos e ClickUp automático
+- Catálogo de demandas passou a 10 tipos, na ordem de frequência: **Peça/Material** (rótulo corrigido) · Reunião · **Ação** (nova: ativação, plantão, feirão, disparo, força-tarefa) · **Campanha** (nova: conceito + peças + mídia num pacote) · Estratégia · Mídia · Branding/Conceito · Cotação (Produção) · Dar Feedback · Fazer Reclamação.
+- A categoria **Demandar virou a primeira do menu**, com fonte 11px e rótulos em linha única (medido no DOM: os 10 cabem sem corte).
+- Demanda cai no ClickUp automaticamente: o token vem de `CLICKUP_API_TOKEN` **ou** do CMS (Integrações Externas) e a lista vem do `clickup_list_id` do produto, com fallback para a lista padrão. A demanda guarda `clickup_status` (`criada`, `nao_configurado`, `erro_*`); a tela de sucesso mostra o link da tarefa ou avisa que o registro será manual, e o card em Minhas Demandas idem.
+- CMS › Integrações Externas ganhou **Testar conexão** (`POST /api/admin/clickup/test`), que valida token e lista e devolve o nome da lista encontrada antes de salvar.
+- O usuário pulou o cartão de chaves: a integração está pronta e pode ser ligada pelo próprio CMS.

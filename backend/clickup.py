@@ -132,6 +132,31 @@ def _report(tasks: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def register_clickup_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep):
+    @admin_router.post("/clickup/test")
+    async def clickup_test(payload: Dict, user: Dict = Depends(admin_dep)):
+        """Valida token e lista antes de confiar na integração."""
+        token = payload.get("api_token") or await _resolve_token(db)
+        list_id = payload.get("list_id") or os.environ.get("CLICKUP_DEFAULT_LIST_ID") or ""
+        if not token:
+            return {"ok": False, "message": "Informe o API Token do ClickUp."}
+        if not list_id:
+            return {"ok": False, "message": "Informe o List ID onde as demandas devem virar tarefa."}
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(f"{CLICKUP_API}/list/{list_id}", headers={"Authorization": token})
+        if resp.status_code == 401:
+            return {"ok": False, "message": "Token recusado pelo ClickUp (401). Gere outro em Settings › Apps › API Token."}
+        if resp.status_code == 404:
+            return {"ok": False, "message": "Lista não encontrada (404). O List ID vem da URL da lista: /list/{ID}."}
+        if resp.status_code >= 400:
+            return {"ok": False, "message": f"ClickUp respondeu {resp.status_code}."}
+        data = resp.json()
+        return {
+            "ok": True,
+            "message": f"Conectado à lista \"{data.get('name')}\" ({(data.get('space') or {}).get('name', 'espaço')}). As demandas já viram tarefa aqui.",
+        }
+
+
 def register_clickup_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_dep):
     def _cid(user: Dict) -> str:
         cid = user.get("id") or user.get("client_id")

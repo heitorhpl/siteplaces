@@ -740,11 +740,21 @@ def register_client_routes(db: AsyncIOMotorDatabase):
 
         # Try posting to ClickUp if integration configured
         try:
+            from clickup import _resolve_token
             integ = await db.cms_kv.find_one({"key": "client_integrations"}, {"_id": 0})
             clickup_cfg = ((integ or {}).get("value") or {}).get("clickup") or {}
-            token = clickup_cfg.get("api_token")
-            list_id = clickup_cfg.get("list_id")
-            if token and list_id:
+            token = await _resolve_token(db)
+            # A lista do próprio produto manda; na falta dela, a lista padrão.
+            list_id = ""
+            if payload.product_id:
+                prod = await db.cms_client_products.find_one(
+                    {"id": payload.product_id, "client_id": user["id"]}, {"_id": 0, "clickup_list_id": 1}
+                )
+                list_id = (prod or {}).get("clickup_list_id") or ""
+            list_id = list_id or clickup_cfg.get("list_id") or os.environ.get("CLICKUP_DEFAULT_LIST_ID") or ""
+            if not token or not list_id:
+                doc["clickup_status"] = "nao_configurado"
+            else:
                 from demands_catalog import demand_type
                 dt = demand_type(payload.kind or "") or {}
                 label = dt.get("label") or payload.department or "Demanda"
@@ -767,7 +777,12 @@ def register_client_routes(db: AsyncIOMotorDatabase):
                 if r.ok:
                     doc["clickup_task_id"] = r.json().get("id")
                     doc["clickup_task_url"] = r.json().get("url")
+                    doc["clickup_status"] = "criada"
+                else:
+                    doc["clickup_status"] = f"erro_{r.status_code}"
+                    logger.warning(f"ClickUp create failed {r.status_code}: {r.text[:200]}")
         except Exception as e:
+            doc["clickup_status"] = "erro"
             logger.warning(f"ClickUp create failed: {e}")
 
         await db.cms_client_demands.insert_one(doc)

@@ -7,17 +7,34 @@ import {
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
   Compass, BookOpen, ListChecks, Image, CalendarDays, Megaphone, Sparkles,
-  Calculator, AlertTriangle,
+  Calculator, AlertTriangle, Zap, Rocket,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
 import HectorBot from "./components/HectorBot";
 import NPSModal from "./components/NPSModal";
 
-// Menu agrupado em 5 categorias: Conta (relação com a agência), Inteligência
-// (dados do cliente), Projetos (execução), Mercado (dados externos) e
-// Avaliação (voz do cliente final).
+// Menu agrupado em 5 categorias, com Demandar no topo: é a ação mais
+// frequente do cliente. Conta (relação com a agência), Inteligência (dados do
+// cliente), Projetos (execução) e Mercado (dados externos).
 const NAV_GROUPS = [
+  {
+    group: "Demandar",
+    compact: true,
+    items: [
+      { to: "/cliente/demandar/peca", label: "Demandar Peça/Material", icon: Image, testid: "cliente-nav-demandar-peca" },
+      { to: "/cliente/demandar/reuniao", label: "Demandar Reunião", icon: CalendarDays, testid: "cliente-nav-demandar-reuniao" },
+      { to: "/cliente/demandar/acao", label: "Demandar Ação", icon: Zap, testid: "cliente-nav-demandar-acao" },
+      { to: "/cliente/demandar/campanha", label: "Demandar Campanha", icon: Rocket, testid: "cliente-nav-demandar-campanha" },
+      { to: "/cliente/demandar/estrategia", label: "Demandar Estratégia", icon: Compass, testid: "cliente-nav-demandar-estrategia" },
+      { to: "/cliente/demandar/midia", label: "Demandar Mídia", icon: Megaphone, testid: "cliente-nav-demandar-midia" },
+      { to: "/cliente/demandar/branding", label: "Demandar Branding/Conceito", icon: Sparkles, testid: "cliente-nav-demandar-branding" },
+      { to: "/cliente/demandar/cotacao", label: "Demandar Cotação (Produção)", icon: Calculator, testid: "cliente-nav-demandar-cotacao" },
+      { to: "/cliente/demandar/feedback", label: "Dar Feedback", icon: MessageCircle, testid: "cliente-nav-demandar-feedback" },
+      { to: "/cliente/demandar/reclamacao", label: "Fazer Reclamação", icon: AlertTriangle, testid: "cliente-nav-demandar-reclamacao" },
+      { to: "/cliente/demandas", label: "Minhas Demandas", icon: Send, testid: "cliente-nav-demandas" },
+    ],
+  },
   {
     group: "Conta",
     items: [
@@ -27,20 +44,6 @@ const NAV_GROUPS = [
       { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
       { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
       { to: "/cliente/relatorio-entregas", label: "Relatório de Entregas", icon: ListChecks, testid: "cliente-nav-relatorio-entregas" },
-    ],
-  },
-  {
-    group: "Demandar",
-    items: [
-      { to: "/cliente/demandar/peca", label: "Demandar Peça", icon: Image, testid: "cliente-nav-demandar-peca" },
-      { to: "/cliente/demandar/reuniao", label: "Demandar Reunião", icon: CalendarDays, testid: "cliente-nav-demandar-reuniao" },
-      { to: "/cliente/demandar/estrategia", label: "Demandar Estratégia", icon: Compass, testid: "cliente-nav-demandar-estrategia" },
-      { to: "/cliente/demandar/midia", label: "Demandar Mídia", icon: Megaphone, testid: "cliente-nav-demandar-midia" },
-      { to: "/cliente/demandar/branding", label: "Demandar Branding/Conceito", icon: Sparkles, testid: "cliente-nav-demandar-branding" },
-      { to: "/cliente/demandar/cotacao", label: "Demandar Cotação (Produção)", icon: Calculator, testid: "cliente-nav-demandar-cotacao" },
-      { to: "/cliente/demandar/feedback", label: "Dar Feedback", icon: MessageCircle, testid: "cliente-nav-demandar-feedback" },
-      { to: "/cliente/demandar/reclamacao", label: "Fazer Reclamação", icon: AlertTriangle, testid: "cliente-nav-demandar-reclamacao" },
-      { to: "/cliente/demandas", label: "Minhas Demandas", icon: Send, testid: "cliente-nav-demandas" },
     ],
   },
   {
@@ -139,9 +142,10 @@ export default function ClientLayout() {
                 <NavLink
                   key={n.to} to={n.to} end={n.end}
                   data-testid={n.testid}
-                  className={({ isActive }) => `flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg transition ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
+                  className={({ isActive }) => `flex items-center gap-2 rounded-lg transition ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2.5 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
                 >
-                  <n.icon className="w-4 h-4" /> <span className="flex-1">{n.label}</span>
+                  <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
+                  <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
                   {n.badge === "publications" && unreadPubs > 0 && (
                     <span data-testid="nav-badge-publicacoes"
                       className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
@@ -227,8 +231,9 @@ export default function ClientLayout() {
                   <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
                   {g.items.map((n) => (
                     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)} data-testid={`mobile-${n.testid}`}
-                      className={({ isActive }) => `flex items-center gap-2.5 px-3 py-3 text-sm rounded-lg ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
-                      <n.icon className="w-4 h-4" /> <span className="flex-1">{n.label}</span>
+                      className={({ isActive }) => `flex items-center gap-2 rounded-lg ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-3 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
+                      <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
+                      <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
                       {n.badge === "publications" && unreadPubs > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">{unreadPubs}</span>
                       )}

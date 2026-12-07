@@ -16,7 +16,7 @@ URGENCIA = {"key": "urgencia", "label": "Urgência", "type": "select", "required
 
 DEMAND_TYPES: List[Dict[str, Any]] = [
     {
-        "id": "peca", "label": "Demandar Peça", "icon": "image", "order": 1,
+        "id": "peca", "label": "Demandar Peça/Material", "icon": "image", "order": 1,
         "department": "Produção", "work_front": "Produção",
         "intro": "Peça avulsa ou kit: post, story, anúncio, impresso, vídeo. Quanto mais específico, menos idas e vindas.",
         "fields": [
@@ -78,7 +78,70 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "estrategia", "label": "Demandar Estratégia", "icon": "compass", "order": 3,
+        "id": "acao", "label": "Demandar Ação", "icon": "zap", "order": 3,
+        "department": "Atendimento", "work_front": "Ação",
+        "intro": "Uma ação pontual dentro da campanha: ativação no stand, disparo, promoção relâmpago, força-tarefa de vendas.",
+        "fields": [
+            {"key": "tipo_acao", "label": "Tipo de ação", "type": "select", "required": True, "options": [
+                "Ativação no stand", "Plantão especial de vendas", "Feirão / mutirão", "Promoção relâmpago",
+                "Disparo de WhatsApp para base", "Disparo de e-mail para base", "Ação com corretores parceiros",
+                "Ação de indicação (member get member)", "Evento de entrega de chaves", "Visita guiada à obra",
+                "Ação em condomínio / empresa", "Ação com influenciador", "Outro",
+            ]},
+            {"key": "objetivo_acao", "label": "Objetivo da ação", "type": "select", "required": True, "options": [
+                "Gerar leads novos", "Reaquecer base antiga", "Acelerar fechamento", "Esgotar últimas unidades",
+                "Lotar o stand no fim de semana", "Engajar corretores", "Gerar conteúdo e prova social",
+            ]},
+            {"key": "publico_acao", "label": "Público da ação", "type": "multiselect", "options": [
+                "Leads que não responderam", "Leads que visitaram e não compraram", "Clientes atuais",
+                "Corretores parceiros", "Vizinhança do empreendimento", "Público frio de mídia paga", "Base de CRM completa",
+            ]},
+            {"key": "apoio", "label": "O que a Places precisa providenciar", "type": "multiselect", "options": [
+                "Peças de divulgação", "Impulsionamento", "Roteiro e script", "Material impresso",
+                "Brindes", "Fotógrafo / videomaker", "Apoio de equipe no local", "Convite digital",
+            ]},
+            {"key": "periodo_acao", "label": "Quando acontece", "type": "select", "options": [
+                "Este fim de semana", "Próxima semana", "Daqui a 15 dias", "Daqui a 30 dias", "Data ainda a definir",
+            ]},
+            URGENCIA,
+            {"key": "desired_deadline", "label": "Data da ação", "type": "date"},
+            {"key": "description", "label": "Como a ação funciona", "type": "textarea"},
+        ],
+    },
+    {
+        "id": "campanha", "label": "Demandar Campanha", "icon": "rocket", "order": 4,
+        "department": "Estratégia", "work_front": "Campanha",
+        "intro": "Campanha completa: conceito, peças, mídia e desdobramentos num pacote só.",
+        "fields": [
+            {"key": "tipo_campanha", "label": "Tipo de campanha", "type": "select", "required": True, "options": [
+                "Lançamento", "Pré-lançamento / teaser", "Sustentação de vendas", "Remanescente / últimas unidades",
+                "Campanha de obra e evolução", "Campanha institucional da incorporadora", "Data comemorativa",
+                "Reposicionamento de produto", "Campanha de entrega",
+            ]},
+            {"key": "duracao_campanha", "label": "Duração prevista", "type": "select", "options": [
+                "15 dias", "30 dias", "60 dias", "90 dias", "6 meses", "contínua",
+            ]},
+            {"key": "entregaveis", "label": "Entregáveis esperados", "type": "multiselect", "options": [
+                "Conceito e assinatura", "Key visual", "Kit de redes sociais", "Vídeo manifesto", "Landing page",
+                "Mídia paga", "Mídia exterior", "Material de stand", "E-mail marketing", "Material para corretores",
+                "Assessoria de imprensa", "Plano de influenciadores",
+            ]},
+            {"key": "meta_campanha", "label": "Meta da campanha", "type": "select", "options": [
+                "Volume de leads", "Volume de visitas", "Vendas no período", "VGV no período",
+                "Reconhecimento de marca", "Esgotar estoque", "Formar lista de espera",
+            ]},
+            {"key": "verba_campanha", "label": "Verba prevista", "type": "select", "options": [
+                "até R$ 30 mil", "R$ 30 a 80 mil", "R$ 80 a 150 mil", "R$ 150 a 300 mil",
+                "acima de R$ 300 mil", "definir com a Places",
+            ]},
+            {"key": "concorrentes", "label": "Concorrentes diretos a considerar", "type": "textarea"},
+            URGENCIA,
+            {"key": "desired_deadline", "label": "Data de início desejada", "type": "date"},
+            {"key": "description", "label": "Contexto da campanha", "type": "textarea"},
+        ],
+    },
+    {
+        "id": "estrategia", "label": "Demandar Estratégia", "icon": "compass", "order": 5,
         "department": "Estratégia", "work_front": "Estratégia",
         "intro": "Planejamento: posicionamento, plano de lançamento, revisão de rota, estudo de concorrência.",
         "fields": [
@@ -102,7 +165,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "midia", "label": "Demandar Mídia", "icon": "megaphone", "order": 4,
+        "id": "midia", "label": "Demandar Mídia", "icon": "megaphone", "order": 6,
         "department": "Mídia", "work_front": "Mídia",
         "intro": "Campanha paga, redistribuição de verba, novo canal ou ajuste de segmentação.",
         "fields": [
@@ -134,7 +197,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "branding", "label": "Demandar Branding/Conceito", "icon": "sparkles", "order": 5,
+        "id": "branding", "label": "Demandar Branding/Conceito", "icon": "sparkles", "order": 7,
         "department": "Branding", "work_front": "Branding",
         "intro": "Criação de marca, conceito de campanha, naming e identidade do produto.",
         "fields": [
@@ -160,7 +223,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "cotacao", "label": "Demandar Cotação (Produção)", "icon": "calculator", "order": 6,
+        "id": "cotacao", "label": "Demandar Cotação (Produção)", "icon": "calculator", "order": 8,
         "department": "Produção", "work_front": "Produção",
         "intro": "Orçamento de produção: gráfica, foto, vídeo, stand, brinde, evento.",
         "fields": [
@@ -188,7 +251,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "feedback", "label": "Dar Feedback", "icon": "message-circle", "order": 7,
+        "id": "feedback", "label": "Dar Feedback", "icon": "message-circle", "order": 9,
         "department": "Atendimento", "work_front": "Atendimento",
         "intro": "O que funcionou, o que pode melhorar. Feedback vira ajuste de processo.",
         "fields": [
@@ -211,7 +274,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "reclamacao", "label": "Fazer Reclamação", "icon": "alert-triangle", "order": 8,
+        "id": "reclamacao", "label": "Fazer Reclamação", "icon": "alert-triangle", "order": 10,
         "department": "Atendimento", "work_front": "Atendimento",
         "intro": "Registro formal. Entra com prioridade e vai para a direção da agência.",
         "fields": [
