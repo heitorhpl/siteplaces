@@ -251,7 +251,40 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "feedback", "label": "Dar Feedback", "icon": "message-circle", "order": 9,
+        "id": "consultoria", "label": "Demandar Consultoria", "icon": "graduation-cap", "order": 9,
+        "department": "Estratégia", "work_front": "Consultoria",
+        "intro": "Hora de conselho, não de peça: precificação, produto, discurso de vendas, treinamento de equipe, leitura de cenário.",
+        "fields": [
+            {"key": "tema", "label": "Tema da consultoria", "type": "select", "required": True, "options": [
+                "Precificação e tabela de vendas", "Definição de produto e tipologias", "Discurso e argumentário de vendas",
+                "Treinamento da equipe de vendas", "Estruturação do funil comercial", "Escolha de CRM e processos",
+                "Leitura de cenário e timing de lançamento", "Avaliação de terreno / viabilidade de comunicação",
+                "Estruturação de marketing interno", "Governança da parceria agência-incorporadora",
+                "Análise de concorrência", "Reposicionamento da incorporadora", "Outro",
+            ]},
+            {"key": "formato_consultoria", "label": "Formato desejado", "type": "select", "options": [
+                "Sessão única de 2h", "Ciclo de encontros semanais", "Imersão de um dia",
+                "Diagnóstico com entrega de documento", "Acompanhamento mensal", "Workshop com a equipe",
+            ]},
+            {"key": "participantes_consultoria", "label": "Quem participa pelo cliente", "type": "multiselect", "options": [
+                "Diretoria", "Sócios", "Gerência comercial", "Equipe de vendas", "Marketing interno",
+                "Incorporação / produto", "Financeiro", "Imobiliárias parceiras",
+            ]},
+            {"key": "decisao", "label": "Que decisão depende disso", "type": "select", "options": [
+                "Lançar ou adiar", "Definir preço", "Mudar o produto", "Trocar a estratégia de vendas",
+                "Reestruturar a equipe", "Investir mais em mídia", "Mudar o posicionamento", "Ainda explorando",
+            ]},
+            {"key": "material_disponivel", "label": "Material que você já tem para a análise", "type": "multiselect", "options": [
+                "Tabela de vendas", "Base de leads", "Relatórios de CRM", "Pesquisa de mercado",
+                "Estudo de viabilidade", "Dados de concorrência", "Histórico de campanhas", "Nada ainda",
+            ]},
+            URGENCIA,
+            {"key": "desired_deadline", "label": "Data pretendida", "type": "date"},
+            {"key": "description", "label": "Contexto e pergunta central", "type": "textarea"},
+        ],
+    },
+    {
+        "id": "feedback", "label": "Dar Feedback", "icon": "message-circle", "order": 10,
         "department": "Atendimento", "work_front": "Atendimento",
         "intro": "O que funcionou, o que pode melhorar. Feedback vira ajuste de processo.",
         "fields": [
@@ -274,7 +307,7 @@ DEMAND_TYPES: List[Dict[str, Any]] = [
         ],
     },
     {
-        "id": "reclamacao", "label": "Fazer Reclamação", "icon": "alert-triangle", "order": 10,
+        "id": "reclamacao", "label": "Fazer Reclamação", "icon": "alert-triangle", "order": 11,
         "department": "Atendimento", "work_front": "Atendimento",
         "intro": "Registro formal. Entra com prioridade e vai para a direção da agência.",
         "fields": [

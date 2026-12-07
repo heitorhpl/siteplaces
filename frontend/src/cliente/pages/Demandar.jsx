@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   Image, Calendar, Compass, Megaphone, Sparkles, Calculator, MessageCircle,
   AlertTriangle, Send, Loader2, ArrowLeft, CheckCircle2, Zap, Rocket, ExternalLink,
+  GraduationCap,
 } from "lucide-react";
 import { clientApi } from "../lib/api";
 import Field from "../components/Field";
@@ -12,7 +13,7 @@ import Field from "../components/Field";
 const ICONS = {
   image: Image, calendar: Calendar, compass: Compass, megaphone: Megaphone,
   sparkles: Sparkles, calculator: Calculator, "message-circle": MessageCircle,
-  "alert-triangle": AlertTriangle, zap: Zap, rocket: Rocket,
+  "alert-triangle": AlertTriangle, zap: Zap, rocket: Rocket, "graduation-cap": GraduationCap,
 };
 
 const CORE_KEYS = ["piece_type", "description", "desired_deadline"];

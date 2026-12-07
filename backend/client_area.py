@@ -62,6 +62,28 @@ def create_access_token(user_id: str, email: str) -> str:
 
 
 # ================ AUTH DEPS ================
+async def effective_identity(db: AsyncIOMotorDatabase, user: Dict) -> Dict:
+    """Usuário convidado para a conta da empresa enxerga os dados da conta, mas
+    continua assinando com o próprio nome — aprovação e demanda têm dono."""
+    parent_id = user.get("parent_client_id")
+    if not parent_id:
+        return user
+    parent = await db.cms_clients_auth.find_one(
+        {"id": parent_id, "is_deleted": {"$ne": True}}, {"_id": 0, "password_hash": 0}
+    )
+    if not parent:
+        return user
+    return {
+        **parent,
+        "email": user["email"],
+        "name": user.get("name") or parent.get("name"),
+        "picture": user.get("picture") or parent.get("picture"),
+        "account_role": user.get("account_role") or "Usuário da conta",
+        "member_id": user["id"],
+        "is_member": True,
+    }
+
+
 async def get_current_client_from_db(db: AsyncIOMotorDatabase, request: Request) -> Dict:
     # 1) JWT cookie
     token = request.cookies.get("client_access_token")
@@ -77,7 +99,7 @@ async def get_current_client_from_db(db: AsyncIOMotorDatabase, request: Request)
                     {"id": payload["sub"], "is_active": {"$ne": False}}, {"_id": 0, "password_hash": 0}
                 )
                 if user:
-                    return user
+                    return await effective_identity(db, user)
         except jwt.ExpiredSignatureError:
             raise HTTPException(401, "Sessão expirada")
         except jwt.InvalidTokenError:
@@ -98,7 +120,7 @@ async def get_current_client_from_db(db: AsyncIOMotorDatabase, request: Request)
                     {"email": sess["email"].lower(), "is_active": {"$ne": False}}, {"_id": 0, "password_hash": 0}
                 )
                 if user:
-                    return user
+                    return await effective_identity(db, user)
 
     raise HTTPException(401, "Não autenticado")
 
@@ -218,6 +240,52 @@ def register_admin_client_routes(admin_router: APIRouter, db: AsyncIOMotorDataba
             raise HTTPException(404, "Cliente não encontrado")
         out = await db.cms_clients_auth.find_one({"id": client_id}, {"_id": 0, "password_hash": 0})
         return out
+
+    @admin_router.get("/clients-auth/{client_id}/users")
+    async def list_account_users(client_id: str, user: Dict = Depends(get_current_admin)):
+        owner = await db.cms_clients_auth.find_one(
+            {"id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0, "password_hash": 0}
+        )
+        if not owner:
+            raise HTTPException(404, "Conta não encontrada")
+        members = await db.cms_clients_auth.find(
+            {"parent_client_id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0, "password_hash": 0}
+        ).sort("created_at", 1).to_list(100)
+        return {"owner": owner, "users": members}
+
+    @admin_router.post("/clients-auth/{client_id}/users")
+    async def add_account_user(client_id: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        owner = await db.cms_clients_auth.find_one({"id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+        if not owner:
+            raise HTTPException(404, "Conta não encontrada")
+        email = (payload.get("email") or "").lower().strip()
+        if not email or "@" not in email:
+            raise HTTPException(400, "Email inválido")
+        if await db.cms_clients_auth.find_one({"email": email, "is_deleted": {"$ne": True}}):
+            raise HTTPException(400, "Este e-mail já tem acesso em alguma conta")
+        doc = {
+            "id": f"cli_{uuid.uuid4().hex[:12]}",
+            "email": email,
+            "name": payload.get("name") or "",
+            "company": owner.get("company") or "",
+            "phone": payload.get("phone") or "",
+            "account_role": payload.get("account_role") or "Usuário da conta",
+            "parent_client_id": client_id,
+            "is_active": True, "is_deleted": False,
+            "created_at": _now_iso(), "created_by": user.get("email"),
+        }
+        if payload.get("password"):
+            doc["password_hash"] = hash_password(payload["password"])
+        await db.cms_clients_auth.insert_one(dict(doc))
+        return {k: v for k, v in doc.items() if k not in ("_id", "password_hash")}
+
+    @admin_router.delete("/clients-auth/users/{member_id}")
+    async def remove_account_user(member_id: str, user: Dict = Depends(get_current_admin)):
+        await db.cms_clients_auth.update_one(
+            {"id": member_id, "parent_client_id": {"$exists": True}},
+            {"$set": {"is_deleted": True, "is_active": False, "deleted_at": _now_iso()}},
+        )
+        return {"ok": True}
 
     @admin_router.delete("/clients-auth/{client_id}")
     async def delete_client(client_id: str, user: Dict = Depends(get_current_admin)):
@@ -586,6 +654,30 @@ def register_client_routes(db: AsyncIOMotorDatabase):
     async def client_me(user: Dict = Depends(dep)):
         return user
 
+    @router.get("/account")
+    async def client_account(user: Dict = Depends(dep)):
+        """Quem mais tem acesso a esta conta — aparece na Visão Geral e no menu."""
+        cid = user["id"]
+        people = await db.cms_clients_auth.find(
+            {"$or": [{"id": cid}, {"parent_client_id": cid}], "is_deleted": {"$ne": True}},
+            {"_id": 0, "password_hash": 0},
+        ).sort("created_at", 1).to_list(100)
+        users = [{
+            "name": p.get("name") or p.get("email"),
+            "email": p.get("email"),
+            "role": p.get("account_role") or ("Responsável pela conta" if p["id"] == cid else "Usuário da conta"),
+            "is_owner": p["id"] == cid,
+            "is_me": (p.get("email") or "").lower() == (user.get("email") or "").lower(),
+            "last_login_at": p.get("last_login_at"),
+        } for p in people]
+        return {
+            "company": user.get("company") or "",
+            "responsible_am": user.get("responsible_am") or "",
+            "client_since": user.get("client_since"),
+            "users": users,
+            "me": {"name": user.get("name"), "email": user.get("email"), "role": user.get("account_role") or "Responsável pela conta"},
+        }
+
     # ---- Dashboard ----
     @router.get("/dashboard")
     async def client_dashboard(user: Dict = Depends(dep), campaign_id: Optional[str] = None, department: Optional[str] = None, period: Optional[str] = None):
@@ -734,6 +826,7 @@ def register_client_routes(db: AsyncIOMotorDatabase):
         doc["id"] = f"dem_{uuid.uuid4().hex[:12]}"
         doc["client_id"] = user["id"]
         doc["client_email"] = user["email"]
+        doc["requested_by"] = user.get("name") or user.get("email")
         doc["status"] = "open"
         doc["created_at"] = _now_iso()
         doc["is_deleted"] = False

@@ -3,10 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
   Building2, Plus, X, Pencil, Trash2, Loader2, Layers, Banknote, Target,
-  HardHat, Folder, CheckCircle2, CircleSlash, ExternalLink,
+  HardHat, Folder, CheckCircle2, CircleSlash, ExternalLink, Boxes,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { clientApi } from "../lib/api";
 import Field from "../components/Field";
+import ProductFilesDrawer from "../components/ProductFilesDrawer";
 
 const SECTION_ICONS = { building: Building2, layers: Layers, banknote: Banknote, target: Target, "hard-hat": HardHat, folder: Folder };
 
@@ -18,16 +20,20 @@ export default function Produtos() {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("Ativo");
+  const [repo, setRepo] = useState(null);
+  const [cycles, setCycles] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, p] = await Promise.all([
+      const [s, p, lc] = await Promise.all([
         clientApi.get("/intel/products/sheet"),
         clientApi.get("/intel/products"),
+        clientApi.get("/contracts/lifecycle").catch(() => ({ data: { products: [] } })),
       ]);
       setSections(s.data.sections || []);
       setProducts(p.data || []);
+      setCycles(Object.fromEntries((lc.data.products || []).map((r) => [r.product_id, r])));
     } catch {
       setProducts([]);
     } finally {
@@ -137,6 +143,24 @@ export default function Produtos() {
                       <span key={k}>{k > 0 && <span className="mr-2">·</span>}{x}</span>
                     ))}
                   </div>
+                  {(p.status || "Ativo") === "Ativo" && (
+                    <div className="flex flex-wrap items-center gap-2 mt-2" data-testid={`produto-contrato-${p.id}`}>
+                      {cycles[p.id]?.contract ? (
+                        <>
+                          <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/8 text-neutral-300">
+                            {cycles[p.id].contract.cycle}{cycles[p.id].contract.is_umbrella ? " · guarda-chuva" : ""}
+                          </span>
+                          {cycles[p.id].life?.pct != null && (
+                            <span className="text-[10px] font-mono text-neutral-500">{cycles[p.id].life.pct}% do ciclo corrido</span>
+                          )}
+                          <Link to={`/cliente/financeiro?product=${p.id}`} data-testid={`produto-ver-contrato-${p.id}`}
+                            className="text-[10px] uppercase tracking-widest text-accent-yellow hover:text-accent-orange">ver contrato →</Link>
+                        </>
+                      ) : (
+                        <span className="text-[10px] uppercase tracking-widest text-neutral-600">sem contrato vinculado</span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 mt-2">
                     <div className="h-1.5 rounded-full bg-white/8 flex-1 max-w-[220px] overflow-hidden">
                       <div className="h-full bg-gradient-to-r from-accent-orange to-accent-yellow" style={{ width: `${filled(p)}%` }} />
@@ -145,6 +169,11 @@ export default function Produtos() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0 w-full sm:w-auto justify-end border-t border-white/5 sm:border-0 pt-2 sm:pt-0">
+                  <button onClick={() => setRepo(p)} data-testid={`produto-repositorio-${p.id}`}
+                    title="Repositório de arquivos do produto"
+                    className="p-2 rounded-lg text-neutral-400 hover:text-accent-orange hover:bg-white/5">
+                    <Boxes className="w-4 h-4" />
+                  </button>
                   {p.drive_folder_url && (
                     <a href={p.drive_folder_url} target="_blank" rel="noopener noreferrer" title="Abrir pasta no Drive"
                       data-testid={`produto-drive-${p.id}`} className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5">
@@ -177,6 +206,10 @@ export default function Produtos() {
           )}
         </div>
       )}
+
+      <AnimatePresence>
+        {repo && <ProductFilesDrawer product={repo} onClose={() => setRepo(null)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {editing && (

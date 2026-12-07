@@ -57,6 +57,11 @@ import GeoAnalytics from "./pages/GeoAnalytics";
 import LeadsRepository from "./pages/LeadsRepository";
 import IntelUpload from "./pages/IntelUpload";
 import PublicationsEditor from "./pages/PublicationsEditor";
+import GovernanceEditor from "./pages/GovernanceEditor";
+import ClientContractsEditor from "./pages/ClientContractsEditor";
+import ClientApprovalsEditor from "./pages/ClientApprovalsEditor";
+import ClientProductFilesEditor from "./pages/ClientProductFilesEditor";
+import ClientAreaHub from "./pages/ClientAreaHub";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -105,6 +110,11 @@ export default function AdminApp() {
           <Route path="clients-auth" element={<ClientsAuthEditor />} />
           <Route path="intel-upload" element={<IntelUpload />} />
           <Route path="publications" element={<PublicationsEditor />} />
+          <Route path="client-area" element={<ClientAreaHub />} />
+          <Route path="governance" element={<GovernanceEditor />} />
+          <Route path="client-contracts" element={<ClientContractsEditor />} />
+          <Route path="client-approvals" element={<ClientApprovalsEditor />} />
+          <Route path="client-product-files" element={<ClientProductFilesEditor />} />
           <Route path="client-products" element={<ClientProductsEditor />} />
           <Route path="client-campaigns" element={<ClientCampaignsEditor />} />
           <Route path="client-documents" element={<ClientDocumentsEditor />} />

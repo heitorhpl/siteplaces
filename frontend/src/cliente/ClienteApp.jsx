@@ -23,6 +23,8 @@ import RadarFipeZap from "./pages/RadarFipeZap";
 import IBGE from "./pages/IBGE";
 import Arquivo from "./pages/Arquivo";
 import Talkie from "./pages/Talkie";
+import Governanca from "./pages/Governanca";
+import Aprovacoes from "./pages/Aprovacoes";
 
 export default function ClienteApp() {
   const location = useLocation();
@@ -55,6 +57,8 @@ export default function ClienteApp() {
           <Route path="radar-fipezap" element={<RadarFipeZap />} />
           <Route path="ibge" element={<IBGE />} />
           <Route path="talkie" element={<Talkie />} />
+          <Route path="aprovacoes" element={<Aprovacoes />} />
+          <Route path="governanca/:section" element={<Governanca />} />
         </Route>
         <Route path="*" element={<Navigate to="/cliente" replace />} />
       </Routes>

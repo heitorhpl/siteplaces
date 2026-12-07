@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { clientApi } from "../lib/api";
 import { TrendingUp, TrendingDown, DollarSign, Filter } from "lucide-react";
+import ContractsBoard from "../components/ContractsBoard";
 
 const fmtBRL = (n) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n || 0);
 const fmtInt = (n) => new Intl.NumberFormat("pt-BR").format(n || 0);
@@ -20,6 +22,8 @@ export default function Financeiro() {
   const [products, setProducts] = useState([]);
   const [campaignId, setCampaignId] = useState("");
   const [kind, setKind] = useState("");
+  const [search] = useSearchParams();
+  const productFilter = search.get("product") || "";
 
   useEffect(() => {
     Promise.all([clientApi.get("/products"), clientApi.get("/campaigns")]).then(([p, c]) => {
@@ -47,7 +51,23 @@ export default function Financeiro() {
     <div className="space-y-6" data-testid="cliente-financeiro-page">
       <div>
         <div className="text-xs uppercase tracking-widest text-accent-orange mb-1">Financeiro</div>
-        <h1 className="font-display text-3xl md:text-4xl">Extrato & Investimentos</h1>
+        <h1 className="font-display text-3xl md:text-4xl">Contratos, Extrato & Investimentos</h1>
+      </div>
+
+      {productFilter && (
+        <div className="flex items-center gap-2 text-[11px] border border-accent-orange/40 bg-accent-orange/5 rounded-full px-4 py-2 w-fit" data-testid="financeiro-filtro-produto">
+          <span className="text-neutral-300">
+            Contratos do produto <b className="text-accent-orange">{products.find((p) => p.id === productFilter)?.name || productFilter}</b>
+          </span>
+          <Link to="/cliente/financeiro" className="uppercase tracking-widest text-accent-yellow">ver todos</Link>
+        </div>
+      )}
+
+      <ContractsBoard productId={productFilter} />
+
+      <div className="pt-2">
+        <div className="text-xs uppercase tracking-[0.18em] text-accent-orange font-bold">Extrato</div>
+        <div className="text-[11px] text-neutral-500">Movimentações lançadas pela Places por campanha e tipo.</div>
       </div>
 
       {/* Filtros */}

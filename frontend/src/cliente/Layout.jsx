@@ -7,7 +7,8 @@ import {
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
   Compass, BookOpen, ListChecks, Image, CalendarDays, Megaphone, Sparkles,
-  Calculator, AlertTriangle, Zap, Rocket,
+  Calculator, AlertTriangle, Zap, Rocket, GraduationCap, Stamp, ChevronDown,
+  Presentation, Handshake, Route, Sprout, Users,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -30,8 +31,10 @@ const NAV_GROUPS = [
       { to: "/cliente/demandar/midia", label: "Demandar Mídia", icon: Megaphone, testid: "cliente-nav-demandar-midia" },
       { to: "/cliente/demandar/branding", label: "Demandar Branding/Conceito", icon: Sparkles, testid: "cliente-nav-demandar-branding" },
       { to: "/cliente/demandar/cotacao", label: "Demandar Cotação (Produção)", icon: Calculator, testid: "cliente-nav-demandar-cotacao" },
+      { to: "/cliente/demandar/consultoria", label: "Demandar Consultoria", icon: GraduationCap, testid: "cliente-nav-demandar-consultoria" },
       { to: "/cliente/demandar/feedback", label: "Dar Feedback", icon: MessageCircle, testid: "cliente-nav-demandar-feedback" },
       { to: "/cliente/demandar/reclamacao", label: "Fazer Reclamação", icon: AlertTriangle, testid: "cliente-nav-demandar-reclamacao" },
+      { to: "/cliente/aprovacoes", label: "Aprovações", icon: Stamp, badge: "approvals", testid: "cliente-nav-aprovacoes" },
       { to: "/cliente/demandas", label: "Minhas Demandas", icon: Send, testid: "cliente-nav-demandas" },
     ],
   },
@@ -71,6 +74,16 @@ const NAV_GROUPS = [
       { key: "ibge", to: "/cliente/ibge", label: "IBGE Demográfico", icon: MapPin, testid: "cliente-nav-ibge" },
     ],
   },
+  {
+    group: "Governança",
+    compact: true,
+    items: [
+      { to: "/cliente/governanca/apresentacoes", label: "Apresentações da Empresa", icon: Presentation, testid: "cliente-nav-gov-apresentacoes" },
+      { to: "/cliente/governanca/sla", label: "Service Level Agreement", icon: Handshake, testid: "cliente-nav-gov-sla" },
+      { to: "/cliente/governanca/regras", label: "Regras Operacionais", icon: Route, testid: "cliente-nav-gov-regras" },
+      { to: "/cliente/governanca/cultura", label: "Cultura Organizacional", icon: Sprout, testid: "cliente-nav-gov-cultura" },
+    ],
+  },
 ];
 
 export default function ClientLayout() {
@@ -81,6 +94,17 @@ export default function ClientLayout() {
   const [pendingNps, setPendingNps] = useState([]);
   const [npsOpen, setNpsOpen] = useState(false);
   const [unreadPubs, setUnreadPubs] = useState(0);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
+  const [account, setAccount] = useState(null);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("places_nav_collapsed") || "{}"); } catch { return {}; }
+  });
+
+  const toggleGroup = (name) => setCollapsed((c) => {
+    const next = { ...c, [name]: !c[name] };
+    localStorage.setItem("places_nav_collapsed", JSON.stringify(next));
+    return next;
+  });
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -91,6 +115,9 @@ export default function ClientLayout() {
     if (user) {
       clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
       loadNps();
+      clientApi.get("/approvals", { params: { status: "pendente" } })
+        .then(({ data }) => setPendingApprovals((data?.items || []).length)).catch(() => {});
+      clientApi.get("/account").then(({ data }) => setAccount(data)).catch(() => {});
       // Aviso de publicação nova no login — uma vez por sessão.
       loadPubs().then((data) => {
         if (!data?.unread || sessionStorage.getItem("places_pub_notified")) return;
@@ -135,27 +162,51 @@ export default function ClientLayout() {
           <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-1">Área do Cliente</div>
         </Link>
         <nav className="flex-1 overflow-y-auto py-4 px-3 no-scrollbar space-y-0.5">
-          {GROUPS.map((g) => (
-            <div key={g.group} className="mb-3">
-              <div className="px-3 pb-1.5 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
-              {g.items.map((n) => (
-                <NavLink
-                  key={n.to} to={n.to} end={n.end}
-                  data-testid={n.testid}
-                  className={({ isActive }) => `flex items-center gap-2 rounded-lg transition ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2.5 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
-                >
-                  <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
-                  <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
-                  {n.badge === "publications" && unreadPubs > 0 && (
-                    <span data-testid="nav-badge-publicacoes"
-                      className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
-                      {unreadPubs}
-                    </span>
+          {GROUPS.map((g) => {
+            const isOpen = !collapsed[g.group];
+            const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : 0), 0);
+            return (
+              <div key={g.group} className="mb-3">
+                <button onClick={() => toggleGroup(g.group)} data-testid={`nav-group-${g.group.toLowerCase()}`}
+                  className="w-full flex items-center gap-1.5 px-3 pb-1.5 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600 hover:text-accent-orange transition-colors">
+                  <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-300 ${isOpen ? "" : "-rotate-90"}`} />
+                  <span className="flex-1 text-left">{g.group}</span>
+                  {!isOpen && groupBadge > 0 && (
+                    <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-accent-yellow text-black text-[9px] font-bold grid place-items-center">{groupBadge}</span>
                   )}
-                </NavLink>
-              ))}
-            </div>
-          ))}
+                </button>
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: "easeOut" }} className="overflow-hidden">
+                      {g.items.map((n) => (
+                        <NavLink
+                          key={n.to} to={n.to} end={n.end}
+                          data-testid={n.testid}
+                          className={({ isActive }) => `flex items-center gap-2 rounded-lg transition ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2.5 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
+                        >
+                          <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
+                          <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
+                          {n.badge === "publications" && unreadPubs > 0 && (
+                            <span data-testid="nav-badge-publicacoes"
+                              className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
+                              {unreadPubs}
+                            </span>
+                          )}
+                          {n.badge === "approvals" && pendingApprovals > 0 && (
+                            <span data-testid="nav-badge-aprovacoes"
+                              className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
+                              {pendingApprovals}
+                            </span>
+                          )}
+                        </NavLink>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
           <Link
             to="/cliente/demandar/peca"
             data-testid="cliente-nav-demandar"
@@ -197,6 +248,16 @@ export default function ClientLayout() {
               <div className="text-[10px] text-neutral-500 truncate">{user.email}</div>
             </div>
           </div>
+          {account?.users?.length > 1 && (
+            <div className="mt-1 px-2 pb-1" data-testid="sidebar-account-users">
+              <div className="text-[9px] uppercase tracking-[0.16em] text-neutral-600 flex items-center gap-1">
+                <Users className="w-2.5 h-2.5" /> Tem acesso a esta conta
+              </div>
+              <div className="text-[10px] text-neutral-400 leading-snug mt-0.5">
+                {account.users.map((u) => u.name).join(", ")}
+              </div>
+            </div>
+          )}
           <button onClick={logout} data-testid="cliente-logout" className="mt-2 w-full flex items-center justify-center gap-2 text-xs text-neutral-400 hover:text-white border border-white/10 hover:border-white/30 py-2 rounded-lg transition">
             <LogOut className="w-3 h-3" /> Sair
           </button>
@@ -228,8 +289,12 @@ export default function ClientLayout() {
             <nav className="space-y-1">
               {GROUPS.map((g) => (
                 <div key={g.group} className="mb-2">
-                  <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">{g.group}</div>
-                  {g.items.map((n) => (
+                  <button onClick={() => toggleGroup(g.group)} data-testid={`mobile-nav-group-${g.group.toLowerCase()}`}
+                    className="w-full flex items-center gap-1.5 px-3 pb-1 text-[10px] uppercase tracking-[0.18em] font-bold text-neutral-600">
+                    <ChevronDown className={`w-3 h-3 transition-transform ${collapsed[g.group] ? "-rotate-90" : ""}`} />
+                    <span className="flex-1 text-left">{g.group}</span>
+                  </button>
+                  {!collapsed[g.group] && g.items.map((n) => (
                     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)} data-testid={`mobile-${n.testid}`}
                       className={({ isActive }) => `flex items-center gap-2 rounded-lg ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-3 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
                       <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />

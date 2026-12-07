@@ -1632,6 +1632,11 @@ from demands_catalog import register_demand_catalog_routes  # noqa
 from clickup import register_clickup_routes, register_clickup_admin_routes  # noqa
 from trends import register_trend_routes  # noqa
 from publications import register_publication_routes, register_publication_admin_routes  # noqa
+from governance import register_governance_routes, register_governance_admin_routes  # noqa
+from contracts import register_contract_routes, register_contract_admin_routes  # noqa
+from approvals import register_approval_routes, register_approval_admin_routes  # noqa
+from product_files import register_product_file_routes, register_product_file_admin_routes  # noqa
+from client_area_hub import register_client_hub_routes  # noqa
 register_product_routes(client_router, db, make_get_current_client(db))
 register_product_sheet_routes(client_router, make_get_current_client(db))
 register_demand_catalog_routes(client_router, make_get_current_client(db))
@@ -1644,6 +1649,15 @@ register_publication_routes(client_router, db, make_get_current_client(db), get_
 register_intel_admin_routes(_client_admin_router, db, get_current_admin, put_object)
 register_product_admin_routes(_client_admin_router, db, get_current_admin)
 register_publication_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_governance_routes(client_router, db, make_get_current_client(db), get_object)
+register_governance_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_contract_routes(client_router, db, make_get_current_client(db), get_object)
+register_contract_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_approval_routes(client_router, db, make_get_current_client(db), get_object)
+register_approval_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_product_file_routes(client_router, db, make_get_current_client(db), put_object, get_object)
+register_product_file_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_client_hub_routes(_client_admin_router, db, get_current_admin)
 
 
 # Extend KV_KEYS whitelist with client-area keys

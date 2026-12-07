@@ -1,12 +1,35 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
-import { Save, Plus, Trash2, KeyRound, User } from "lucide-react";
+import { Save, Plus, Trash2, KeyRound, User, Users, UserPlus } from "lucide-react";
 
 export default function ClientsAuthEditor() {
   const [list, setList] = useState([]);
   const [form, setForm] = useState({});
   const [editing, setEditing] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [member, setMember] = useState({ email: "", name: "", password: "", account_role: "Usuário da conta" });
+
+  const loadMembers = (id) => api.get(`/admin/clients-auth/${id}/users`)
+    .then(({ data }) => setMembers(data.users || [])).catch(() => setMembers([]));
+
+  const addMember = async () => {
+    if (!member.email) return toast.error("E-mail do usuário é obrigatório.");
+    try {
+      await api.post(`/admin/clients-auth/${editing.id}/users`, member);
+      toast.success(`${member.email} agora tem acesso a esta conta.`);
+      setMember({ email: "", name: "", password: "", account_role: "Usuário da conta" });
+      loadMembers(editing.id);
+      load();
+    } catch (e) { toast.error(e.response?.data?.detail || "Erro ao adicionar usuário"); }
+  };
+
+  const removeMember = async (m) => {
+    if (!window.confirm(`Tirar o acesso de ${m.email}?`)) return;
+    await api.delete(`/admin/clients-auth/users/${m.id}`);
+    loadMembers(editing.id);
+    load();
+  };
 
   const load = () => api.get("/admin/clients-auth").then(({ data }) => setList(data));
   useEffect(() => { load(); }, []);
@@ -26,8 +49,8 @@ export default function ClientsAuthEditor() {
     } catch (e) { toast.error(e.response?.data?.detail || "Erro ao salvar"); }
   };
 
-  const startEdit = (c) => { setEditing(c); setForm({ ...c, password: "", new_password: "" }); };
-  const cancel = () => { setEditing(null); setForm({}); };
+  const startEdit = (c) => { setEditing(c); setForm({ ...c, password: "", new_password: "" }); loadMembers(c.id); };
+  const cancel = () => { setEditing(null); setForm({}); setMembers([]); };
 
   const del = async (c) => {
     if (!window.confirm(`Excluir cliente ${c.email}?`)) return;
@@ -88,6 +111,54 @@ export default function ClientsAuthEditor() {
             })}
           </div>
         </div>
+        {editing && (
+          <div className="mt-5 pt-5 border-t border-black/10" data-testid="account-users-panel">
+            <div className="flex items-center gap-2 mb-1">
+              <Users className="w-4 h-4 text-accent-orange" />
+              <span className="text-xs uppercase tracking-widest font-semibold text-neutral-600">
+                Usuários com acesso a esta conta ({members.length + 1})
+              </span>
+            </div>
+            <p className="text-xs text-neutral-500 mb-3">
+              A conta pertence à empresa <b>{editing.company || "—"}</b>. Todos veem os mesmos produtos, contratos e
+              aprovações, mas cada decisão fica assinada com o nome de quem aprovou.
+            </p>
+
+            <div className="space-y-1.5 mb-3">
+              <div className="flex items-center gap-2 border border-black/10 rounded px-3 py-2 text-sm bg-black/[0.02]">
+                <User className="w-3.5 h-3.5 text-neutral-400" />
+                <span className="flex-1 truncate">{editing.name || editing.email}</span>
+                <span className="text-[10px] uppercase tracking-widest text-neutral-500">responsável pela conta</span>
+              </div>
+              {members.map((m) => (
+                <div key={m.id} className="flex items-center gap-2 border border-black/10 rounded px-3 py-2 text-sm" data-testid={`account-user-${m.id}`}>
+                  <User className="w-3.5 h-3.5 text-neutral-400" />
+                  <span className="flex-1 truncate">{m.name || m.email} <span className="text-neutral-400 font-mono text-xs">{m.email}</span></span>
+                  <span className="text-[10px] uppercase tracking-widest text-neutral-500">{m.account_role}</span>
+                  <button onClick={() => removeMember(m)} className="p-1 text-neutral-400 hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid md:grid-cols-4 gap-2">
+              <input value={member.email} onChange={(e) => setMember({ ...member, email: e.target.value })}
+                placeholder="email@empresa.com.br" data-testid="account-user-email"
+                className="border border-black/15 px-3 py-2 rounded text-sm" />
+              <input value={member.name} onChange={(e) => setMember({ ...member, name: e.target.value })}
+                placeholder="Nome" data-testid="account-user-name" className="border border-black/15 px-3 py-2 rounded text-sm" />
+              <input value={member.account_role} onChange={(e) => setMember({ ...member, account_role: e.target.value })}
+                placeholder="Cargo na conta" className="border border-black/15 px-3 py-2 rounded text-sm" />
+              <input type="password" value={member.password} onChange={(e) => setMember({ ...member, password: e.target.value })}
+                placeholder="Senha inicial (ou só Google)" data-testid="account-user-password"
+                className="border border-black/15 px-3 py-2 rounded text-sm" />
+            </div>
+            <button onClick={addMember} data-testid="account-user-add"
+              className="mt-2 text-sm border border-black/15 px-4 py-2 rounded-full hover:border-accent-orange flex items-center gap-1.5">
+              <UserPlus className="w-3.5 h-3.5" /> Dar acesso a mais um usuário
+            </button>
+          </div>
+        )}
+
         <div className="mt-4 flex gap-2">
           <button onClick={submit} data-testid="client-form-save" className="bg-black text-white text-sm px-5 py-2.5 rounded-full hover:bg-accent-orange"><Save className="w-3 h-3 inline mr-1" /> {editing ? "Atualizar" : "Criar cliente"}</button>
           {editing && <button onClick={cancel} className="text-sm px-4 py-2.5 rounded-full border border-black/15">Cancelar</button>}
@@ -100,7 +171,7 @@ export default function ClientsAuthEditor() {
             <tr><th className="p-3 text-left">Email</th><th className="p-3 text-left">Nome</th><th className="p-3 text-left">Empresa</th><th className="p-3 text-left">Atendimento</th><th className="p-3 text-left">Status</th><th className="p-3"></th></tr>
           </thead>
           <tbody>
-            {list.map((c) => (
+            {list.filter((c) => !c.parent_client_id).map((c) => (
               <tr key={c.id} className="border-t border-black/5 hover:bg-black/[0.02]">
                 <td className="p-3 font-mono text-xs">{c.email}</td>
                 <td className="p-3">{c.name || "—"}</td>
