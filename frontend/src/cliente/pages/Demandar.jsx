@@ -17,6 +17,7 @@ const ICONS = {
 };
 
 const CORE_KEYS = ["piece_type", "description", "desired_deadline"];
+const SEL = "mt-1 w-full bg-black/40 border border-white/12 rounded-lg px-3 py-2.5 text-sm text-white focus:border-accent-orange outline-none disabled:opacity-50";
 
 /** Formulário de demanda específico por tipo — campos em lista de seleção. */
 export default function Demandar() {
@@ -24,7 +25,7 @@ export default function Demandar() {
   const navigate = useNavigate();
   const [types, setTypes] = useState([]);
   const [products, setProducts] = useState([]);
-  const [campaigns, setCampaigns] = useState([]);
+  const [institutional, setInstitutional] = useState([]);
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
@@ -32,16 +33,31 @@ export default function Demandar() {
   useEffect(() => {
     Promise.all([
       clientApi.get("/demand-types"),
-      clientApi.get("/intel/products"),
-      clientApi.get("/campaigns").catch(() => ({ data: [] })),
-    ]).then(([t, p, c]) => {
+      clientApi.get("/hierarchy"),
+    ]).then(([t, h]) => {
       setTypes(t.data.types || []);
-      setProducts(p.data || []);
-      setCampaigns(c.data || []);
+      setProducts(h.data.products || []);
+      setInstitutional(h.data.institutional_contracts || []);
     }).catch(() => {});
   }, []);
 
   const type = useMemo(() => types.find((t) => t.id === kind), [types, kind]);
+
+  // Hierarquia manda na cascata: produto → contrato (ciclo) → campanha/projeto/ação.
+  const contractOptions = useMemo(() => {
+    if (!form.product_id) return institutional;
+    return (products.find((p) => p.id === form.product_id)?.contracts) || [];
+  }, [form.product_id, products, institutional]);
+
+  const campaignOptions = useMemo(() => {
+    const all = [...institutional, ...products.flatMap((p) => p.contracts || [])];
+    if (form.contract_id) return all.find((c) => c.id === form.contract_id)?.campaigns || [];
+    if (form.product_id) {
+      const p = products.find((x) => x.id === form.product_id);
+      return [...(p?.contracts || []).flatMap((c) => c.campaigns || []), ...(p?.campaigns_unlinked || [])];
+    }
+    return institutional.flatMap((c) => c.campaigns || []);
+  }, [form.contract_id, form.product_id, products, institutional]);
 
   useEffect(() => { setForm({}); setSent(null); }, [kind]);
 
@@ -61,6 +77,7 @@ export default function Demandar() {
       const { data: created } = await clientApi.post("/demands", {
         kind: type.id,
         product_id: form.product_id || "",
+        contract_id: form.contract_id || "",
         campaign_id: form.campaign_id || "",
         department: type.department,
         work_front: type.work_front,
@@ -134,23 +151,33 @@ export default function Demandar() {
       </header>
 
       <section className="border border-white/10 rounded-2xl bg-[#121212] p-5 space-y-4" data-testid="demandar-form">
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <label className="block">
             <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Produto</span>
-            <select value={form.product_id || ""} onChange={(e) => upd("product_id", e.target.value)}
-              data-testid="demandar-produto"
-              className="mt-1 w-full bg-black/40 border border-white/12 rounded-lg px-3 py-2.5 text-sm text-white focus:border-accent-orange outline-none">
-              <option value="">— sem produto específico —</option>
+            <select value={form.product_id || ""} onChange={(e) => { upd("product_id", e.target.value); upd("contract_id", ""); upd("campaign_id", ""); }}
+              data-testid="demandar-produto" className={SEL}>
+              <option value="">— institucional / sem produto —</option>
               {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <label className="block">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Campanha</span>
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Contrato / ciclo</span>
+            <select value={form.contract_id || ""} onChange={(e) => { upd("contract_id", e.target.value); upd("campaign_id", ""); }}
+              data-testid="demandar-contrato" className={SEL}>
+              <option value="">— sem contrato específico —</option>
+              {contractOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.cycle}{c.number ? ` · ${c.number}` : ""}{c.status !== "Ativo" ? ` (${c.status})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-500">Campanha / projeto / ação</span>
             <select value={form.campaign_id || ""} onChange={(e) => upd("campaign_id", e.target.value)}
-              data-testid="demandar-campanha"
-              className="mt-1 w-full bg-black/40 border border-white/12 rounded-lg px-3 py-2.5 text-sm text-white focus:border-accent-orange outline-none">
-              <option value="">— sem campanha —</option>
-              {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              data-testid="demandar-campanha" className={SEL} disabled={!campaignOptions.length}>
+              <option value="">{campaignOptions.length ? "— sem campanha —" : "— nenhuma no contrato —"}</option>
+              {campaignOptions.map((c) => <option key={c.id} value={c.id}>{c.kind}: {c.name}</option>)}
             </select>
           </label>
         </div>

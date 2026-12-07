@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from http_files import content_disposition
+
 MAX_PUB_BYTES = 60 * 1024 * 1024
 
 CATEGORIES = [
@@ -76,7 +78,7 @@ def register_publication_routes(router: APIRouter, db: AsyncIOMotorDatabase, cli
         )
         data, ctype = get_object(pub["storage_path"])
         return Response(content=data, media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="{pub["filename"]}"'})
+                        headers={"Content-Disposition": content_disposition(pub["filename"], inline=False)})
 
 
 def register_publication_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):

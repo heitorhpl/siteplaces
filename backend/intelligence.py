@@ -33,6 +33,8 @@ import pandas as pd
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from http_files import content_disposition
+
 logger = logging.getLogger(__name__)
 
 # Etapas do funil, da base para o topo da conversão. A ordem aqui é a ordem
@@ -1315,7 +1317,7 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
             raise HTTPException(404, "Fonte não encontrada")
         data, ctype = get_object(src["storage_path"])
         return Response(content=data, media_type=src.get("content_type") or ctype,
-                        headers={"Content-Disposition": f'attachment; filename="{src["filename"]}"'})
+                        headers={"Content-Disposition": content_disposition(src["filename"], inline=False)})
 
     @router.get("/intel/{module}/dashboard")
     async def intel_dashboard(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):

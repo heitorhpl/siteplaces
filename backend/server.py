@@ -1637,6 +1637,7 @@ from contracts import register_contract_routes, register_contract_admin_routes  
 from approvals import register_approval_routes, register_approval_admin_routes  # noqa
 from product_files import register_product_file_routes, register_product_file_admin_routes  # noqa
 from client_area_hub import register_client_hub_routes  # noqa
+from hierarchy import register_hierarchy_routes, register_hierarchy_admin_routes  # noqa
 register_product_routes(client_router, db, make_get_current_client(db))
 register_product_sheet_routes(client_router, make_get_current_client(db))
 register_demand_catalog_routes(client_router, make_get_current_client(db))
@@ -1658,6 +1659,8 @@ register_approval_admin_routes(_client_admin_router, db, get_current_admin, put_
 register_product_file_routes(client_router, db, make_get_current_client(db), put_object, get_object)
 register_product_file_admin_routes(_client_admin_router, db, get_current_admin, put_object)
 register_client_hub_routes(_client_admin_router, db, get_current_admin)
+register_hierarchy_routes(client_router, db, make_get_current_client(db))
+register_hierarchy_admin_routes(_client_admin_router, db, get_current_admin)
 
 
 # Extend KV_KEYS whitelist with client-area keys

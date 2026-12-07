@@ -33,7 +33,9 @@ export default function ContractsBoard({ productId = "" }) {
         <FileSignature className="w-4 h-4 text-accent-orange" />
         <div>
           <div className="text-xs uppercase tracking-[0.18em] text-accent-orange font-bold">Contratos</div>
-          <div className="text-[11px] text-neutral-500">Cada contrato com todos os boletos do ciclo e as notas fiscais emitidas.</div>
+          <div className="text-[11px] text-neutral-500">
+            Um contrato por produto (ou institucional), com seus ciclos de renovação, boletos e notas fiscais.
+          </div>
         </div>
       </div>
 
@@ -54,6 +56,9 @@ export default function ContractsBoard({ productId = "" }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-display text-lg text-white tracking-tight">{c.product_name}</h3>
                   <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">{c.cycle}</span>
+                  {c.is_institutional && (
+                    <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border border-accent-yellow/40 text-accent-yellow">institucional</span>
+                  )}
                   <span className={`text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border ${
                     c.status === "Ativo" ? "border-emerald-400/40 text-emerald-400 bg-emerald-400/10" : "border-white/15 text-neutral-400"
                   }`}>{c.status}</span>

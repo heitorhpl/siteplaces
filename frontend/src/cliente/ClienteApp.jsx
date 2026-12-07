@@ -25,6 +25,7 @@ import Arquivo from "./pages/Arquivo";
 import Talkie from "./pages/Talkie";
 import Governanca from "./pages/Governanca";
 import Aprovacoes from "./pages/Aprovacoes";
+import Estrutura from "./pages/Estrutura";
 
 export default function ClienteApp() {
   const location = useLocation();
@@ -58,6 +59,7 @@ export default function ClienteApp() {
           <Route path="ibge" element={<IBGE />} />
           <Route path="talkie" element={<Talkie />} />
           <Route path="aprovacoes" element={<Aprovacoes />} />
+          <Route path="estrutura" element={<Estrutura />} />
           <Route path="governanca/:section" element={<Governanca />} />
         </Route>
         <Route path="*" element={<Navigate to="/cliente" replace />} />

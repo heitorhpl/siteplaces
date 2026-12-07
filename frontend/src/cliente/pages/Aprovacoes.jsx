@@ -68,6 +68,7 @@ export default function Aprovacoes() {
     try {
       await clientApi.post(`/approvals/${active.id}/decide`, { approved, notes });
       toast.success(approved ? `Aprovado por ${user?.name || user?.email}.` : "Reprovado — a Places já foi avisada.");
+      window.dispatchEvent(new Event("places:approvals-changed"));
       setActive(null); setNotes(""); load();
     } catch {
       toast.error("Não consegui registrar a decisão.");
@@ -89,8 +90,8 @@ export default function Aprovacoes() {
             Tudo que depende do seu aval. Qualquer usuário da conta pode aprovar — fica registrado quem decidiu e quando.
           </p>
         </div>
-        <div className="flex gap-2">
-          {[["", "Tudo", items.length], ["pendente", "Pendentes", counts.pendente || 0], ["aprovado", "Aprovados", counts.aprovado || 0], ["reprovado", "Reprovados", counts.reprovado || 0]].map(([k, label, n]) => (
+        <div className="flex flex-wrap gap-2">
+          {[["", "Tudo", (data?.items || []).length], ["pendente", "Pendentes", counts.pendente || 0], ["aprovado", "Aprovados", counts.aprovado || 0], ["reprovado", "Reprovados", counts.reprovado || 0]].map(([k, label, n]) => (
             <button key={k || "all"} onClick={() => setFilter(k)} data-testid={`aprovacoes-filtro-${k || "todos"}`}
               className={`text-[11px] font-bold px-3.5 py-2 rounded-full border transition-colors ${
                 filter === k ? "bg-accent-orange text-black border-accent-orange" : "border-white/15 text-neutral-300 hover:border-white/40"

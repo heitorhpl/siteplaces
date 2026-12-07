@@ -16,8 +16,9 @@ export default function ClientApprovalsEditor() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [contracts, setContracts] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [items, setItems] = useState([]);
-  const [form, setForm] = useState({ category: "peca", product_id: "", contract_id: "", campaign: "", notes: "", ref_date: "" });
+  const [form, setForm] = useState({ category: "peca", product_id: "", contract_id: "", campaign_id: "", notes: "", ref_date: "" });
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -32,6 +33,7 @@ export default function ClientApprovalsEditor() {
     api.get("/admin/client-approvals", { params: { client_id: clientId } }).then(({ data }) => setItems(data.items || []));
     api.get("/admin/client-products", { params: { client_id: clientId } }).then(({ data }) => setProducts(data || []));
     api.get("/admin/client-contracts", { params: { client_id: clientId } }).then(({ data }) => setContracts(data.contracts || []));
+    api.get("/admin/client-campaigns", { params: { client_id: clientId } }).then(({ data }) => setCampaigns(data || []));
   }, [clientId]);
 
   useEffect(() => { load(); }, [load]);
@@ -101,9 +103,14 @@ export default function ClientApprovalsEditor() {
             {contracts.map((c) => <option key={c.id} value={c.id}>{c.cycle} · {c.product_name}</option>)}
           </select>
         </F>
-        <F label="Campanha / projeto">
-          <input value={form.campaign} onChange={(e) => setForm({ ...form, campaign: e.target.value })} data-testid="approval-campaign"
-            placeholder="Lançamento Fase 2" className="w-full border border-black/15 px-3 py-2 rounded text-sm" />
+        <F label="Campanha / projeto / ação">
+          <select value={form.campaign_id} onChange={(e) => setForm({ ...form, campaign_id: e.target.value })} data-testid="approval-campaign"
+            className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+            <option value="">—</option>
+            {campaigns
+              .filter((c) => (!form.contract_id || c.contract_id === form.contract_id) && (!form.product_id || c.product_id === form.product_id))
+              .map((c) => <option key={c.id} value={c.id}>{c.kind || "Campanha"}: {c.name}</option>)}
+          </select>
         </F>
         <F label="Data de referência">
           <input type="date" value={form.ref_date} onChange={(e) => setForm({ ...form, ref_date: e.target.value })} data-testid="approval-date"
@@ -142,7 +149,8 @@ export default function ClientApprovalsEditor() {
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold truncate">{a.title}</div>
                 <div className="text-[10px] font-mono text-neutral-500">
-                  {(categories.find((c) => c.id === a.category) || {}).label} · {a.campaign || "sem campanha"} · {a.ref_date}
+                  {(categories.find((c) => c.id === a.category) || {}).label} ·{" "}
+                  {campaigns.find((c) => c.id === a.campaign_id)?.name || a.campaign || "sem campanha"} · {a.ref_date}
                   {a.decided_by ? ` · decidido por ${a.decided_by}` : ""}
                 </div>
                 {a.decision_notes && <div className="text-xs text-neutral-600 mt-0.5">“{a.decision_notes}”</div>}

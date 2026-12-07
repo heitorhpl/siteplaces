@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 
-const EMPTY = { product_ids: [], cycle: "1º contrato", number: "", scope: "", start_date: "", end_date: "", monthly_value: "", status: "Ativo" };
+const EMPTY = { product_ids: [], cycle_number: 1, renewal_of: "", is_institutional: false,
+  number: "", scope: "", start_date: "", end_date: "", monthly_value: "", status: "Ativo" };
 
 /** Contratos do cliente + boletos e notas fiscais (PDF por arrastar). */
 export default function ClientContractsEditor() {
@@ -81,7 +82,7 @@ export default function ClientContractsEditor() {
           <section className="border border-black/10 rounded-md p-5 mb-6">
             <div className="font-display text-xl mb-4 flex items-center gap-2"><Plus className="w-4 h-4" /> Novo contrato</div>
             <div className="grid md:grid-cols-3 gap-3">
-              <div className="md:col-span-3">
+              <div className={`md:col-span-3 ${form.is_institutional ? "opacity-40 pointer-events-none" : ""}`}>
                 <label className="text-xs text-neutral-500">
                   Produtos cobertos por este contrato <span className="text-neutral-400">(nenhum marcado = guarda-chuva, cobre a carteira toda)</span>
                 </label>
@@ -99,10 +100,24 @@ export default function ClientContractsEditor() {
                   {!products.length && <span className="text-xs text-neutral-500">Este cliente ainda não tem produtos cadastrados.</span>}
                 </div>
               </div>
-              <F label="Ciclo">
-                <select value={form.cycle} onChange={(e) => setForm({ ...form, cycle: e.target.value })}
+              <F label="Ciclo do contrato">
+                <select value={form.cycle_number} onChange={(e) => setForm({ ...form, cycle_number: Number(e.target.value) })}
                   data-testid="contract-cycle" className="w-full border border-black/15 px-3 py-2 rounded text-sm">
-                  {meta.cycles.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {(meta.cycles || []).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </F>
+              <F label="Renovação de (contrato anterior)">
+                <select value={form.renewal_of} onChange={(e) => setForm({ ...form, renewal_of: e.target.value })}
+                  data-testid="contract-renewal-of" className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+                  <option value="">— é o primeiro do ciclo —</option>
+                  {contracts.map((c) => <option key={c.id} value={c.id}>{c.cycle} · {c.product_name}{c.number ? ` · ${c.number}` : ""}</option>)}
+                </select>
+              </F>
+              <F label="Natureza">
+                <select value={form.is_institutional ? "1" : "0"} onChange={(e) => setForm({ ...form, is_institutional: e.target.value === "1", product_ids: e.target.value === "1" ? [] : form.product_ids })}
+                  data-testid="contract-institutional" className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+                  <option value="0">De produto (ou guarda-chuva da carteira)</option>
+                  <option value="1">Institucional — da incorporadora</option>
                 </select>
               </F>
               <F label="Número / identificação"><input value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })}
@@ -166,7 +181,9 @@ function ContractCard({ contract: c, meta, onReload, onRemove, onPatch }) {
         <div>
           <div className="font-display text-xl">{c.product_name} <span className="text-sm text-neutral-500">· {c.cycle}</span></div>
           <div className="flex flex-wrap gap-1.5 my-1">
-            {c.is_umbrella ? (
+            {c.is_institutional ? (
+              <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-accent-orange text-black">institucional · incorporadora</span>
+            ) : c.is_umbrella ? (
               <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-black text-white">guarda-chuva · carteira toda</span>
             ) : c.products.map((p) => (
               <span key={p.id} className="text-[10px] px-2 py-0.5 rounded-full border border-black/15">{p.name}</span>

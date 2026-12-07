@@ -179,8 +179,8 @@ export default function ClientsAuthEditor() {
                 <td className="p-3 text-neutral-500">{c.responsible_am || "—"}</td>
                 <td className="p-3"><span className={`text-[10px] uppercase tracking-widest px-2 py-1 rounded-full ${c.is_active === false ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500"}`}>{c.is_active === false ? "Pausado" : "Ativo"}</span></td>
                 <td className="p-3 text-right">
-                  <button onClick={() => startEdit(c)} className="text-xs text-black hover:text-accent-orange">Editar</button>
-                  <button onClick={() => del(c)} className="text-xs text-red-500 hover:text-red-700 ml-3"><Trash2 className="w-3 h-3 inline" /></button>
+                  <button onClick={() => startEdit(c)} data-testid={`client-edit-${c.id}`} className="text-xs text-black hover:text-accent-orange">Editar</button>
+                  <button onClick={() => del(c)} data-testid={`client-delete-${c.id}`} className="text-xs text-red-500 hover:text-red-700 ml-3"><Trash2 className="w-3 h-3 inline" /></button>
                 </td>
               </tr>
             ))}

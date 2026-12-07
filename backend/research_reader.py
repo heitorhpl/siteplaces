@@ -22,6 +22,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from http_files import content_disposition
+
 logger = logging.getLogger(__name__)
 
 MAX_PDF_BYTES = 40 * 1024 * 1024
@@ -205,7 +207,7 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
             raise HTTPException(404, "Pesquisa não encontrada")
         data, ctype = get_object(doc["storage_path"])
         return Response(content=data, media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="{doc["filename"]}"'})
+                        headers={"Content-Disposition": content_disposition(doc["filename"], inline=False)})
 
     @router.delete("/research/{doc_id}")
     async def research_delete(doc_id: str, user: Dict = Depends(client_dep)):

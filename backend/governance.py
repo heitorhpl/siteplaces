@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from http_files import content_disposition
+
 MAX_GOV_BYTES = 60 * 1024 * 1024
 
 SECTIONS = [
@@ -80,7 +82,7 @@ def register_governance_routes(router: APIRouter, db: AsyncIOMotorDatabase, clie
             raise HTTPException(404, "Documento não encontrado")
         data, ctype = get_object(item["storage_path"])
         return Response(content=data, media_type=ctype or "application/pdf",
-                        headers={"Content-Disposition": f'inline; filename="{item.get("filename") or "documento.pdf"}"'})
+                        headers={"Content-Disposition": content_disposition(item.get("filename") or "documento.pdf")})
 
 
 def register_governance_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):

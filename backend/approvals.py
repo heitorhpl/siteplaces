@@ -10,11 +10,14 @@ chaves e o cliente escolhe o agrupamento na tela.
 from __future__ import annotations
 
 import uuid
+from urllib.parse import quote
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from http_files import content_disposition
 
 MAX_APPROVAL_BYTES = 40 * 1024 * 1024
 
@@ -63,9 +66,14 @@ def register_approval_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         ).to_list(200)
         pnames = {p["id"]: p["name"] for p in products}
         cnames = {c["id"]: f'{c.get("cycle") or "Contrato"}{" · " + c["number"] if c.get("number") else ""}' for c in contracts}
+        camps = await db.cms_client_campaigns.find(
+            {"client_id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1, "kind": 1}
+        ).to_list(300)
+        camp_names = {c["id"]: c["name"] for c in camps}
         for a in items:
             a["product_name"] = pnames.get(a.get("product_id") or "", "")
             a["contract_name"] = cnames.get(a.get("contract_id") or "", "")
+            a["campaign"] = camp_names.get(a.get("campaign_id") or "", a.get("campaign") or "")
         return {
             "items": items,
             "categories": CATEGORIES,
@@ -83,7 +91,7 @@ def register_approval_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
             raise HTTPException(404, "Arquivo não encontrado")
         data, ctype = get_object(rec["storage_path"])
         return Response(content=data, media_type=rec.get("mime") or ctype,
-                        headers={"Content-Disposition": f'inline; filename="{rec.get("filename") or "arquivo"}"'})
+                        headers={"Content-Disposition": content_disposition(rec.get("filename") or "arquivo")})
 
     @router.post("/approvals/{item_id}/decide")
     async def approval_decide(item_id: str, payload: Dict[str, Any], user: Dict = Depends(client_dep)):
@@ -122,6 +130,7 @@ def register_approval_admin_routes(admin_router: APIRouter, db: AsyncIOMotorData
         category: str = Form("peca"),
         product_id: str = Form(""),
         contract_id: str = Form(""),
+        campaign_id: str = Form(""),
         campaign: str = Form(""),
         notes: str = Form(""),
         ref_date: str = Form(""),
@@ -140,7 +149,7 @@ def register_approval_admin_routes(admin_router: APIRouter, db: AsyncIOMotorData
         doc = {
             "id": item_id, "client_id": client_id, "title": title or file.filename,
             "category": category, "product_id": product_id or "", "contract_id": contract_id or "",
-            "campaign": campaign or "", "notes": notes or "", "ref_date": ref, "year": ref[:4],
+            "campaign_id": campaign_id or "", "campaign": campaign or "", "notes": notes or "", "ref_date": ref, "year": ref[:4],
             "filename": file.filename, "mime": mime, "size": len(raw), "storage_path": stored["path"],
             "status": "pendente", "is_deleted": False,
             "sent_by": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),

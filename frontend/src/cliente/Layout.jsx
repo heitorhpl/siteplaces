@@ -8,7 +8,7 @@ import {
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
   Compass, BookOpen, ListChecks, Image, CalendarDays, Megaphone, Sparkles,
   Calculator, AlertTriangle, Zap, Rocket, GraduationCap, Stamp, ChevronDown,
-  Presentation, Handshake, Route, Sprout, Users,
+  Presentation, Handshake, Route, Sprout, Users, Network,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -43,6 +43,7 @@ const NAV_GROUPS = [
     items: [
       { to: "/cliente", end: true, label: "Visão Geral", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
       { to: "/cliente/produtos", label: "Produtos", icon: Building2, testid: "cliente-nav-produtos" },
+      { to: "/cliente/estrutura", label: "Estrutura da Conta", icon: Network, testid: "cliente-nav-estrutura" },
       { to: "/cliente/documentos", label: "Documentos & Contrato", icon: FileText, testid: "cliente-nav-documentos" },
       { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
       { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
@@ -109,14 +110,15 @@ export default function ClientLayout() {
   const navigate = useNavigate();
 
   const loadNps = () => clientApi.get("/nps").then(({ data }) => setPendingNps((data || []).filter((n) => !n.responded && n.status !== "closed"))).catch(() => {});
+  const loadApprovals = () => clientApi.get("/approvals", { params: { status: "pendente" } })
+    .then(({ data }) => setPendingApprovals((data?.items || []).length)).catch(() => {});
   const loadPubs = () => clientApi.get("/publications/unread").then(({ data }) => { setUnreadPubs(data?.unread || 0); return data; }).catch(() => null);
 
   useEffect(() => {
     if (user) {
       clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
       loadNps();
-      clientApi.get("/approvals", { params: { status: "pendente" } })
-        .then(({ data }) => setPendingApprovals((data?.items || []).length)).catch(() => {});
+      loadApprovals();
       clientApi.get("/account").then(({ data }) => setAccount(data)).catch(() => {});
       // Aviso de publicação nova no login — uma vez por sessão.
       loadPubs().then((data) => {
@@ -135,8 +137,13 @@ export default function ClientLayout() {
   // A página de publicações avisa quando o cliente abre um PDF.
   useEffect(() => {
     const onRead = () => loadPubs();
+    const onApproved = () => loadApprovals();
     window.addEventListener("places:publications-read", onRead);
-    return () => window.removeEventListener("places:publications-read", onRead);
+    window.addEventListener("places:approvals-changed", onApproved);
+    return () => {
+      window.removeEventListener("places:publications-read", onRead);
+      window.removeEventListener("places:approvals-changed", onApproved);
+    };
   }, []);
 
   useEffect(() => {
@@ -281,7 +288,7 @@ export default function ClientLayout() {
 
       <AnimatePresence>
         {mobileOpen && (
-          <motion.div initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} className="lg:hidden fixed inset-y-0 left-0 w-72 bg-black z-40 border-r border-white/5 p-4">
+          <motion.div initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} className="lg:hidden fixed inset-y-0 left-0 w-72 bg-black z-40 border-r border-white/5 p-4 overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <div className="font-display text-2xl">places<span className="text-accent-orange">.</span></div>
               <button onClick={() => setMobileOpen(false)} data-testid="cliente-mobile-menu-close"><X className="w-5 h-5" /></button>
@@ -301,6 +308,10 @@ export default function ClientLayout() {
                       <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
                       {n.badge === "publications" && unreadPubs > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">{unreadPubs}</span>
+                      )}
+                      {n.badge === "approvals" && pendingApprovals > 0 && (
+                        <span data-testid="mobile-nav-badge-aprovacoes"
+                          className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">{pendingApprovals}</span>
                       )}
                     </NavLink>
                   ))}

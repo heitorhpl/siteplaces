@@ -22,6 +22,7 @@ export default function ClientAreaHub() {
   const [clients, setClients] = useState([]);
   const [clientId, setClientId] = useState("");
   const [data, setData] = useState(null);
+  const [tree, setTree] = useState(null);
 
   useEffect(() => {
     api.get("/admin/clients-auth").then(({ data }) => {
@@ -35,6 +36,8 @@ export default function ClientAreaHub() {
     if (!clientId) return setData(null);
     api.get("/admin/client-area-overview", { params: { client_id: clientId } })
       .then(({ data }) => setData(data)).catch(() => setData(null));
+    api.get("/admin/client-hierarchy", { params: { client_id: clientId } })
+      .then(({ data }) => setTree(data)).catch(() => setTree(null));
   }, [clientId]);
 
   useEffect(() => { load(); }, [load]);
@@ -131,6 +134,53 @@ export default function ClientAreaHub() {
               </div>
             </section>
           </div>
+
+          <section className="border border-black/10 rounded-xl p-5 mt-4" data-testid="hub-tree">
+            <div className="text-xs uppercase tracking-widest font-semibold text-neutral-600 mb-1">Estrutura da conta</div>
+            <p className="text-xs text-neutral-500 mb-3">
+              Empresa → produtos → contratos e seus ciclos → campanhas, projetos e ações. É esta árvore que o cliente
+              vê em Conta → Estrutura da Conta, e é por ela que demandas e aprovações se amarram.
+            </p>
+            {tree && (
+              <div className="space-y-3">
+                {tree.products.map((p) => (
+                  <div key={p.id} className="border-l-2 border-black/10 pl-3" data-testid={`hub-tree-produto-${p.id}`}>
+                    <div className="text-sm font-semibold">
+                      {p.name} <span className="text-xs text-neutral-500">· {p.status} · {p.cycles_total} contrato(s)</span>
+                    </div>
+                    {p.contracts.map((c) => (
+                      <div key={c.id} className="ml-4 mt-1">
+                        <div className="text-xs">
+                          ↳ <b>{c.cycle}</b> {c.number && <span className="font-mono text-neutral-500">{c.number}</span>}
+                          <span className="text-neutral-500"> · {c.status} · {c.start_date} → {c.end_date}</span>
+                          {c.is_umbrella && <span className="text-neutral-400"> · guarda-chuva</span>}
+                        </div>
+                        <div className="ml-5 text-[11px] text-neutral-600">
+                          {c.campaigns.length
+                            ? c.campaigns.map((cp) => `${cp.kind}: ${cp.name}`).join(" · ")
+                            : "sem campanha, projeto ou ação neste ciclo"}
+                        </div>
+                      </div>
+                    ))}
+                    {!p.contracts.length && <div className="ml-4 text-[11px] text-amber-600">sem contrato vinculado</div>}
+                    {p.campaigns_unlinked?.length > 0 && (
+                      <div className="ml-4 text-[11px] text-neutral-500">
+                        soltas no produto: {p.campaigns_unlinked.map((cp) => cp.name).join(" · ")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {tree.institutional_contracts?.length > 0 && (
+                  <div className="border-l-2 border-black/10 pl-3">
+                    <div className="text-sm font-semibold">Contratos institucionais</div>
+                    {tree.institutional_contracts.map((c) => (
+                      <div key={c.id} className="ml-4 text-xs">↳ {c.cycle} · {c.status} · {c.start_date} → {c.end_date}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
 
           <section className="border border-black/10 rounded-xl p-5 mt-4">
             <div className="text-xs uppercase tracking-widest font-semibold text-neutral-600 mb-3">Governança por seção</div>

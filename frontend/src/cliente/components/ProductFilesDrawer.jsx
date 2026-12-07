@@ -29,6 +29,7 @@ export default function ProductFilesDrawer({ product, onClose }) {
     const chosen = Array.from(list || []);
     if (!chosen.length) return;
     setBusy(true);
+    let ok = 0;
     for (const file of chosen) {
       const fd = new FormData();
       fd.append("file", file);
@@ -36,18 +37,24 @@ export default function ProductFilesDrawer({ product, onClose }) {
       fd.append("title", file.name.replace(/\.[^.]+$/, ""));
       try {
         await clientApi.post(`/product-files/${product.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+        ok += 1;
       } catch (e) {
         toast.error(e?.response?.data?.detail || `Falha ao enviar ${file.name}`);
       }
     }
-    toast.success(chosen.length > 1 ? `${chosen.length} arquivos no repositório.` : "Arquivo no repositório.");
+    if (ok) toast.success(ok > 1 ? `${ok} arquivos no repositório.` : "Arquivo no repositório.");
     setBusy(false);
     load();
   };
 
   const remove = async (f) => {
     if (!window.confirm(`Remover "${f.title}" do repositório?`)) return;
-    await clientApi.delete(`/product-files/file/${f.id}`);
+    try {
+      await clientApi.delete(`/product-files/file/${f.id}`);
+      toast.success("Arquivo removido.");
+    } catch {
+      toast.error("Não consegui remover o arquivo.");
+    }
     load();
   };
 

@@ -166,6 +166,7 @@ class GoogleSessionRequest(BaseModel):
 class DemandCreate(BaseModel):
     kind: Optional[str] = None
     campaign_id: Optional[str] = None
+    contract_id: Optional[str] = None
     product_id: Optional[str] = None
     department: str = ""
     work_front: str = ""
@@ -752,9 +753,11 @@ def register_client_routes(db: AsyncIOMotorDatabase):
         return await db.cms_client_products.find({"client_id": user["id"], "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(500)
 
     @router.get("/campaigns")
-    async def client_campaigns(user: Dict = Depends(dep), product_id: Optional[str] = None):
+    async def client_campaigns(user: Dict = Depends(dep), product_id: Optional[str] = None,
+                               contract_id: Optional[str] = None):
         q = {"client_id": user["id"], "is_deleted": {"$ne": True}}
         if product_id: q["product_id"] = product_id
+        if contract_id: q["contract_id"] = contract_id
         return await db.cms_client_campaigns.find(q, {"_id": 0}).to_list(500)
 
     @router.get("/documents")

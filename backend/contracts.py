@@ -14,9 +14,12 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from http_files import content_disposition
+
 MAX_DOC_BYTES = 40 * 1024 * 1024
 
 CYCLES = ["1º contrato", "2º contrato", "3º contrato", "4º contrato", "5º contrato ou mais"]
+MAX_CYCLES = 12
 CONTRACT_STATUS = ["Ativo", "Em renovação", "Encerrado", "Suspenso"]
 BILLING_STATUS = ["Em aberto", "Pago", "Vencido", "Cancelado"]
 
@@ -30,6 +33,15 @@ def _parse(d: Any) -> Optional[date]:
         return None
 
 
+def cycle_label(n: Any) -> str:
+    """Ciclo do contrato: o primeiro é o contrato inicial, os seguintes são renovações."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    return "Contrato inicial" if n <= 1 else f"Renovação {n - 1}"
+
+
 def contract_products(contract: Dict[str, Any]) -> List[str]:
     """Produto e contrato são entidades separadas: um contrato pode cobrir vários
     produtos, e lista vazia significa guarda-chuva (cobre a carteira toda)."""
@@ -41,8 +53,12 @@ def contract_products(contract: Dict[str, Any]) -> List[str]:
 
 
 def contract_covers(contract: Dict[str, Any], product_id: str) -> bool:
+    """Contrato institucional é da incorporadora, não de um produto. Sem produtos
+    e sem marca de institucional, vale como guarda-chuva da carteira toda."""
     ids = contract_products(contract)
-    return (not ids) or product_id in ids
+    if ids:
+        return product_id in ids
+    return not contract.get("is_institutional")
 
 
 def contract_life(contract: Dict[str, Any]) -> Dict[str, Any]:
@@ -71,16 +87,28 @@ async def _contracts_for(db: AsyncIOMotorDatabase, client_id: str) -> List[Dict[
         ids = contract_products(c)
         c["product_ids"] = ids
         c["products"] = [{"id": i, "name": (by_id.get(i) or {}).get("name") or "produto removido"} for i in ids]
-        c["is_umbrella"] = not ids
+        c["is_umbrella"] = (not ids) and not c.get("is_institutional")
+        c["is_institutional"] = bool(c.get("is_institutional"))
         c["product_name"] = (
-            "Contrato guarda-chuva · carteira toda" if not ids
+            "Contrato institucional · incorporadora" if c["is_institutional"]
+            else "Contrato guarda-chuva · carteira toda" if not ids
             else (c["products"][0]["name"] if len(ids) == 1 else f'{len(ids)} produtos')
         )
         c["product_photo"] = (by_id.get(ids[0]) or {}).get("photo") if ids else None
         c["life"] = contract_life(c)
+        if c.get("cycle_number"):
+            c["cycle_number"] = int(c["cycle_number"])
+            c["cycle"] = cycle_label(c["cycle_number"])
+        else:
+            c["cycle_number"] = 1
+            c["cycle"] = c.get("cycle") or cycle_label(1)
         docs = await db.cms_client_billing.find(
             {"contract_id": c["id"], "is_deleted": {"$ne": True}}, {"_id": 0, "storage_path": 0}
         ).sort("competence", 1).to_list(400)
+        today = date.today().isoformat()
+        for d in docs:
+            if d.get("status") == "Em aberto" and d.get("due_date") and d["due_date"][:10] < today:
+                d["status"] = "Vencido"
         c["boletos"] = [d for d in docs if d.get("kind") == "boleto"]
         c["notas"] = [d for d in docs if d.get("kind") == "nf"]
     return contracts
@@ -142,13 +170,16 @@ def register_contract_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
             raise HTTPException(404, "Arquivo não encontrado")
         data, ctype = get_object(rec["storage_path"])
         return Response(content=data, media_type=ctype or "application/pdf",
-                        headers={"Content-Disposition": f'inline; filename="{rec.get("filename") or "documento.pdf"}"'})
+                        headers={"Content-Disposition": content_disposition(rec.get("filename") or "documento.pdf")})
 
 
 def register_contract_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):
     @admin_router.get("/client-contracts/meta")
     async def contracts_meta(user: Dict = Depends(admin_dep)):
-        return {"cycles": CYCLES, "status": CONTRACT_STATUS, "billing_status": BILLING_STATUS}
+        return {
+            "cycles": [{"value": n, "label": cycle_label(n)} for n in range(1, MAX_CYCLES + 1)],
+            "status": CONTRACT_STATUS, "billing_status": BILLING_STATUS,
+        }
 
     @admin_router.get("/client-contracts")
     async def contracts_admin_list(client_id: str, user: Dict = Depends(admin_dep)):
@@ -163,7 +194,10 @@ def register_contract_admin_routes(admin_router: APIRouter, db: AsyncIOMotorData
             "client_id": payload["client_id"],
             "product_ids": [p for p in (payload.get("product_ids") or []) if p],
             "product_id": payload.get("product_id") or "",
-            "cycle": payload.get("cycle") or CYCLES[0],
+            "cycle_number": int(payload.get("cycle_number") or 1),
+            "cycle": cycle_label(payload.get("cycle_number") or 1),
+            "renewal_of": payload.get("renewal_of") or "",
+            "is_institutional": bool(payload.get("is_institutional")),
             "number": payload.get("number") or "",
             "scope": payload.get("scope") or "",
             "start_date": payload.get("start_date") or "",
@@ -180,8 +214,11 @@ def register_contract_admin_routes(admin_router: APIRouter, db: AsyncIOMotorData
     @admin_router.patch("/client-contracts/{contract_id}")
     async def contract_update(contract_id: str, payload: Dict[str, Any], user: Dict = Depends(admin_dep)):
         upd = {k: v for k, v in payload.items()
-               if k in ("product_ids", "product_id", "cycle", "number", "scope", "start_date",
-                        "end_date", "monthly_value", "status")}
+               if k in ("product_ids", "product_id", "cycle_number", "renewal_of", "is_institutional",
+                        "number", "scope", "start_date", "end_date", "monthly_value", "status")}
+        if "cycle_number" in upd:
+            upd["cycle_number"] = int(upd["cycle_number"] or 1)
+            upd["cycle"] = cycle_label(upd["cycle_number"])
         if not upd:
             raise HTTPException(400, "Nada para atualizar")
         r = await db.cms_client_contracts.update_one({"id": contract_id}, {"$set": upd})

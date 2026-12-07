@@ -87,7 +87,7 @@ export default function ActiveProductsStrip() {
                       {[r.type, r.city, r.stage].filter(Boolean).join(" · ")}
                     </div>
                   </div>
-                  <Link to="/cliente/financeiro" data-testid={`produto-ciclo-link-${r.product_id}`}
+                  <Link to={`/cliente/financeiro?product=${r.product_id}`} data-testid={`produto-ciclo-link-${r.product_id}`}
                     className="text-[10px] uppercase tracking-widest text-neutral-500 hover:text-accent-orange flex items-center gap-1 shrink-0">
                     contrato <ArrowUpRight className="w-3 h-3" />
                   </Link>

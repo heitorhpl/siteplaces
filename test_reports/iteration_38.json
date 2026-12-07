@@ -1,0 +1,58 @@
+{
+  "summary": "Frontend E2E test (Playwright, desktop 1920 + mobile 390) of the Governança / Contratos / Aprovações / Repositório / collapsible menu / multi-user account round. I checked all 14 requested items; 13 passed on desktop. Aprovações had a real bug: GET /api/client/approvals/{id}/file returned HTTP 500 for every item because a non-latin-1 em dash in the filename broke the Content-Disposition header. The JPG thumbnails were broken and the PDFs could not be opened. I fixed it in approvals.py and product_files.py (the product-file download had the same 500). After the fix both work. On mobile: the drawer menu does not scroll, so Governança (the last group) can't be reached, and the Aprovações filter row runs off the screen. CMS admin was tested through a TEST_ session cookie: Hub, Governance drag-and-drop reorder (saved and shown in the client area), Client contracts and the Clients-auth users panel all work.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/client/approvals/{id}/file", "issue": "500 UnicodeEncodeError ('latin-1' codec can't encode '\\u2014'). Header was f'inline; filename=\"{filename}\"' and the seed filenames contain an em dash. All 6 approvals failed: JPG thumbnails broken, PDF 'Abrir arquivo' failed. FIXED by T1 using filename*=UTF-8''+quote().", "priority": "HIGH"},
+      {"endpoint": "GET /api/client/product-files/file/{id}/download", "issue": "Same 500 for the 3 seeded repository files (titles with an em dash). FIXED by T1 the same way.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "contracts.py:145, governance.py:83, intelligence.py:1318, publications.py:79, research_reader.py:208", "issue": "Same latent Content-Disposition pattern. Works today only because the current filenames are ASCII. Any upload named with an accent or em dash (e.g. 'Memorial — torre.pdf', 'Proposta São Paulo.pdf') will return 500. Apply the same filename*=UTF-8'' fix."},
+      {"endpoint": "seed data / contracts", "issue": "Boleto 09/2026 is due 11/09/2026 but still shows 'Em aberto' on 07/12/2026. Status is not derived from the due date (it should show 'Vencido')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout.jsx mobile drawer", "issue": "The drawer (motion.div 'lg:hidden fixed inset-y-0 left-0 w-72 ... p-4') has no overflow-y-auto. Content height is 1457px against an 844px viewport, so Governança (last group) and Sair can't be reached on mobile unless the user collapses other groups. Add overflow-y-auto.", "selector": "[data-testid=mobile-nav-group-governança]", "priority": "HIGH"},
+      {"component": "Aprovacoes.jsx filter pills", "issue": "The 'flex gap-2' container does not wrap. On 390px, scrollWidth is 410 and 'Reprovados' is cut off. Use flex-wrap or overflow-x-auto.", "selector": "[data-testid=aprovacoes-filtro-reprovado]", "priority": "MEDIUM"},
+      {"component": "Aprovacoes.jsx 'Tudo' count", "issue": "The 'Tudo' pill shows items.length, which is the already-filtered list. With Pendentes active it reads 'Tudo 2', with Aprovados 'Tudo 3'. It should show the total count.", "selector": "[data-testid=aprovacoes-filtro-todos]", "priority": "LOW"},
+      {"component": "Layout nav badge", "issue": "After approving, nav-badge-aprovacoes stays at the old count (2) until the page reloads. Layout fetches pendingApprovals only once, on login.", "selector": "[data-testid=nav-badge-aprovacoes]", "priority": "LOW"},
+      {"component": "Layout mobile drawer", "issue": "The Aprovações badge is not rendered in the mobile nav (only the publications badge is).", "selector": "[data-testid=mobile-cliente-nav-aprovacoes]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Visão Geral strip -> contrato", "issue": "The 'contrato →' link in ActiveProductsStrip goes to /cliente/financeiro without ?product=<id>. In Produtos, 'ver contrato →' does pass the filter.", "affected_selectors": ["[data-testid^=produto-ciclo-link-]"]},
+      {"flow": "Admin Governance reorder", "issue": "After a drag, the '#order' labels on each row stay stale until reload, because local state is not re-fetched. The saved order is correct.", "affected_selectors": ["[data-testid^=gov-item-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Cliente Dashboard, Demandar forms, Admin contracts/boletos", "issues": ["Native browser date pickers (mm/dd/yyyy) instead of a shadcn Calendar, in the pt-BR context"]},
+      {"screen": "Sidebar", "issues": ["Group headers use text-neutral-600 on a black background: low contrast", "'2 produtos em operação' counts Serena Villas although its only contract (umbrella) is 'Ciclo encerrado'"]},
+      {"screen": "Governança video", "issues": ["The same YouTube id aqz-KE-bpKQ (Big Buck Bunny placeholder) showed 'Video unavailable' once and played the next time. Probably a headless/embed quirk, but replace the placeholder videos with real Places videos"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add overflow-y-auto to the mobile nav drawer in cliente/Layout.jsx so Governança can be reached on mobile",
+    "Make the Aprovações filter pills wrap or scroll on mobile",
+    "Make the 'Tudo' pill show the total count, not the filtered one",
+    "Refresh the pending-approvals badge after a decision (e.g. a window event like places:publications-read) and show it in the mobile nav",
+    "Apply the UTF-8 Content-Disposition fix (filename*=UTF-8''+quote) to contracts.py, governance.py, publications.py, research_reader.py and intelligence.py",
+    "Pass ?product=<id> in the ActiveProductsStrip 'contrato' link",
+    "Optional: derive 'Vencido' from due_date; re-fetch governance items after reorder; use a shadcn Calendar instead of native date inputs"
+  ],
+  "critical_code_review_comments": [
+    "Every file endpoint builds Content-Disposition by hand with raw filenames. Extract one helper (content_disposition(filename, inline=True)) and use it everywhere.",
+    "ProductFilesDrawer.remove has no try/catch and no success toast. A failing DELETE gives an unhandled rejection.",
+    "ProductFilesDrawer.upload shows a success toast even when every file failed.",
+    "Layout.jsx is 351 lines with the desktop and mobile nav duplicated. Extract a NavGroups component so badges and behaviour stay in sync (the missing mobile approvals badge comes from this duplication)."
+  ],
+  "updated_files": [
+    "/app/backend/approvals.py (UTF-8 Content-Disposition fix + import quote)",
+    "/app/backend/product_files.py (UTF-8 Content-Disposition fix + import quote)",
+    "/app/frontend/src/admin/pages/ClientsAuthEditor.jsx (added data-testid client-edit-<id> / client-delete-<id>)"
+  ],
+  "success_rate": {"backend": "n/a (frontend-only round; 2 file endpoints fixed)", "frontend": "~88% (14/14 requested flows pass on desktop after the fix; 2 mobile layout bugs + 3 minor UI bugs)"},
+  "seed_data_creation": "None kept. Created and removed: TEST_ consultoria demand (dem_b15c8611c0e6, deleted by id), TEST_repo_file.pdf product file (pf_94e784ce97d6, deleted via the UI then hard-deleted by id), admin session TEST_SESSION_t1_* (deleted). Seed changes reverted: approval apr_a3c32ef08481 was approved by João Silva in the test, then reset to pendente; the SLA governance order was swapped by drag-and-drop, then dragged back (order 1 = SLA, 2 = Matriz).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Client login: cliente.demo@places.com.br / marketing.demo@places.com.br, password Demo@2026. Client id cli_95e94c2f4f9d; products prod_12198b2bf40b (Aurora) and prod_1943bf2c8d97 (Serena); contracts ctr_2d9f55141655 (dedicated) and ctr_3d987e89bdd6 (umbrella); pending approvals apr_a3c32ef08481 (JPG) and apr_2da018534b62 (PDF). For admin, insert a cms_sessions doc and set the session_token cookie. Retest: mobile drawer scroll, Aprovações mobile pills, the 'Tudo' count, the approvals badge refresh, and the other file endpoints with non-ASCII filenames.",
+  "rca of the issue": "Aprovações thumbnails broken / PDFs not opening. Repro: GET /api/client/approvals/apr_a3c32ef08481/file with a client cookie returns 500. The backend log shows UnicodeEncodeError: 'latin-1' codec can't encode character '\\u2014', raised at approvals.py:85. Starlette encodes response headers as latin-1, and the filename (e.g. 'Anúncio Meta — últimas unidades.jpg') went straight into Content-Disposition. Fix: \"inline; filename*=UTF-8''\" + urllib.parse.quote(filename) (RFC 5987). Verified: all 6 approval files and all 3 product files now return 200, and the thumbnails render (naturalWidth 1080)."
+}

@@ -20,9 +20,11 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
+  const [contracts, setContracts] = useState([]);
   const [filterClient, setFilterClient] = useState("");
   const [filterProduct, setFilterProduct] = useState("");
   const [form, setForm] = useState({});
+  // eslint-disable-next-line no-unused-vars
   const [editing, setEditing] = useState(null);
 
   const load = () => {
@@ -37,6 +39,12 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
     api.get("/admin/client-products").then(({ data }) => setProducts(data));
     api.get("/admin/client-campaigns").then(({ data }) => setCampaigns(data));
   }, []);
+
+  useEffect(() => {
+    if (!form.client_id) return setContracts([]);
+    api.get("/admin/client-contracts", { params: { client_id: form.client_id } })
+      .then(({ data }) => setContracts(data.contracts || [])).catch(() => setContracts([]));
+  }, [form.client_id]);
   useEffect(() => { load(); }, [filterClient, filterProduct]);
 
   const submit = async () => {
@@ -97,6 +105,14 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
               <select value={form[f.key] || ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm">
                 <option value="">—</option>
                 {products.filter((p) => !form.client_id || p.client_id === form.client_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            );
+            else if (f.type === "contractSelect") inp = (
+              <select value={form[f.key] || ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+                <option value="">— sem contrato (solta no produto) —</option>
+                {contracts
+                  .filter((c) => !form.product_id || c.is_umbrella || c.is_institutional || (c.product_ids || []).includes(form.product_id))
+                  .map((c) => <option key={c.id} value={c.id}>{c.cycle} · {c.product_name}{c.number ? ` · ${c.number}` : ""}</option>)}
               </select>
             );
             else if (f.type === "campaignSelect") inp = (

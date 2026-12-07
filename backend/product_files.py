@@ -9,11 +9,14 @@ Cliente e Places sobem arquivos no mesmo lugar; o link de pasta externa
 from __future__ import annotations
 
 import uuid
+from urllib.parse import quote
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from http_files import content_disposition
 
 MAX_FILE_BYTES = 80 * 1024 * 1024
 
@@ -105,7 +108,7 @@ def register_product_file_routes(router: APIRouter, db: AsyncIOMotorDatabase, cl
             raise HTTPException(404, "Arquivo não encontrado")
         data, ctype = get_object(rec["storage_path"])
         return Response(content=data, media_type=rec.get("mime") or ctype,
-                        headers={"Content-Disposition": f'inline; filename="{rec.get("filename")}"'})
+                        headers={"Content-Disposition": content_disposition(rec.get("filename") or "arquivo")})
 
     @router.delete("/product-files/file/{file_id}")
     async def files_delete(file_id: str, user: Dict = Depends(client_dep)):
