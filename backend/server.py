@@ -1626,9 +1626,17 @@ register_admin_client_routes(_client_admin_router, db, get_current_admin)
 from client_area import make_get_current_client  # noqa
 from intelligence import register_intel_routes, register_intel_admin_routes  # noqa
 from research_reader import register_research_routes  # noqa
+from products import register_product_routes, register_product_admin_routes  # noqa
+from trends import register_trend_routes  # noqa
+from publications import register_publication_routes, register_publication_admin_routes  # noqa
+register_product_routes(client_router, db, make_get_current_client(db))
 register_intel_routes(client_router, db, make_get_current_client(db), put_object, get_object)
 register_research_routes(client_router, db, make_get_current_client(db), put_object, get_object)
+register_trend_routes(client_router, db, make_get_current_client(db))
+register_publication_routes(client_router, db, make_get_current_client(db), get_object)
 register_intel_admin_routes(_client_admin_router, db, get_current_admin, put_object)
+register_product_admin_routes(_client_admin_router, db, get_current_admin)
+register_publication_admin_routes(_client_admin_router, db, get_current_admin, put_object)
 
 
 # Extend KV_KEYS whitelist with client-area keys

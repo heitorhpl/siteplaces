@@ -50,6 +50,7 @@ const NAV_ITEMS = [
   { to: "/admin/leads", label: "Repositório de Leads", icon: Inbox },
   { to: "/admin/clients-auth", label: "Clientes (Login)", icon: ShieldCheck, group: "Área do Cliente" },
   { to: "/admin/intel-upload", label: "Inteligência (planilhas)", icon: BrainCircuit, group: "Área do Cliente" },
+  { to: "/admin/publications", label: "Publicações Exclusivas", icon: BrainCircuit, group: "Área do Cliente" },
   { to: "/admin/client-products", label: "Produtos Imobiliários", icon: Building2 },
   { to: "/admin/client-campaigns", label: "Campanhas por Produto", icon: FolderKanban },
   { to: "/admin/client-documents", label: "Repositório Docs", icon: FileText },

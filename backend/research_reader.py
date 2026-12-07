@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 logger = logging.getLogger(__name__)
@@ -28,10 +28,18 @@ MAX_PDF_BYTES = 40 * 1024 * 1024
 MAX_CHARS = 90_000
 
 KNOWN_SOURCES = [
-    {"id": "brain", "label": "Brain Inteligência Estratégica", "hint": "Relatórios de demanda, sondagem e pesquisa de mercado imobiliário."},
-    {"id": "datastore", "label": "Data Store", "hint": "Estudos de mercado, oferta e absorção por região."},
-    {"id": "core", "label": "Core Inteligência", "hint": "Pesquisas de produto, posicionamento e concorrência."},
-    {"id": "outra", "label": "Outra empresa / pesquisa interna", "hint": "Qualquer PDF de pesquisa, inclusive estudos feitos pela própria incorporadora."},
+    {"id": "brain", "label": "Brain Inteligência Estratégica", "method": "Quali-quant",
+     "hint": "Pesquisa quali-quant: demanda habitacional, sondagem e intenção de compra com amostra estatística + leitura qualitativa."},
+    {"id": "datastore", "label": "Data Store", "method": "Quantitativa",
+     "hint": "Pesquisa quantitativa: oferta, absorção, estoque e preço por região, em série histórica."},
+    {"id": "core", "label": "Core Inteligência", "method": "Qualitativa + levantamento de mercado",
+     "hint": "Pesquisa qualitativa com levantamento de mercado: produto, posicionamento e concorrência."},
+    {"id": "talkie", "label": "Talkie", "method": "Qualitativa e cultural",
+     "hint": "Pesquisa qualitativa e cultural: discurso, comportamento e sentido — por que o público decide como decide."},
+    {"id": "wgsn", "label": "WGSN (tendências)", "method": "Tendência / futuro",
+     "hint": "Relatórios Future Consumer: perfis de consumidor e tendências de comportamento para os próximos anos."},
+    {"id": "outra", "label": "Outra empresa / pesquisa interna", "method": "A definir",
+     "hint": "Qualquer PDF de pesquisa, inclusive estudos feitos pela própria incorporadora."},
 ]
 
 READER_SYSTEM = (
@@ -84,7 +92,7 @@ def extract_pdf_text(raw: bytes) -> str:
     return text[:MAX_CHARS]
 
 
-async def read_research(text: str, filename: str, source: str) -> Dict[str, Any]:
+async def read_research(text: str, filename: str, source: str, product: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     key = os.environ.get("EMERGENT_LLM_KEY")
     if not key:
         raise HTTPException(503, "Motor de IA indisponível.")
@@ -96,9 +104,16 @@ async def read_research(text: str, filename: str, source: str) -> Dict[str, Any]
         system_message=READER_SYSTEM,
     ).with_model("openai", "gpt-6-luna")
 
+    known = next((s for s in KNOWN_SOURCES if s["id"] == source), None)
     prompt = (
-        f"ARQUIVO: {filename}\nFONTE INFORMADA: {source}\n\n"
-        f"CONTEÚDO EXTRAÍDO DO PDF:\n\"\"\"\n{text}\n\"\"\"\n\n{READER_SCHEMA}"
+        f"ARQUIVO: {filename}\n"
+        f"FONTE INFORMADA: {known['label'] if known else source}\n"
+        f"NATUREZA DA PESQUISA: {known['method'] if known else 'não informada'} — {known['hint'] if known else ''}\n"
+        f"Leia respeitando a natureza do estudo: em pesquisa quantitativa cobre representatividade e margem de erro; "
+        f"em pesquisa qualitativa ou cultural cobre saturação, discurso e contexto, e não trate percentual de poucos "
+        f"respondentes como estatística.\n"
+        + (f"PRODUTO DO CLIENTE A QUE ESTA LEITURA SE APLICA: {json.dumps(product, ensure_ascii=False, default=str)}\n" if product else "")
+        + f"\nCONTEÚDO EXTRAÍDO DO PDF:\n\"\"\"\n{text}\n\"\"\"\n\n{READER_SCHEMA}"
     )
     raw = await chat.send_message(UserMessage(text=prompt))
     match = re.search(r"\{.*\}", (raw or "").strip(), re.S)
@@ -122,7 +137,8 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         return {"sources": KNOWN_SOURCES}
 
     @router.post("/research/upload")
-    async def research_upload(file: UploadFile = File(...), user: Dict = Depends(client_dep)):
+    async def research_upload(file: UploadFile = File(...), product_id: Optional[str] = Query(None),
+                              user: Dict = Depends(client_dep)):
         if not (file.filename or "").lower().endswith(".pdf"):
             raise HTTPException(400, "Envie o PDF da pesquisa.")
         raw = await file.read()
@@ -133,10 +149,16 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
             raise HTTPException(400, "Não consegui extrair texto deste PDF — ele parece ser só imagem (digitalizado). Envie a versão em texto.")
 
         client_id = _cid(user)
+        if not product_id or product_id == "all":
+            from products import list_products
+            products = await list_products(db, client_id)
+            if len(products) != 1:
+                raise HTTPException(400, "Escolha o produto antes de enviar a pesquisa.")
+            product_id = products[0]["id"]
         doc_id = str(uuid.uuid4())
         stored = put_object(f"places-cms/research/{client_id}/{doc_id}.pdf", raw, "application/pdf")
         doc = {
-            "id": doc_id, "client_id": client_id, "filename": file.filename,
+            "id": doc_id, "client_id": client_id, "product_id": product_id, "filename": file.filename,
             "storage_path": stored["path"], "size": len(raw), "chars": len(text),
             "is_deleted": False, "status": "pending",
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -148,10 +170,11 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         return doc
 
     @router.get("/research/docs")
-    async def research_docs(user: Dict = Depends(client_dep)):
-        return await db.ci_research.find(
-            {"client_id": _cid(user), "is_deleted": {"$ne": True}}, {"_id": 0}
-        ).sort("created_at", -1).to_list(100)
+    async def research_docs(product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
+        q: Dict[str, Any] = {"client_id": _cid(user), "is_deleted": {"$ne": True}}
+        if product_id and product_id != "all":
+            q["product_id"] = product_id
+        return await db.ci_research.find(q, {"_id": 0}).sort("created_at", -1).to_list(100)
 
     @router.post("/research/{doc_id}/read")
     async def research_read(doc_id: str, payload: Optional[Dict] = None, user: Dict = Depends(client_dep)):
@@ -164,9 +187,13 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         blob = await db.ci_research_text.find_one({"doc_id": doc_id}, {"_id": 0, "text": 1})
         if not blob:
             raise HTTPException(400, "Texto do PDF não encontrado. Reenvie o arquivo.")
-        reading = await read_research(blob["text"], doc["filename"], (payload or {}).get("source") or "não informada")
+        reading = await read_research(
+            blob["text"], doc["filename"], (payload or {}).get("source") or "outra",
+            await db.cms_client_products.find_one({"id": doc.get("product_id"), "client_id": client_id}, {"_id": 0}),
+        )
         await db.ci_research.update_one({"id": doc_id}, {"$set": {
             "reading": reading, "status": "done", "model": "gpt-6-luna",
+            "source": (payload or {}).get("source") or "outra",
             "read_at": datetime.now(timezone.utc).isoformat(),
         }})
         return {**doc, "reading": reading, "status": "done"}

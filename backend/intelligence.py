@@ -126,12 +126,13 @@ PURPOSE = {
     },
     "pesquisas": {
         "role": "Dados externos — a verdade de fora",
-        "what": "Pesquisas com quem visitou e não comprou, e estudos de mercado de terceiros (Brain, Data Store, Core e outros).",
+        "what": "Pesquisas com quem visitou e não comprou e estudos de terceiros: Brain (quali-quant), Data Store (quantitativa), Core (quali com levantamento de mercado), Talkie (quali e cultural) e WGSN (tendências).",
         "measures": [
             "Por que não fechou: preço, parcela, localização, planta ou prazo",
             "Para qual concorrente o cliente foi, e por qual motivo",
             "Percepção de marca e de produto versus o que a campanha promete",
             "Ticket pretendido do mercado versus ticket praticado",
+            "Leitura cultural do discurso: o que o público diz sem dizer",
         ],
     },
 }
@@ -188,9 +189,10 @@ SYNONYMS: Dict[str, List[str]] = {
     "alcance": ["alcance", "reach", "pessoas_alcancadas"],
     "cliques": ["cliques", "clicks", "clique_no_link", "link_clicks"],
     "frequencia": ["frequencia", "frequency"],
-    "agendada": ["agendada", "data_agendamento", "visita_agendada", "agendamento"],
+    "agendada": ["agendada", "data_agendamento", "visita_agendada", "agendamento", "agendou_visita", "visita_marcada"],
     "compareceu": ["compareceu", "comparecimento", "presenca", "realizada", "no_show"],
-    "convertido": ["convertido", "converteu", "comprou", "venda", "fechou", "ganho"],
+    "convertido": ["convertido", "converteu", "comprou", "venda", "fechou", "ganho", "lead_convertido", "venda_realizada", "convertido_em_venda"],
+    "crm_enviado": ["enviado_crm", "enviado_ao_crm", "integrado_crm", "card_crm", "id_crm", "lead_crm", "no_crm", "enviado_para_crm"],
     "motivo": ["motivo", "motivo_nao_compra", "motivo_desistencia", "objecao", "razao", "motivo_perda"],
     "nota": ["nota", "score", "avaliacao", "nps", "pontuacao"],
     "comentario": ["comentario", "observacao", "feedback", "obs", "descricao", "resposta"],
@@ -286,6 +288,8 @@ RECOMMENDED: Dict[str, List[Dict[str, str]]] = {
         {"col": "Empreendimento", "why": "Demanda por produto."},
         {"col": "Status", "why": "Qualificação: novo, contatado, qualificado, descartado."},
         {"col": "Investimento / Custo", "why": "Calcula CPL e CAC reais."},
+        {"col": "Enviado ao CRM (sim/não)", "why": "Separa lead digital captado de lead que virou card no CRM."},
+        {"col": "Agendou visita (sim/não)", "why": "Fecha a passagem lead → visita dentro do próprio arquivo."},
         {"col": "Convertido (sim/não)", "why": "Fecha o funil lead → venda."},
     ],
     "visitas": [
@@ -643,8 +647,9 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
     # --- KPIs canônicos (só aparecem se a coluna existir) ---
     valor = by_canon.get("valor")
     if valor and valor["kind"] == "numeric":
-        kpis.append({"label": "Volume total", "value": valor["sum"], "format": "currency", "icon": "banknote", "tone": "yellow"})
-        kpis.append({"label": "Ticket médio", "value": valor["mean"], "format": "currency", "icon": "trending-up", "tone": "emerald"})
+        is_sale = module == "compradores"
+        kpis.append({"label": "VGV realizado" if is_sale else "Volume total", "value": valor["sum"], "format": "currency", "icon": "banknote", "tone": "yellow"})
+        kpis.append({"label": "Ticket médio" if not is_sale else "Preço médio de venda", "value": valor["mean"], "format": "currency", "icon": "trending-up", "tone": "emerald"})
     for canon, label, fmt, icon in (
         ("idade", "Idade média", "decimal", "user"),
         ("renda", "Renda média", "currency", "wallet"),
@@ -661,8 +666,22 @@ def build_dashboard(df: pd.DataFrame, columns: List[Dict[str, str]], module: str
     conversions = _truthy_count(df[conv["key"]]) if conv and conv["key"] in df.columns else 0
     if conv:
         rate = round(100 * conversions / max(1, len(df)), 1)
-        kpis.append({"label": "Conversões", "value": conversions, "format": "int", "icon": "target", "tone": "emerald"})
+        kpis.append({"label": "Conversões", "value": conversions, "format": "int", "icon": "target", "tone": "emerald",
+                     "hint": f"{rate}% da base deste módulo".replace(".", ",")})
         kpis.append({"label": "Taxa de conversão", "value": rate, "format": "percent", "icon": "percent", "tone": "orange"})
+
+    # Marcos do funil dentro do próprio arquivo: número e percentual da base.
+    for canon, label in (("crm_enviado", "Leads enviados ao CRM"),
+                         ("agendada", "Agendaram visita"),
+                         ("compareceu", "Compareceram à visita")):
+        p = by_canon.get(canon)
+        if not p or p["key"] not in df.columns:
+            continue
+        hits = _truthy_count(df[p["key"]])
+        if not hits:
+            continue
+        kpis.append({"label": label, "value": hits, "format": "int", "icon": "target", "tone": "cyan",
+                     "hint": f"{round(100 * hits / max(1, len(df)), 1)}% dos registros do arquivo".replace(".", ",")})
 
     inv = by_canon.get("investimento")
     if inv and inv["kind"] == "numeric" and len(df):
@@ -819,8 +838,11 @@ Responda com este JSON exato:
 Gere entre 5 e 8 insights, todos de CRUZAMENTO entre etapas diferentes."""
 
 
-async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: str, summary: Dict[str, Any], fingerprint: str, force: bool = False, cross: bool = False) -> Dict[str, Any]:
-    cached = await db.ci_insights.find_one({"client_id": client_id, "module": module, "fingerprint": fingerprint}, {"_id": 0})
+async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: str, summary: Dict[str, Any], fingerprint: str, force: bool = False, cross: bool = False, product_id: Optional[str] = None) -> Dict[str, Any]:
+    scope = {"client_id": client_id, "module": module, "fingerprint": fingerprint}
+    if product_id:
+        scope["product_id"] = product_id
+    cached = await db.ci_insights.find_one(scope, {"_id": 0})
     if cached and not force:
         return cached
 
@@ -854,6 +876,7 @@ async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: st
     doc = {
         "id": str(uuid.uuid4()),
         "client_id": client_id,
+        "product_id": product_id,
         "module": module,
         "fingerprint": fingerprint,
         "headline": parsed.get("headline", ""),
@@ -863,21 +886,52 @@ async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: st
         "created_at": datetime.now(timezone.utc).isoformat(),
         "model": "gpt-6-luna",
     }
-    await db.ci_insights.delete_many({"client_id": client_id, "module": module, "fingerprint": fingerprint})
-    await db.ci_insights.insert_one(dict(doc))
+    await db.ci_insights.update_one(scope, {"$set": dict(doc)}, upsert=True)
     doc.pop("_id", None)
     return doc
 
 
 # ---------------------------------------------------------------- helpers de dados
-async def _active_sources(db: AsyncIOMotorDatabase, client_id: str, module: str) -> List[Dict[str, Any]]:
+def _scope(client_id: str, module: Optional[str] = None, product_id: Optional[str] = None, **extra) -> Dict[str, Any]:
+    """Filtro base: cliente + produto. Todo dado de inteligência vive dentro de
+    um produto (empreendimento), porque funil de produtos diferentes não se
+    soma."""
+    q: Dict[str, Any] = {"client_id": client_id, "is_deleted": {"$ne": True}}
+    if module:
+        q["module"] = module
+    if product_id and product_id != "all":
+        q["product_id"] = product_id
+    q.update(extra)
+    return q
+
+
+async def _active_sources(db: AsyncIOMotorDatabase, client_id: str, module: str, product_id: Optional[str] = None) -> List[Dict[str, Any]]:
     return await db.ci_sources.find(
-        {"client_id": client_id, "module": module, "is_deleted": {"$ne": True}, "active": True}, {"_id": 0}
+        _scope(client_id, module, product_id, active=True, kind={"$ne": "pdf"}), {"_id": 0}
     ).sort("created_at", 1).to_list(100)
 
 
-async def _load_df(db: AsyncIOMotorDatabase, client_id: str, module: str) -> tuple[pd.DataFrame, List[Dict[str, str]], List[Dict[str, Any]]]:
-    sources = await _active_sources(db, client_id, module)
+async def _doc_sources(db: AsyncIOMotorDatabase, client_id: str, module: str, product_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """PDFs anexados ao mesmo pool: não viram linha de tabela, viram contexto
+    de leitura para a IA."""
+    return await db.ci_sources.find(
+        _scope(client_id, module, product_id, active=True, kind="pdf"), {"_id": 0}
+    ).sort("created_at", 1).to_list(50)
+
+
+async def _docs_for_ai(db: AsyncIOMotorDatabase, docs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    out = []
+    for d in docs[:6]:
+        blob = await db.ci_docs_text.find_one({"source_id": d["id"]}, {"_id": 0, "text": 1})
+        out.append({
+            "arquivo": d["filename"],
+            "trecho": (blob or {}).get("text", "")[:6000],
+        })
+    return out
+
+
+async def _load_df(db: AsyncIOMotorDatabase, client_id: str, module: str, product_id: Optional[str] = None) -> tuple[pd.DataFrame, List[Dict[str, str]], List[Dict[str, Any]]]:
+    sources = await _active_sources(db, client_id, module, product_id)
     if not sources:
         return pd.DataFrame(), [], []
     ids = [s["id"] for s in sources]
@@ -898,8 +952,9 @@ def _fingerprint(sources: List[Dict[str, Any]], rows: int) -> str:
     return hashlib.sha256(base.encode()).hexdigest()
 
 
-def _summary_for_ai(dash: Dict[str, Any], sources: List[Dict[str, Any]], module: str) -> Dict[str, Any]:
+def _summary_for_ai(dash: Dict[str, Any], sources: List[Dict[str, Any]], module: str, docs: Optional[List[Dict[str, Any]]] = None, product: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return {
+        "produto": {k: v for k, v in (product or {}).items() if k in ("name", "type", "city", "stage", "typologies", "sizes", "vgv", "period")},
         "modulo": MODULES.get(module, module),
         "arquivos_ativos": [{"nome": s["filename"], "linhas": s.get("rows", 0)} for s in sources],
         "total_registros": dash.get("rows", 0),
@@ -914,6 +969,7 @@ def _summary_for_ai(dash: Dict[str, Any], sources: List[Dict[str, Any]], module:
             for c in dash.get("charts", []) if c["type"] == "area"
         ][:4],
         "colunas_ausentes_recomendadas": [m["col"] for m in dash.get("missing_recommended", [])],
+        "documentos_anexos": docs or [],
     }
 
 
@@ -929,6 +985,22 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         if not cid:
             raise HTTPException(401, "Sessão de cliente inválida")
         return cid
+
+    async def _require_product(client_id: str, product_id: Optional[str]) -> str:
+        """Nada entra no pool sem produto definido: cada empreendimento tem o
+        seu funil, e misturar produtos corrompe toda a leitura."""
+        from products import list_products
+        if product_id and product_id != "all":
+            prod = await db.cms_client_products.find_one(
+                {"id": product_id, "client_id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0}
+            )
+            if not prod:
+                raise HTTPException(404, "Produto não encontrado.")
+            return product_id
+        products = await list_products(db, client_id)
+        if len(products) == 1:
+            return products[0]["id"]
+        raise HTTPException(400, "Escolha o produto antes de enviar o arquivo.")
 
     @router.get("/intel/guide/{module}")
     async def intel_guide(module: str, user: Dict = Depends(client_dep)):
@@ -946,37 +1018,52 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
                         headers={"Content-Disposition": f"attachment; filename=modelo-{module}-places.csv"})
 
     @router.post("/intel/{module}/upload")
-    async def intel_upload(module: str, file: UploadFile = File(...), user: Dict = Depends(client_dep)):
+    async def intel_upload(module: str, file: UploadFile = File(...), product_id: Optional[str] = Query(None),
+                           user: Dict = Depends(client_dep)):
         if module not in MODULES:
             raise HTTPException(404, "Módulo inválido")
         raw = await file.read()
         if len(raw) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "Arquivo acima de 25MB.")
-        if not re.search(r"\.(xlsx|xls|csv|txt)$", (file.filename or "").lower()):
-            raise HTTPException(400, "Formatos aceitos: .xlsx, .xls ou .csv")
-
-        df = parse_table(file.filename, raw)
-        if df.empty:
-            raise HTTPException(400, "A planilha está vazia.")
-        rows, columns = dataframe_to_rows(df)
-        if not rows:
-            raise HTTPException(400, "Nenhuma linha com conteúdo foi encontrada.")
+        name = (file.filename or "").lower()
+        if not re.search(r"\.(xlsx|xls|csv|txt|pdf)$", name):
+            raise HTTPException(400, "Formatos aceitos: .xlsx, .xls, .csv ou .pdf")
 
         client_id = _cid(user)
+        product_id = await _require_product(client_id, product_id)
         source_id = str(uuid.uuid4())
         ext = (file.filename or "x.csv").rsplit(".", 1)[-1].lower()
+        is_pdf = name.endswith(".pdf")
+
+        if is_pdf:
+            from research_reader import extract_pdf_text
+            text = extract_pdf_text(raw)
+            if len(text) < 200:
+                raise HTTPException(400, "Não consegui extrair texto deste PDF — ele parece ser só imagem (digitalizado).")
+            rows, columns = [], []
+        else:
+            df = parse_table(file.filename, raw)
+            if df.empty:
+                raise HTTPException(400, "A planilha está vazia.")
+            rows, columns = dataframe_to_rows(df)
+            if not rows:
+                raise HTTPException(400, "Nenhuma linha com conteúdo foi encontrada.")
+
         path = f"places-cms/intel/{client_id}/{source_id}.{ext}"
         stored = put_object(path, raw, file.content_type or "application/octet-stream")
 
         doc = {
             "id": source_id,
             "client_id": client_id,
+            "product_id": product_id,
             "module": module,
+            "kind": "pdf" if is_pdf else "table",
             "filename": file.filename,
             "storage_path": stored["path"],
             "content_type": file.content_type or "application/octet-stream",
             "size": len(raw),
             "rows": len(rows),
+            "chars": len(text) if is_pdf else 0,
             "columns": columns,
             "active": True,
             "is_deleted": False,
@@ -984,17 +1071,21 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         await db.ci_sources.insert_one(dict(doc))
-        await db.ci_rows.insert_many([
-            {"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id, "module": module, "data": r}
-            for r in rows
-        ])
+        if is_pdf:
+            await db.ci_docs_text.insert_one({"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id, "text": text})
+        else:
+            await db.ci_rows.insert_many([
+                {"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id,
+                 "product_id": product_id, "module": module, "data": r}
+                for r in rows
+            ])
         doc.pop("_id", None)
         return doc
 
     @router.get("/intel/{module}/sources")
-    async def intel_sources(module: str, user: Dict = Depends(client_dep)):
+    async def intel_sources(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
         return await db.ci_sources.find(
-            {"client_id": _cid(user), "module": module, "is_deleted": {"$ne": True}}, {"_id": 0}
+            _scope(_cid(user), module, product_id), {"_id": 0}
         ).sort("created_at", -1).to_list(200)
 
     @router.patch("/intel/sources/{source_id}")
@@ -1024,55 +1115,66 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
                         headers={"Content-Disposition": f'attachment; filename="{src["filename"]}"'})
 
     @router.get("/intel/{module}/dashboard")
-    async def intel_dashboard(module: str, user: Dict = Depends(client_dep)):
+    async def intel_dashboard(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
         if module not in MODULES:
             raise HTTPException(404, "Módulo inválido")
-        df, cols, sources = await _load_df(db, _cid(user), module)
+        client_id = _cid(user)
+        df, cols, sources = await _load_df(db, client_id, module, product_id)
+        docs = await _doc_sources(db, client_id, module, product_id)
         if df.empty:
-            return {"empty": True, "sources": sources, "recommended": RECOMMENDED.get(module, []),
+            return {"empty": True, "sources": sources, "docs": docs, "recommended": RECOMMENDED.get(module, []),
                     "fingerprint": "", "kpis": [], "charts": []}
         dash = build_dashboard(df, cols, module)
         dash["sources"] = sources
-        dash["fingerprint"] = _fingerprint(sources, dash["rows"])
+        dash["docs"] = docs
+        dash["fingerprint"] = _fingerprint(sources + docs, dash["rows"])
         dash["empty"] = False
         dash.pop("profiles", None)
         return dash
 
     @router.post("/intel/{module}/insights")
-    async def intel_insights(module: str, payload: Optional[Dict] = None, user: Dict = Depends(client_dep)):
+    async def intel_insights(module: str, payload: Optional[Dict] = None, product_id: Optional[str] = Query(None),
+                             user: Dict = Depends(client_dep)):
         if module not in MODULES:
             raise HTTPException(404, "Módulo inválido")
         client_id = _cid(user)
-        df, cols, sources = await _load_df(db, client_id, module)
-        if df.empty:
+        df, cols, sources = await _load_df(db, client_id, module, product_id)
+        docs = await _doc_sources(db, client_id, module, product_id)
+        if df.empty and not docs:
             raise HTTPException(400, "Nenhuma fonte ativa neste módulo.")
-        dash = build_dashboard(df, cols, module)
-        fp = _fingerprint(sources, dash["rows"])
-        summary = _summary_for_ai(dash, sources, module)
-        return await generate_insights(db, client_id, module, summary, fp, force=bool((payload or {}).get("force")))
+        product = await db.cms_client_products.find_one({"id": product_id, "client_id": client_id}, {"_id": 0}) if product_id and product_id != "all" else None
+        dash = build_dashboard(df, cols, module) if not df.empty else {"rows": 0, "kpis": [], "charts": []}
+        fp = _fingerprint(sources + docs, dash.get("rows", 0))
+        summary = _summary_for_ai(dash, sources, module, await _docs_for_ai(db, docs), product)
+        return await generate_insights(db, client_id, module, summary, fp,
+                                       force=bool((payload or {}).get("force")), product_id=product_id)
 
     @router.get("/intel/{module}/insights")
-    async def intel_insights_cached(module: str, user: Dict = Depends(client_dep)):
-        df, cols, sources = await _load_df(db, _cid(user), module)
-        if df.empty:
+    async def intel_insights_cached(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
+        client_id = _cid(user)
+        df, cols, sources = await _load_df(db, client_id, module, product_id)
+        docs = await _doc_sources(db, client_id, module, product_id)
+        if df.empty and not docs:
             return {"insights": [], "stale": False}
-        dash = build_dashboard(df, cols, module)
-        fp = _fingerprint(sources, dash["rows"])
-        doc = await db.ci_insights.find_one({"client_id": _cid(user), "module": module, "fingerprint": fp}, {"_id": 0})
+        dash = build_dashboard(df, cols, module) if not df.empty else {"rows": 0}
+        fp = _fingerprint(sources + docs, dash.get("rows", 0))
+        scope = _scope(client_id, module, product_id)
+        scope.pop("is_deleted", None)
+        doc = await db.ci_insights.find_one({**scope, "fingerprint": fp}, {"_id": 0})
         if doc:
             return {**doc, "stale": False}
-        last = await db.ci_insights.find_one({"client_id": _cid(user), "module": module}, {"_id": 0}, sort=[("created_at", -1)])
+        last = await db.ci_insights.find_one(scope, {"_id": 0}, sort=[("created_at", -1)])
         return {**(last or {"insights": []}), "stale": bool(last)}
 
     @router.get("/intel/overview")
-    async def intel_overview(user: Dict = Depends(client_dep)):
+    async def intel_overview(product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
         """Dashboard Geral — cruza TODAS as etapas: audiência → contatos →
         leads no CRM → visitas → compradores, mais sustentação e pesquisas."""
         client_id = _cid(user)
         out: Dict[str, Any] = {"modules": {}, "funnel": [], "kpis": [], "cross": [], "purpose": PURPOSE}
         dashes: Dict[str, Dict[str, Any]] = {}
         for module in MODULES:
-            df, cols, sources = await _load_df(db, client_id, module)
+            df, cols, sources = await _load_df(db, client_id, module, product_id)
             if df.empty:
                 out["modules"][module] = {"rows": 0, "sources": 0, "label": MODULES[module], "in_funnel": module in FUNNEL_ORDER}
                 continue
@@ -1117,20 +1219,48 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
             for k in dash.get("kpis", []):
                 if k["label"] == "Investimento total":
                     invest += float(k["value"] or 0)
-        vgv = 0.0
+        vgv, ticket = 0.0, 0.0
         for k in dashes.get("compradores", {}).get("kpis", []):
-            if k["label"] == "Volume total":
+            if k["label"] in ("VGV realizado", "Volume total"):
                 vgv = float(k["value"] or 0)
+            if k["label"] in ("Preço médio de venda", "Ticket médio"):
+                ticket = float(k["value"] or 0)
+
+        def pct(part, whole):
+            return f"{round(100 * part / whole, 1)}%".replace(".", ",") if whole else None
 
         K = out["kpis"].append
+        leads_totais = (contatos or 0) + (leads or 0)
+        # Volumes de cada etapa, sempre com número E percentual da etapa anterior.
+        if audiencia:
+            K({"label": "Audiência impactada", "value": audiencia, "format": "int", "icon": "megaphone", "tone": "cyan",
+               "hint": "público alcançado pelas campanhas no período"})
+        if leads_totais:
+            K({"label": "Leads totais captados", "value": leads_totais, "format": "int", "icon": "database", "tone": "orange",
+               "hint": (f"{pct(leads_totais, audiencia)} da audiência impactada" if audiencia else "contatos gerais + leads no CRM")})
+        if leads:
+            K({"label": "Leads enviados ao CRM", "value": leads, "format": "int", "icon": "target", "tone": "yellow",
+               "hint": pct(leads, leads_totais) and f"{pct(leads, leads_totais)} dos leads captados viraram card no CRM"})
+        if visitas:
+            K({"label": "Leads que agendaram visita", "value": visitas, "format": "int", "icon": "home", "tone": "cyan",
+               "hint": pct(visitas, leads) and f"{pct(visitas, leads)} dos leads do CRM agendaram"})
+        if vendas:
+            K({"label": "Leads convertidos em venda", "value": vendas, "format": "int", "icon": "trending-up", "tone": "emerald",
+               "hint": pct(vendas, leads) and f"{pct(vendas, leads)} dos leads do CRM e {pct(vendas, visitas)} das visitas"})
+        if ticket:
+            K({"label": "Ticket médio de venda", "value": ticket, "format": "currency", "icon": "banknote", "tone": "yellow",
+               "hint": "preço médio praticado nas vendas do período"})
+        if vgv:
+            K({"label": "VGV realizado", "value": vgv, "format": "currency", "icon": "banknote", "tone": "emerald",
+               "hint": f"{vendas} venda(s) registrada(s)" if vendas else None})
         if invest:
-            K({"label": "Investimento em mídia", "value": invest, "format": "currency", "icon": "megaphone", "tone": "rose"})
+            K({"label": "Investimento em mídia", "value": invest, "format": "currency", "icon": "megaphone", "tone": "rose",
+               "hint": (f"{pct(invest, vgv)} do VGV realizado" if vgv else None)})
             if leads: K({"label": "CPL — custo por lead no CRM", "value": invest / leads, "format": "currency", "icon": "calculator", "tone": "cyan"})
             if visitas: K({"label": "Custo por visita agendada", "value": invest / visitas, "format": "currency", "icon": "home", "tone": "yellow"})
             if vendas: K({"label": "CAC — custo por venda", "value": invest / vendas, "format": "currency", "icon": "target", "tone": "orange"})
-            if vgv: K({"label": "ROAS — retorno sobre mídia", "value": round(vgv / invest, 2), "format": "decimal", "icon": "trending-up", "tone": "emerald"})
-        if vgv:
-            K({"label": "VGV realizado", "value": vgv, "format": "currency", "icon": "banknote", "tone": "emerald"})
+            if vgv: K({"label": "ROAS — retorno sobre mídia", "value": round(vgv / invest, 2), "format": "decimal", "icon": "trending-up", "tone": "emerald",
+                       "hint": "reais de VGV para cada real investido"})
         for a, b, label in (
             ("audiencia", "contatos", "Audiência → contato"),
             ("contatos", "leads", "Contato → lead no CRM"),
@@ -1144,17 +1274,21 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
 
         out["total_rows"] = sum(m.get("rows", 0) for m in out["modules"].values())
         out["fingerprint"] = hashlib.sha256(json.dumps(
-            {m: v.get("rows", 0) for m, v in out["modules"].items()}, sort_keys=True).encode()).hexdigest()
+            {"p": product_id or "all", **{m: v.get("rows", 0) for m, v in out["modules"].items()}}, sort_keys=True).encode()).hexdigest()
         return out
 
     @router.post("/intel/cross-insights")
-    async def intel_overview_insights(payload: Optional[Dict] = None, user: Dict = Depends(client_dep)):
+    async def intel_overview_insights(payload: Optional[Dict] = None, product_id: Optional[str] = Query(None),
+                                      user: Dict = Depends(client_dep)):
         """Insights de CRUZAMENTO: a IA lê todas as etapas juntas e procura
         padrões que nenhum módulo isolado revela."""
         client_id = _cid(user)
-        summary: Dict[str, Any] = {"etapas": {}, "funil": [], "taxas": []}
+        summary: Dict[str, Any] = {"etapas": {}, "funil": [], "taxas": [], "documentos": []}
         for module in MODULES:
-            df, cols, _s = await _load_df(db, client_id, module)
+            df, cols, _s = await _load_df(db, client_id, module, product_id)
+            docs = await _doc_sources(db, client_id, module, product_id)
+            if docs:
+                summary["documentos"] += [{**d, "etapa": MODULES[module]} for d in await _docs_for_ai(db, docs)]
             if df.empty:
                 continue
             dash = build_dashboard(df, cols, module)
@@ -1166,21 +1300,25 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
             }
         if not summary["etapas"]:
             raise HTTPException(400, "Nenhuma fonte ativa em nenhuma etapa do funil.")
-        ov = await intel_overview(user)  # reaproveita o cálculo do funil
+        if product_id and product_id != "all":
+            summary["produto"] = await db.cms_client_products.find_one({"id": product_id, "client_id": client_id}, {"_id": 0})
+        ov = await intel_overview(product_id, user)  # reaproveita o cálculo do funil
         summary["funil"] = ov["funnel"]
         summary["taxas"] = ov["cross"]
         summary["kpis_gerais"] = ov["kpis"]
         fp = ov["fingerprint"]
         return await generate_insights(db, client_id, "geral", summary, fp,
-                                       force=bool((payload or {}).get("force")), cross=True)
+                                       force=bool((payload or {}).get("force")), cross=True, product_id=product_id)
 
     @router.get("/intel/cross-insights")
-    async def intel_overview_insights_cached(user: Dict = Depends(client_dep)):
-        ov = await intel_overview(user)
-        doc = await db.ci_insights.find_one({"client_id": _cid(user), "module": "geral", "fingerprint": ov["fingerprint"]}, {"_id": 0})
+    async def intel_overview_insights_cached(product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
+        client_id = _cid(user)
+        ov = await intel_overview(product_id, user)
+        scope = _scope(client_id, "geral", product_id)
+        doc = await db.ci_insights.find_one({**scope, "fingerprint": ov["fingerprint"]}, {"_id": 0})
         if doc:
             return {**doc, "stale": False}
-        last = await db.ci_insights.find_one({"client_id": _cid(user), "module": "geral"}, {"_id": 0}, sort=[("created_at", -1)])
+        last = await db.ci_insights.find_one(scope, {"_id": 0}, sort=[("created_at", -1)])
         return {**(last or {"insights": []}), "stale": bool(last)}
 
     @router.get("/intel/purpose")
@@ -1193,30 +1331,50 @@ def register_intel_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabas
     """A equipe Places também pode subir planilhas em nome do cliente."""
 
     @admin_router.post("/intel/{client_id}/{module}/upload")
-    async def admin_intel_upload(client_id: str, module: str, file: UploadFile = File(...), user: Dict = Depends(admin_dep)):
+    async def admin_intel_upload(client_id: str, module: str, file: UploadFile = File(...),
+                                 product_id: str = Form(...), user: Dict = Depends(admin_dep)):
         if module not in MODULES:
             raise HTTPException(404, "Módulo inválido")
         raw = await file.read()
         if len(raw) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "Arquivo acima de 25MB.")
-        df = parse_table(file.filename, raw)
-        rows, columns = dataframe_to_rows(df)
-        if not rows:
-            raise HTTPException(400, "Nenhuma linha com conteúdo foi encontrada.")
+        prod = await db.cms_client_products.find_one({"id": product_id, "client_id": client_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+        if not prod:
+            raise HTTPException(404, "Produto não encontrado para este cliente.")
+        name = (file.filename or "").lower()
+        is_pdf = name.endswith(".pdf")
+        text = ""
+        if is_pdf:
+            from research_reader import extract_pdf_text
+            text = extract_pdf_text(raw)
+            if len(text) < 200:
+                raise HTTPException(400, "PDF sem texto extraível (parece digitalizado).")
+            rows, columns = [], []
+        else:
+            df = parse_table(file.filename, raw)
+            rows, columns = dataframe_to_rows(df)
+            if not rows:
+                raise HTTPException(400, "Nenhuma linha com conteúdo foi encontrada.")
         source_id = str(uuid.uuid4())
         ext = (file.filename or "x.csv").rsplit(".", 1)[-1].lower()
         stored = put_object(f"places-cms/intel/{client_id}/{source_id}.{ext}", raw, file.content_type or "application/octet-stream")
         doc = {
-            "id": source_id, "client_id": client_id, "module": module, "filename": file.filename,
+            "id": source_id, "client_id": client_id, "product_id": product_id, "module": module,
+            "kind": "pdf" if is_pdf else "table", "filename": file.filename,
             "storage_path": stored["path"], "content_type": file.content_type or "application/octet-stream",
-            "size": len(raw), "rows": len(rows), "columns": columns, "active": True, "is_deleted": False,
+            "size": len(raw), "rows": len(rows), "chars": len(text), "columns": columns,
+            "active": True, "is_deleted": False,
             "uploaded_by": f"places:{user.get('email')}", "created_at": datetime.now(timezone.utc).isoformat(),
         }
         await db.ci_sources.insert_one(dict(doc))
-        await db.ci_rows.insert_many([
-            {"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id, "module": module, "data": r}
-            for r in rows
-        ])
+        if is_pdf:
+            await db.ci_docs_text.insert_one({"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id, "text": text})
+        else:
+            await db.ci_rows.insert_many([
+                {"id": str(uuid.uuid4()), "source_id": source_id, "client_id": client_id,
+                 "product_id": product_id, "module": module, "data": r}
+                for r in rows
+            ])
         doc.pop("_id", None)
         return doc
 

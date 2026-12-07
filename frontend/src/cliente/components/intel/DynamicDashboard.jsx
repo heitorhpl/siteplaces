@@ -27,6 +27,7 @@ function KpiCard({ kpi, i }) {
         title={fmtFull(kpi.value, kpi.format)}>
         {fmt(kpi.value, kpi.format)}
       </div>
+      {kpi.hint && <div className="text-[10px] text-neutral-500 mt-1 leading-snug">{kpi.hint}</div>}
       <div className={`absolute bottom-0 left-0 h-[2px] w-0 group-hover:w-full transition-all duration-500 ${tone.text.replace("text-", "bg-")}`} />
     </motion.div>
   );

@@ -4,10 +4,12 @@ import { toast } from "sonner";
 import {
   LayoutDashboard, Users, LifeBuoy, Magnet, Footprints, ClipboardList,
   Loader2, Database, Sparkles, UploadCloud, Plug, ArrowRight, Megaphone,
-  ContactRound, FileSearch,
+  ContactRound, FileSearch, Building2,
 } from "lucide-react";
 import { clientApi } from "../lib/api";
 import { useClientAuth } from "../lib/auth";
+import { useProducts } from "../lib/products";
+import ProductSwitcher from "../components/intel/ProductSwitcher";
 import SourcePool from "../components/intel/SourcePool";
 import DynamicDashboard from "../components/intel/DynamicDashboard";
 import InsightsPanel from "../components/intel/InsightsPanel";
@@ -40,12 +42,13 @@ const CONNECTORS = {
   leads: ["CV CRM", "Facilita", "Salesforce", "Anapro", "ERP UAU", "Sienge"],
   visitas: ["CV CRM", "Facilita", "Agenda do stand"],
   compradores: ["ERP UAU", "Sienge", "Mega", "Planilha do financeiro"],
-  pesquisas: ["Brain", "Data Store", "Core", "Pesquisa interna"],
+  pesquisas: ["Brain · quali-quant", "Data Store · quantitativa", "Core · quali + mercado", "Talkie · quali e cultural", "WGSN · tendências", "Pesquisa interna"],
   sustentacao: ["Zendesk", "Movidesk", "Planilha de chamados"],
 };
 
 export default function Inteligencia() {
   const { user } = useClientAuth();
+  const { products, productId, product, select, loading: loadingProducts, reload: reloadProducts } = useProducts();
   const [tab, setTab] = useState("geral");
   const current = ALL_MODULES.find((m) => m.id === tab);
   const [purpose, setPurpose] = useState({});
@@ -133,9 +136,10 @@ export default function Inteligencia() {
   }, []);
 
   useEffect(() => {
+    if (!productId) return;
     if (tab === "geral") loadOverview();
     else loadModule(tab);
-  }, [tab, loadModule, loadOverview]);
+  }, [tab, productId, loadModule, loadOverview]);
 
   const generateInsights = async (force = false) => {
     if (tab !== "geral") return runInsights(tab, force, false);
@@ -169,7 +173,25 @@ export default function Inteligencia() {
         </p>
       </header>
 
+      <ProductSwitcher products={products} productId={productId} onSelect={select}
+        onChanged={reloadProducts} loading={loadingProducts} />
+
+      {!loadingProducts && !productId && (
+        <div className="border border-dashed border-accent-orange/40 rounded-2xl p-10 text-center" data-testid="intel-no-product">
+          <motion.div animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 2.4 }}
+            className="w-14 h-14 rounded-2xl bg-accent-orange/10 border border-accent-orange/25 grid place-items-center mx-auto mb-4">
+            <Building2 className="w-6 h-6 text-accent-orange" />
+          </motion.div>
+          <div className="font-display text-lg text-white">Comece definindo o produto</div>
+          <p className="text-xs text-neutral-400 mt-1.5 max-w-md mx-auto">
+            Cada empreendimento tem o seu funil, o seu pool de arquivos e os seus insights — misturar produtos distorce
+            toda a leitura. Crie o primeiro produto acima e a plataforma passa a trabalhar dentro dele.
+          </p>
+        </div>
+      )}
+
       {/* Menu em formato de funil + módulos fora do funil */}
+      {productId && (
       <div className="grid lg:grid-cols-[minmax(0,420px)_1fr] gap-5 items-start">
         <div className="space-y-3">
           <button onClick={() => setTab("geral")} data-testid="inteligencia-tab-geral"
@@ -282,7 +304,7 @@ export default function Inteligencia() {
                   <div className="flex flex-wrap gap-1.5">
                     {CONNECTORS[tab].map((c) => (
                       <span key={c} className="text-[11px] px-2.5 py-1 rounded-full border border-white/12 text-neutral-300 bg-white/[0.03]">
-                        {c} <span className="text-neutral-600">· planilha</span>
+                        {c} <span className="text-neutral-600">· planilha ou PDF</span>
                       </span>
                     ))}
                   </div>
@@ -294,6 +316,7 @@ export default function Inteligencia() {
       )}
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -337,6 +360,7 @@ function OverviewPanel({ overview, loading, onGoTo }) {
                 <div className={`font-display text-2xl sm:text-3xl font-black tracking-tight mt-1 ${tone.text}`} title={fmtFull(k.value, k.format)}>
                   {fmt(k.value, k.format)}
                 </div>
+                {k.hint && <div className="text-[10px] text-neutral-500 mt-1 leading-snug">{k.hint}</div>}
               </div>
             );
           })}

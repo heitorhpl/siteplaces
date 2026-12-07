@@ -56,6 +56,7 @@ import TranslateAll from "./pages/TranslateAll";
 import GeoAnalytics from "./pages/GeoAnalytics";
 import LeadsRepository from "./pages/LeadsRepository";
 import IntelUpload from "./pages/IntelUpload";
+import PublicationsEditor from "./pages/PublicationsEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -103,6 +104,7 @@ export default function AdminApp() {
           <Route path="timeline-38" element={<Timeline38Editor />} />
           <Route path="clients-auth" element={<ClientsAuthEditor />} />
           <Route path="intel-upload" element={<IntelUpload />} />
+          <Route path="publications" element={<PublicationsEditor />} />
           <Route path="client-products" element={<ClientProductsEditor />} />
           <Route path="client-campaigns" element={<ClientCampaignsEditor />} />
           <Route path="client-documents" element={<ClientDocumentsEditor />} />

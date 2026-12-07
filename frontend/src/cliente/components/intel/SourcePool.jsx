@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
   UploadCloud, FileSpreadsheet, Download, Trash2, Loader2, Table2,
-  CheckCircle2, CircleSlash, Lightbulb, X, FileDown, Database,
+  CheckCircle2, CircleSlash, Lightbulb, X, FileDown, Database, FileText,
 } from "lucide-react";
 import { clientApi, CLIENT_API_BASE } from "../../lib/api";
 
@@ -27,9 +27,9 @@ export default function SourcePool({ module, label, sources, loading, onChanged,
   }, [guideOpen]);
 
   const upload = useCallback(async (files) => {
-    const list = Array.from(files).filter((f) => /\.(xlsx|xls|csv|txt)$/i.test(f.name));
+    const list = Array.from(files).filter((f) => /\.(xlsx|xls|csv|txt|pdf)$/i.test(f.name));
     const rejected = Array.from(files).length - list.length;
-    if (rejected) toast.error(`${rejected} arquivo(s) ignorado(s): aceito apenas .xlsx, .xls ou .csv`);
+    if (rejected) toast.error(`${rejected} arquivo(s) ignorado(s): aceito apenas .xlsx, .xls, .csv ou .pdf`);
     if (!list.length) return;
     setUploading(list.map((f) => f.name));
     for (const f of list) {
@@ -37,7 +37,9 @@ export default function SourcePool({ module, label, sources, loading, onChanged,
       fd.append("file", f);
       try {
         const { data } = await clientApi.post(`/intel/${module}/upload`, fd, { headers: { "Content-Type": "multipart/form-data" } });
-        toast.success(`${f.name} · ${data.rows.toLocaleString("pt-BR")} linhas lidas`);
+        toast.success(data.kind === "pdf"
+          ? `${f.name} · documento lido (${(data.chars || 0).toLocaleString("pt-BR")} caracteres)`
+          : `${f.name} · ${data.rows.toLocaleString("pt-BR")} linhas lidas`);
       } catch (e) {
         toast.error(e?.response?.data?.detail || `Falha ao ler ${f.name}`);
       }
@@ -102,12 +104,14 @@ export default function SourcePool({ module, label, sources, loading, onChanged,
         className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-300 ${
           dragging ? "border-accent-orange bg-accent-orange/10 scale-[1.01]" : "border-white/15 bg-white/[0.02] hover:border-accent-orange/60 hover:bg-accent-orange/[0.03]"
         }`}>
-        <input ref={inputRef} type="file" multiple accept=".xlsx,.xls,.csv,.txt" className="hidden"
+        <input ref={inputRef} type="file" multiple accept=".xlsx,.xls,.csv,.txt,.pdf" className="hidden"
           data-testid="input-file-planilhas"
           onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
         <UploadCloud className={`w-8 h-8 mx-auto mb-2 ${dragging ? "text-accent-orange" : "text-neutral-500"}`} />
-        <div className="font-display text-base text-white">Arraste planilhas aqui</div>
-        <div className="text-xs text-neutral-400 mt-1">.xlsx · .xls · .csv — até 25MB por arquivo. Pode soltar vários de uma vez.</div>
+        <div className="font-display text-base text-white">Arraste planilhas ou PDFs aqui</div>
+        <div className="text-xs text-neutral-400 mt-1">
+          .xlsx · .xls · .csv viram dashboard · .pdf entra como documento de apoio que a IA lê junto — até 25MB por arquivo.
+        </div>
       </div>
 
       <AnimatePresence>
@@ -131,13 +135,21 @@ export default function SourcePool({ module, label, sources, loading, onChanged,
                 className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${s.active ? "bg-emerald-500" : "bg-neutral-700"}`}>
                 <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${s.active ? "left-4" : "left-0.5"}`} />
               </button>
-              <FileSpreadsheet className={`w-4 h-4 shrink-0 ${s.active ? "text-accent-yellow" : "text-neutral-500"}`} />
+              {s.kind === "pdf"
+                ? <FileText className={`w-4 h-4 shrink-0 ${s.active ? "text-cyan-400" : "text-neutral-500"}`} />
+                : <FileSpreadsheet className={`w-4 h-4 shrink-0 ${s.active ? "text-accent-yellow" : "text-neutral-500"}`} />}
               <div className="min-w-0 flex-1">
                 <div className="text-sm text-white truncate">{s.filename}</div>
                 <div className="text-[10px] font-mono text-neutral-500 flex flex-wrap gap-x-2">
-                  <span>{(s.rows || 0).toLocaleString("pt-BR")} linhas</span>
-                  <span>·</span>
-                  <span>{(s.columns || []).length} colunas</span>
+                  {s.kind === "pdf" ? (
+                    <><span className="text-cyan-400">documento · lido pela IA</span><span>·</span><span>{(s.chars || 0).toLocaleString("pt-BR")} caracteres</span></>
+                  ) : (
+                    <>
+                      <span>{(s.rows || 0).toLocaleString("pt-BR")} linhas</span>
+                      <span>·</span>
+                      <span>{(s.columns || []).length} colunas</span>
+                    </>
+                  )}
                   <span>·</span>
                   <span>{Math.max(1, Math.round((s.size || 0) / 1024)).toLocaleString("pt-BR")} KB</span>
                   {s.uploaded_by?.startsWith("places:") && <><span>·</span><span className="text-accent-orange">enviado pela Places</span></>}

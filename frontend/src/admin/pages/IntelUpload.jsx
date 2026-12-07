@@ -9,16 +9,20 @@ import { api } from "../lib/api";
  * /cliente/inteligencia, marcado como "enviado pela Places".
  */
 const MODULES = [
+  { id: "audiencia", label: "Audiência geral" },
+  { id: "contatos", label: "Contatos gerais" },
+  { id: "leads", label: "Leads no CRM" },
+  { id: "visitas", label: "Visitas agendadas" },
   { id: "compradores", label: "Compradores" },
   { id: "sustentacao", label: "Sustentação" },
-  { id: "leads", label: "Leads" },
-  { id: "visitas", label: "Visitas" },
   { id: "pesquisas", label: "Pesquisas externas" },
 ];
 
 export default function IntelUpload() {
   const [clients, setClients] = useState([]);
   const [clientId, setClientId] = useState("");
+  const [products, setProducts] = useState([]);
+  const [productId, setProductId] = useState("");
   const [module, setModule] = useState("compradores");
   const [sources, setSources] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -37,19 +41,27 @@ export default function IntelUpload() {
   const loadSources = (cid) => {
     if (!cid) return;
     api.get(`/admin/intel/${cid}/sources`).then(({ data }) => setSources(data || [])).catch(() => setSources([]));
+    api.get(`/admin/intel/${cid}/products`).then(({ data }) => {
+      setProducts(data || []);
+      setProductId((data || [])[0]?.id || "");
+    }).catch(() => { setProducts([]); setProductId(""); });
   };
 
   useEffect(() => { loadSources(clientId); }, [clientId]);
 
   const upload = async (files) => {
     if (!clientId) return toast.error("Escolha o cliente primeiro.");
+    if (!productId) return toast.error("Este cliente ainda não tem produto cadastrado — ele precisa criar um na área dele.");
     setBusy(true);
     for (const f of Array.from(files)) {
       const fd = new FormData();
       fd.append("file", f);
+      fd.append("product_id", productId);
       try {
         const { data } = await api.post(`/admin/intel/${clientId}/${module}/upload`, fd, { headers: { "Content-Type": "multipart/form-data" } });
-        toast.success(`${f.name} · ${data.rows} linhas enviadas para ${module}`);
+        toast.success(data.kind === "pdf"
+          ? `${f.name} · documento anexado em ${module}`
+          : `${f.name} · ${data.rows} linhas enviadas para ${module}`);
       } catch (e) {
         toast.error(e?.response?.data?.detail || `Falha ao enviar ${f.name}`);
       }
@@ -69,7 +81,7 @@ export default function IntelUpload() {
         <code className="mx-1">/cliente/inteligencia</code> marcado como “enviado pela Places”, já alimentando o dashboard e os insights.
       </p>
 
-      <div className="grid md:grid-cols-2 gap-4 mb-5">
+      <div className="grid md:grid-cols-3 gap-4 mb-5">
         <div>
           <label className="text-xs text-neutral-500">Cliente</label>
           <select value={clientId} onChange={(e) => setClientId(e.target.value)} data-testid="intel-client-select"
@@ -78,7 +90,15 @@ export default function IntelUpload() {
           </select>
         </div>
         <div>
-          <label className="text-xs text-neutral-500">Módulo</label>
+          <label className="text-xs text-neutral-500">Produto</label>
+          <select value={productId} onChange={(e) => setProductId(e.target.value)} data-testid="intel-product-select"
+            className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {!products.length && <option value="">Cliente sem produto cadastrado</option>}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs text-neutral-500">Módulo (etapa do funil)</label>
           <select value={module} onChange={(e) => setModule(e.target.value)} data-testid="intel-module-select"
             className="w-full border border-black/15 px-3 py-2 rounded text-sm">
             {MODULES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
@@ -93,11 +113,11 @@ export default function IntelUpload() {
         onClick={() => inputRef.current?.click()}
         data-testid="intel-admin-dropzone"
         className={`rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition-all ${dragging ? "border-accent-orange bg-accent-orange/5" : "border-black/15 hover:border-accent-orange/60"}`}>
-        <input ref={inputRef} type="file" multiple accept=".xlsx,.xls,.csv" className="hidden"
+        <input ref={inputRef} type="file" multiple accept=".xlsx,.xls,.csv,.pdf" className="hidden"
           onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
         {busy ? <Loader2 className="w-7 h-7 mx-auto text-accent-orange animate-spin" /> : <UploadCloud className="w-7 h-7 mx-auto text-neutral-400" />}
-        <div className="font-display text-base mt-2">Arraste a planilha aqui</div>
-        <div className="text-xs text-neutral-500">.xlsx · .xls · .csv — até 25MB</div>
+        <div className="font-display text-base mt-2">Arraste a planilha ou o PDF aqui</div>
+        <div className="text-xs text-neutral-500">.xlsx · .xls · .csv · .pdf — até 25MB</div>
       </div>
 
       <div className="mt-6">

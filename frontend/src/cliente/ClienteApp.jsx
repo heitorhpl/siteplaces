@@ -8,6 +8,8 @@ import ClientLayout from "./Layout";
 import Dashboard from "./pages/Dashboard";
 import Inteligencia from "./pages/Inteligencia";
 import LeituraPesquisa from "./pages/LeituraPesquisa";
+import Tendencias from "./pages/Tendencias";
+import Publicacoes from "./pages/Publicacoes";
 import Projetos from "./pages/Projetos";
 import Documentos from "./pages/Documentos";
 import Financeiro from "./pages/Financeiro";
@@ -35,6 +37,8 @@ export default function ClienteApp() {
           <Route index element={<Dashboard />} />
           <Route path="inteligencia" element={<Inteligencia />} />
           <Route path="leitura-pesquisa" element={<LeituraPesquisa />} />
+          <Route path="tendencias" element={<Tendencias />} />
+          <Route path="publicacoes" element={<Publicacoes />} />
           <Route path="projetos" element={<Projetos />} />
           <Route path="documentos" element={<Documentos />} />
           <Route path="financeiro" element={<Financeiro />} />

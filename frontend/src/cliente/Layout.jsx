@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { NavLink, Outlet, Navigate, Link, useLocation } from "react-router-dom";
+import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import {
   LayoutDashboard, FolderKanban, FileText, TrendingUp, GitBranch, Send,
   MessageCircleQuestion, Building2, LogOut, Menu, X, Bell, ExternalLink,
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
+  Compass, BookOpen,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -31,6 +33,8 @@ const NAV_GROUPS = [
     items: [
       { to: "/cliente/inteligencia", label: "Funil & Dashboards", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
       { to: "/cliente/leitura-pesquisa", label: "Leitura de Pesquisa", icon: ScanSearch, testid: "cliente-nav-leitura-pesquisa" },
+      { to: "/cliente/tendencias", label: "Tendências WGSN", icon: Compass, testid: "cliente-nav-tendencias" },
+      { to: "/cliente/publicacoes", label: "Publicações Exclusivas", icon: BookOpen, badge: "publications", testid: "cliente-nav-publicacoes" },
     ],
   },
   {
@@ -64,16 +68,41 @@ export default function ClientLayout() {
   const [features, setFeatures] = useState({});
   const [pendingNps, setPendingNps] = useState([]);
   const [npsOpen, setNpsOpen] = useState(false);
+  const [unreadPubs, setUnreadPubs] = useState(0);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   const loadNps = () => clientApi.get("/nps").then(({ data }) => setPendingNps((data || []).filter((n) => !n.responded && n.status !== "closed"))).catch(() => {});
+  const loadPubs = () => clientApi.get("/publications/unread").then(({ data }) => { setUnreadPubs(data?.unread || 0); return data; }).catch(() => null);
 
   useEffect(() => {
     if (user) {
       clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
       loadNps();
+      // Aviso de publicação nova no login — uma vez por sessão.
+      loadPubs().then((data) => {
+        if (!data?.unread || sessionStorage.getItem("places_pub_notified")) return;
+        sessionStorage.setItem("places_pub_notified", "1");
+        toast(`${data.unread} publicação exclusiva nova`, {
+          description: data.latest?.title || "Material novo da Places disponível para você.",
+          duration: 9000,
+          action: { label: "Ver agora", onClick: () => navigate("/cliente/publicacoes") },
+        });
+      });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // A página de publicações avisa quando o cliente abre um PDF.
+  useEffect(() => {
+    const onRead = () => loadPubs();
+    window.addEventListener("places:publications-read", onRead);
+    return () => window.removeEventListener("places:publications-read", onRead);
+  }, []);
+
+  useEffect(() => {
+    if (pathname.endsWith("/publicacoes")) loadPubs();
+  }, [pathname]);
 
   // Itens com `key` dependem do feature flag do cliente; grupo vazio some.
   const GROUPS = NAV_GROUPS
@@ -103,7 +132,13 @@ export default function ClientLayout() {
                   data-testid={n.testid}
                   className={({ isActive }) => `flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg transition ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
                 >
-                  <n.icon className="w-4 h-4" /> {n.label}
+                  <n.icon className="w-4 h-4" /> <span className="flex-1">{n.label}</span>
+                  {n.badge === "publications" && unreadPubs > 0 && (
+                    <span data-testid="nav-badge-publicacoes"
+                      className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
+                      {unreadPubs}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -183,7 +218,10 @@ export default function ClientLayout() {
                   {g.items.map((n) => (
                     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)}
                       className={({ isActive }) => `flex items-center gap-2.5 px-3 py-3 text-sm rounded-lg ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
-                      <n.icon className="w-4 h-4" /> {n.label}
+                      <n.icon className="w-4 h-4" /> <span className="flex-1">{n.label}</span>
+                      {n.badge === "publications" && unreadPubs > 0 && (
+                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">{unreadPubs}</span>
+                      )}
                     </NavLink>
                   ))}
                 </div>

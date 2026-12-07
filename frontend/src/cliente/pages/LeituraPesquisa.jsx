@@ -10,6 +10,8 @@ import {
   AlertTriangle, HelpCircle, Target, ScanSearch, Quote, ShieldAlert, FileDown,
 } from "lucide-react";
 import { clientApi } from "../lib/api";
+import { useProducts } from "../lib/products";
+import ProductSwitcher from "../components/intel/ProductSwitcher";
 import { CHART_COLORS } from "../components/intel/format";
 import { buildResearchPdf } from "../components/intel/researchPdf";
 
@@ -20,6 +22,7 @@ import { buildResearchPdf } from "../components/intel/researchPdf";
  * riscos subestimados e as perguntas que ficaram sem resposta.
  */
 export default function LeituraPesquisa() {
+  const { products, productId, select, loading: loadingProducts, reload: reloadProducts } = useProducts();
   const [docs, setDocs] = useState([]);
   const [sources, setSources] = useState([]);
   const [source, setSource] = useState("brain");
@@ -45,9 +48,10 @@ export default function LeituraPesquisa() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (productId) load(); }, [load, productId]);
 
   const upload = async (files) => {
+    if (!productId) return toast.error("Crie ou escolha o produto antes de enviar a pesquisa.");
     const pdfs = Array.from(files).filter((f) => /\.pdf$/i.test(f.name));
     if (!pdfs.length) return toast.error("Envie o PDF da pesquisa.");
     for (const f of pdfs) {
@@ -112,19 +116,28 @@ export default function LeituraPesquisa() {
         </p>
       </header>
 
+      <ProductSwitcher products={products} productId={productId} onSelect={select}
+        onChanged={reloadProducts} loading={loadingProducts} />
+
       <section className="border border-white/10 rounded-2xl bg-[#121212] p-5" data-testid="research-upload">
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-400">Origem da pesquisa</span>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <span className="text-[10px] uppercase tracking-widest font-semibold text-neutral-400 w-full sm:w-auto">Origem da pesquisa</span>
           {sources.map((s) => (
             <button key={s.id} onClick={() => setSource(s.id)} title={s.hint}
               data-testid={`research-source-${s.id}`}
-              className={`text-[11px] font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+              className={`text-[11px] font-semibold px-3 py-1.5 rounded-full border transition-colors text-left ${
                 source === s.id ? "bg-accent-orange text-black border-accent-orange" : "border-white/15 text-neutral-300 hover:border-white/40"
               }`}>
               {s.label}
+              {s.method && <span className={`block text-[9px] font-normal ${source === s.id ? "text-black/70" : "text-neutral-500"}`}>{s.method}</span>}
             </button>
           ))}
         </div>
+        {sources.find((s) => s.id === source)?.hint && (
+          <p className="text-[11px] text-neutral-500 mb-3 leading-relaxed" data-testid="research-source-hint">
+            {sources.find((s) => s.id === source).hint}
+          </p>
+        )}
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
