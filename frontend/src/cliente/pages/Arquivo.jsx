@@ -63,8 +63,10 @@ export default function Arquivo() {
             <div className="font-display text-lg leading-tight text-neutral-300">{p.name}</div>
             <div className="text-[11px] text-neutral-500 mt-2 flex items-start gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              Pasta ainda não vinculada. Cole o link compartilhado na{" "}
-              <Link to="/cliente/produtos" className="text-accent-yellow underline">ficha do produto</Link>.
+              <span>
+                Pasta ainda não vinculada. Cole o link compartilhado na{" "}
+                <Link to="/cliente/produtos" className="text-accent-yellow underline">ficha do produto</Link>.
+              </span>
             </div>
           </div>
         ))}

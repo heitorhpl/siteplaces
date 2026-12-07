@@ -144,7 +144,7 @@ export default function Produtos() {
                     <span className="text-[10px] font-mono text-neutral-500">ficha {filled(p)}% completa</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 w-full sm:w-auto justify-end border-t border-white/5 sm:border-0 pt-2 sm:pt-0">
                   {p.drive_folder_url && (
                     <a href={p.drive_folder_url} target="_blank" rel="noopener noreferrer" title="Abrir pasta no Drive"
                       data-testid={`produto-drive-${p.id}`} className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5">
@@ -156,7 +156,7 @@ export default function Produtos() {
                     className="p-2 rounded-lg text-neutral-400 hover:text-accent-orange hover:bg-white/5">
                     {(p.status || "Ativo") === "Ativo" ? <CircleSlash className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
                   </button>
-                  <button onClick={() => setEditing({ ...p })} data-testid={`produto-editar-${p.id}`}
+                  <button onClick={() => setEditing({ status: "Ativo", ...p })} data-testid={`produto-editar-${p.id}`}
                     className="p-2 rounded-lg text-neutral-400 hover:text-accent-yellow hover:bg-white/5"><Pencil className="w-4 h-4" /></button>
                   <button onClick={() => remove(p)} data-testid={`produto-remover-${p.id}`}
                     className="p-2 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-white/5"><Trash2 className="w-4 h-4" /></button>

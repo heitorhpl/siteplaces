@@ -111,6 +111,9 @@ export default function ClientDashboard() {
             {user?.name || user?.company || user?.email}<span className="text-accent-orange">.</span>
           </h1>
           <div className="mt-2 text-sm text-neutral-400 flex flex-wrap gap-x-6 gap-y-1">
+            {(user?.company || stats?.user_summary?.company) && (
+              <span data-testid="dashboard-empresa">Empresa: <b className="text-white">{user?.company || stats.user_summary.company}</b></span>
+            )}
             {stats?.user_summary?.responsible_am && <span>Atendimento: <b className="text-white">{stats.user_summary.responsible_am}</b></span>}
             {stats?.user_summary?.client_since && <span>Cliente desde: <b className="text-white">{new Date(stats.user_summary.client_since).toLocaleDateString("pt-BR")}</b></span>}
             {avgNps != null && <span>NPS Médio: <b className="text-accent-yellow">{avgNps}</b></span>}

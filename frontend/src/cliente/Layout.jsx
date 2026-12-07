@@ -12,7 +12,6 @@ import {
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
 import HectorBot from "./components/HectorBot";
-import DemandModal from "./components/DemandModal";
 import NPSModal from "./components/NPSModal";
 
 // Menu agrupado em 5 categorias: Conta (relação com a agência), Inteligência
@@ -74,7 +73,6 @@ const NAV_GROUPS = [
 export default function ClientLayout() {
   const { user, loading, logout } = useClientAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [demandOpen, setDemandOpen] = useState(false);
   const [hectorOpen, setHectorOpen] = useState(false);
   const [features, setFeatures] = useState({});
   const [pendingNps, setPendingNps] = useState([]);
@@ -154,13 +152,13 @@ export default function ClientLayout() {
               ))}
             </div>
           ))}
-          <button
-            onClick={() => setDemandOpen(true)}
+          <Link
+            to="/cliente/demandar/peca"
             data-testid="cliente-nav-demandar"
             className="mt-4 w-full flex items-center justify-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-3 py-3.5 rounded-full text-sm transition-all shadow-2xl shadow-accent-orange/40 hover:scale-[1.02]"
           >
             <Send className="w-4 h-4" /> DEMANDAR
-          </button>
+          </Link>
 
           {hasPendingNps && (
             <motion.button
@@ -190,7 +188,8 @@ export default function ClientLayout() {
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <div className="truncate text-xs font-semibold">{user.company || user.name || user.email}</div>
+              <div className="truncate text-xs font-semibold" data-testid="sidebar-user-name">{user.name || user.email}</div>
+              {user.company && <div className="text-[10px] text-accent-yellow truncate" data-testid="sidebar-user-company">{user.company}</div>}
               <div className="text-[10px] text-neutral-500 truncate">{user.email}</div>
             </div>
           </div>
@@ -211,7 +210,7 @@ export default function ClientLayout() {
               NPS
             </motion.button>
           )}
-          <button onClick={() => setDemandOpen(true)} className="bg-accent-orange text-black font-bold text-[11px] px-3 py-1.5 rounded-full">DEMANDAR</button>
+          <Link to="/cliente/demandar/peca" className="bg-accent-orange text-black font-bold text-[11px] px-3 py-1.5 rounded-full">DEMANDAR</Link>
         </div>
       </header>
 
@@ -250,14 +249,6 @@ export default function ClientLayout() {
         <Outlet />
       </main>
 
-      {/* Floating DEMANDAR button (always visible on all sizes) */}
-      <button
-        onClick={() => setDemandOpen(true)}
-        data-testid="floating-demandar"
-        className="fixed bottom-6 left-6 z-50 flex items-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-5 py-3 rounded-full text-sm transition-all shadow-2xl hover:scale-105"
-      >
-        <Send className="w-4 h-4" /> DEMANDAR
-      </button>
 
       {/* Floating Hector button */}
       <button
@@ -274,7 +265,6 @@ export default function ClientLayout() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {demandOpen && <DemandModal onClose={() => setDemandOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>

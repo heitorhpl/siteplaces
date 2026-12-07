@@ -10,8 +10,14 @@ const STATUS_META = {
   cancelled: { label: "Cancelada", color: "text-neutral-500", bg: "bg-neutral-500/10", border: "border-neutral-500/30" },
 };
 
+const KIND_LABEL = {
+  peca: "Peça", reuniao: "Reunião", estrategia: "Estratégia", midia: "Mídia",
+  branding: "Branding/Conceito", cotacao: "Cotação (Produção)", feedback: "Feedback", reclamacao: "Reclamação",
+};
+
 export default function Demandas() {
   const [demands, setDemands] = useState([]);
+  const [products, setProducts] = useState([]);
   const [tab, setTab] = useState("all");
 
   const load = () => {
@@ -22,13 +28,14 @@ export default function Demandas() {
   };
 
   useEffect(() => { load(); }, [tab]);
+  useEffect(() => { clientApi.get("/intel/products").then(({ data }) => setProducts(data || [])).catch(() => {}); }, []);
 
   return (
     <div className="space-y-6" data-testid="cliente-demandas-page">
       <div>
         <div className="text-xs uppercase tracking-widest text-accent-orange mb-1">Demandas</div>
         <h1 className="font-display text-3xl md:text-4xl">Suas solicitações</h1>
-        <p className="text-sm text-neutral-400 mt-2">Todas as demandas enviadas via botão DEMANDAR — em andamento e entregues.</p>
+        <p className="text-sm text-neutral-400 mt-2">Tudo que você pediu à Places — peças, reuniões, estratégia, mídia, cotações, feedbacks e reclamações.</p>
       </div>
 
       <div className="flex gap-2" data-testid="demandas-tabs">
@@ -55,7 +62,16 @@ export default function Demandas() {
                     <CircleDot className={`w-4 h-4 ${meta.color}`} />
                     <span className={`text-[10px] uppercase tracking-widest font-bold ${meta.color}`}>{meta.label}</span>
                   </div>
-                  <div className="font-display text-xl">{d.piece_type} <span className="text-neutral-500 text-sm font-sans">· {d.department} / {d.work_front}</span></div>
+                  <div className="font-display text-xl">
+                    {d.kind && <span className="text-accent-yellow">{KIND_LABEL[d.kind] || d.kind} · </span>}
+                    {d.piece_type}
+                    <span className="text-neutral-500 text-sm font-sans"> · {d.department} / {d.work_front}</span>
+                  </div>
+                  {d.product_id && (
+                    <div className="text-[11px] text-neutral-500 mt-0.5">
+                      Produto: <b className="text-neutral-300">{products.find((p) => p.id === d.product_id)?.name || "—"}</b>
+                    </div>
+                  )}
                   {d.objectives && <div className="mt-2 text-sm text-neutral-300">🎯 {d.objectives}</div>}
                   {d.description && <div className="mt-1 text-sm text-neutral-400 line-clamp-2">{d.description}</div>}
                 </div>
@@ -65,16 +81,20 @@ export default function Demandas() {
                   {d.clickup_task_url && <a href={d.clickup_task_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-orange hover:underline"><ExternalLink className="w-3 h-3" /> ClickUp</a>}
                 </div>
               </div>
-              {(d.budget || d.formats) && (
-                <div className="mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+              {(d.budget || d.formats || Object.keys(d.custom_fields || {}).length > 0) && (
+                <div className="mt-3 pt-3 border-t border-white/5 grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]"
+                  data-testid={`demanda-detalhes-${d.id}`}>
                   {d.formats && <span className="text-neutral-500">Formatos: <b className="text-white">{d.formats}</b></span>}
                   {d.budget && <span className="text-neutral-500">Budget: <b className="text-white">{d.budget}</b></span>}
+                  {Object.entries(d.custom_fields || {}).map(([k, v]) => (
+                    <span key={k} className="text-neutral-500">{k}: <b className="text-white">{v}</b></span>
+                  ))}
                 </div>
               )}
             </div>
           );
         })}
-        {demands.length === 0 && <div className="text-sm text-neutral-500 border border-dashed border-white/10 rounded-xl p-10 text-center">Nenhuma demanda no filtro atual. Use o botão <b className="text-accent-orange">DEMANDAR</b> na lateral para começar.</div>}
+        {demands.length === 0 && <div className="text-sm text-neutral-500 border border-dashed border-white/10 rounded-xl p-10 text-center">Nenhuma demanda no filtro atual. Use a categoria <b className="text-accent-orange">Demandar</b> no menu para fazer um pedido.</div>}
       </div>
     </div>
   );

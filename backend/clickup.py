@@ -118,7 +118,7 @@ def _report(tasks: List[Dict[str, Any]]) -> Dict[str, Any]:
             {"label": "Na fila", "value": len(pendentes), "format": "int", "icon": "database", "tone": "cyan",
              "hint": f"{round(100 * len(pendentes) / total, 1)}% aguardando início".replace(".", ",")},
             {"label": "Frentes acionadas", "value": len(by_front), "format": "int", "icon": "megaphone", "tone": "orange",
-             "hint": " · ".join(sorted(by_front)[:4]) or None},
+             "hint": " · ".join(sorted(by_front)) or None},
         ],
         "by_front": [
             {"name": front, "value": sum(v.values()), "entregue": v["entregue"], "em_andamento": v["em_andamento"],

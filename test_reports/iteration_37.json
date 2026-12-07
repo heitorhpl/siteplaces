@@ -1,0 +1,54 @@
+{
+  "summary": "Frontend-only Playwright E2E of the new Área do Cliente features (desktop 1920x1000 + mobile 390x844). PASS: sidebar categories Conta/Demandar/Inteligência/Projetos/Mercado (no Avaliação); Demandar's 8 items in requested order + Minhas Demandas; Demandar Peça with select/multiselect fields, required-field validation toast, submit -> demandar-sucesso -> appears in Minhas Demandas (custom_fields persisted correctly in DB); all 8 forms have distinct fields (Reunião: pauta/formato/duração/participantes; Mídia: canais/verba/praça; Reclamação: motivo/gravidade/providência); Produtos tabs Ativos/Inativos + % bar + Novo produto; ficha with 6 sections (38 fields: 14 select, 11 multiselect, 6 creatable, 6 text, 1 textarea); save works and % rose 21%->26%; inactivate -> moves to Inativos -> reactivate; Arquivo: Drive card opens folder in new tab, sem-pasta card shows hint; Relatório: clickup-status demo notice, KPIs number+%, 6 fronts bars, Já entregue/Em produção lists, PDF download (24.9KB, valid %PDF); Acompanhamento ClickUp block (8 tasks) + link to report; Inteligência no 'Sustentação', Talkie inside Inteligência group, product-select swaps content; mobile drawer shows all categories and Demandar items navigate. Found & fixed 2 frontend bugs (MultiSelect outside-click didn't close; Arquivo hint text broken layout). Found 3 issues for main agent (fields cannot be cleared, legacy values not in option lists, status select empty).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/client/intel/products/{id}", "issue": "products.py _clean() skips values in (None, \"\") so a user can NEVER clear a select/text field in the ficha (set to '— selecione —' and save -> old value persists; % unchanged). Should $unset/set empty when key is present in payload."},
+      {"endpoint": "GET /api/client/deliveries/report", "issue": "KPI 'Frentes acionadas' = 6 but hint lists only 4 fronts (Branding · Conteúdo · Inteligência · Mídia) — Produção and Site/LP missing (looks like a [:4] slice). Show all or '+2'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Field.jsx MultiSelect", "issue": "FIXED: clicking outside the open list did not close it because the overlay sits inside a <label>; label activation re-clicked the trigger and reopened it. Added e.preventDefault() on overlay click. Verified closed after fix.", "selector": "[data-testid=demandar-campo-formatos]", "priority": "MEDIUM"},
+      {"component": "Arquivo.jsx sem-pasta card", "issue": "FIXED: hint text and 'ficha do produto' link rendered as separate flex columns with an orphan '.'; wrapped in <span>.", "selector": "[data-testid^=arquivo-produto-sem-pasta-]", "priority": "LOW"},
+      {"component": "Produtos ficha (produto-ficha)", "issue": "Legacy values not in option lists render as empty: Serena has type 'Vertical Alto Padrão' (shown in card) but 'Tipo de produto' select shows '— selecione —' since option list has no such value. Same risk for any pre-existing value. Either migrate data or render unknown current value as an extra option.", "selector": "[data-testid=ficha-campo-type]", "priority": "MEDIUM"},
+      {"component": "Produtos ficha", "issue": "'Situação' (status) select shows '— selecione —' for products without explicit status, although list treats them as Ativo. Default to 'Ativo' when opening the ficha (sheet already declares default: 'Ativo').", "selector": "[data-testid=ficha-campo-status]", "priority": "LOW"},
+      {"component": "Demandar required validation", "issue": "Required check uses !form[key]; an emptied multiselect ([]) would pass as filled. Currently no required multiselect, but fragile.", "selector": "[data-testid=demandar-enviar]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Minhas Demandas", "issue": "Demand cards show only piece_type + description; the selected custom_fields (formatos, canais, urgência, etc.) and product are not displayed to the client, though saved in DB.", "affected_selectors": ["[data-testid=cliente-nav-demandas]"]}
+    ],
+    "design_issues": [
+      {"screen": "Layout (desktop)", "issues": ["Floating 'DEMANDAR' pill (floating-demandar) fixed at bottom-left overlaps the sidebar footer (client name/email and Sair button)."]},
+      {"screen": "Layout (mobile)", "issues": ["Floating DEMANDAR pill sits above the open mobile drawer covering 'Minhas Demandas' item and overlaps page content; header already has a DEMANDAR button (duplicate)."]},
+      {"screen": "Produtos (mobile 390)", "issues": ["4 action icons squeeze card content: name wraps, meta line breaks oddly, progress bar nearly invisible (Serena ~21%). Move actions below or into a menu on mobile."]},
+      {"screen": "Demandar success", "issues": ["Title reads '<Demandar Peça> registrada' (e.g. 'Demandar Reunião registrada') — awkward pt-BR; prefer 'Pedido de peça registrado'."]},
+      {"screen": "Demandar / ficha date fields", "issues": ["Field.jsx uses native <input type=date> (mm/dd/yyyy, browser picker) instead of shadcn Calendar; shows US format in pt-BR app."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Allow clearing fields in PATCH /intel/products/{id} (products.py _clean drops empty values)",
+    "Ficha: render current value even if not in options (type 'Vertical Alto Padrão') and default status to 'Ativo'",
+    "Fix floating DEMANDAR pill overlapping sidebar footer (desktop) and mobile drawer",
+    "Relatório KPI 'Frentes acionadas' hint should list all 6 fronts",
+    "Optional: show custom_fields in Minhas Demandas; improve Produtos card on mobile; replace native date input with shadcn calendar; better success title wording",
+    "frontend/.env line 'ENABLE_HEALTH_CHECK=falseREACT_APP_PUBLIC_SITE_URL=...' is missing a newline — REACT_APP_PUBLIC_SITE_URL is not actually defined (value merges into ENABLE_HEALTH_CHECK)"
+  ],
+  "critical_code_review_comments": [
+    "Produtos.jsx toggleStatus/remove have no try/catch — API failure gives unhandled rejection and no toast",
+    "Produtos.jsx save() PATCHes the whole product object (id, created_at, counts); backend filters by ALLOWED_FIELDS so OK, but send only sheet keys",
+    "Demandar.jsx: unknown kind in URL shows the loading skeleton forever (no 'tipo não encontrado' state)",
+    "frontend/.env missing newline between ENABLE_HEALTH_CHECK and REACT_APP_PUBLIC_SITE_URL"
+  ],
+  "updated_files": [
+    "/app/frontend/src/cliente/components/Field.jsx",
+    "/app/frontend/src/cliente/pages/Arquivo.jsx"
+  ],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "92% (all 14 requested flows pass; 2 bugs fixed, 3 functional issues reported)"},
+  "seed_data_creation": "Created 1 TEST_ demand (dem_baf72c6ef52e) — deleted by id. Edited Serena (prod_1943bf2c8d97) type/segment/status during the save test; because clearing doesn't persist, restored in Mongo by id to original (type='Vertical Alto Padrão', segment/status unset). Status toggled Inativo and back to Ativo.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Client login cliente.demo@places.com.br/Demo@2026. Products prod_12198b2bf40b (Aurora, Drive link exemplo123) and prod_1943bf2c8d97 (Serena, no link). Retest: clearing ficha fields persists, ficha shows legacy type, status default, floating DEMANDAR overlap. MultiSelect outside-click close and Arquivo hint layout were fixed and verified.",
+  "rca of the issue": "MultiSelect: Field Wrap renders <label>; fixed overlay div inside the label is non-interactive, so its click triggers label activation, which dispatches a click on the first labelable descendant (trigger button) -> setOpen(!open) reopens immediately. Fix: preventDefault on overlay click. Field clearing: products._clean() `if v in (None, \"\"): continue` drops cleared values before $set."
+}

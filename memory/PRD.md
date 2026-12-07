@@ -692,3 +692,30 @@ Reclamação procedente: a planilha tinha SETOR, CEP, ENDEREÇO e E-MAIL e nenhu
 
 ### Ajuste 07/12/2026 — produtos empilhados
 O seletor de produto deixou de ser dropdown: agora são **boxes empilhados** sempre visíveis, o selecionado com selo "em análise", e o clique troca dashboard, funil, insights e pesquisas inteiros. Editar/remover aparecem no hover de cada box.
+
+## Rodada 07/12/2026 (noite) — Demandar, Produtos, Drive e ClickUp
+
+### Categoria "Demandar" (nova, no menu do cliente)
+8 entradas na ordem de frequência real, cada uma com formulário próprio e enxuto, com o máximo de campo em lista de seleção — `backend/demands_catalog.py` (`GET /api/client/demand-types`) e `pages/Demandar.jsx` (rota `/cliente/demandar/:kind`):
+Demandar Peça · Demandar Reunião · Demandar Estratégia · Demandar Mídia · Demandar Branding/Conceito · Demandar Cotação (Produção) · Dar Feedback · Fazer Reclamação — mais "Minhas Demandas" (histórico).
+Cada tipo carrega o seu departamento e frente de trabalho; o que é escolhido vira `custom_fields` e aparece tanto no card da demanda quanto na tarefa aberta no ClickUp. `DemandCreate` passou a aceitar `kind`. A pílula flutuante DEMANDAR saiu (duplicava o menu e cobria o rodapé); os botões DEMANDAR agora levam direto a Demandar Peça.
+
+### Conta › Produtos — ficha completíssima, tudo por seleção
+`backend/product_sheet.py` define a ficha inteira (fonte única): 6 seções e 38 campos — 14 select, 11 multiselect, 6 select-criável, 6 texto, 1 textarea. Seções: Identificação · O produto · Comercial · Posicionamento · Obra e prazos · Operação com a Places. Página `pages/Produtos.jsx` com abas **Ativos / Inativos**, barra de "ficha % completa", ativar/inativar sem apagar e ficha em modal. Componente novo `components/Field.jsx` (select, multiselect com checkbox, select-criável com datalist, data, textarea) — reutilizado por Demandar e pela ficha. Valor legado fora da lista é preservado como opção extra; campo esvaziado agora é removido de verdade (`$unset`). No CMS, `ClientProductsEditor` ganhou situação, momento, pasta do Drive e lista do ClickUp.
+
+### Arquivo de Entregas = pasta do Google Drive por produto
+`pages/Arquivo.jsx` virou uma grade por produto: produto com `drive_folder_url` abre a pasta compartilhada; sem link, mostra o atalho para preencher na ficha. As pastas antigas da agência continuam listadas abaixo.
+
+### Relatório de Entregas + Acompanhamento via ClickUp
+`backend/clickup.py`: `GET /clickup/status`, `/clickup/tasks` e `/deliveries/report` (entregue + em andamento + fila, por frente e por mês, com número e percentual). Token lido de `CLICKUP_API_TOKEN` **ou** do que a Places já cadastrou no CMS (`client_integrations`), e a lista vem do `clickup_list_id` do produto. **Decisão do usuário: deixar pronto e ligar depois** — sem token, as telas mostram amostra de DEMONSTRAÇÃO explicitamente marcada (`live: false`). `pages/RelatorioEntregas.jsx` exporta o PDF (`lib/deliveriesPdf.js`, validado em 24,9KB) e `Acompanhamento` ganhou o bloco "Operação no ClickUp".
+
+### Outros ajustes desta rodada
+- "Sustentação" removido do funil (backend e frontend); "Pesquisas Talkie" migrou para a categoria Inteligência e a categoria Avaliação deixou de existir.
+- Empresa do cliente agora aparece ao lado do Atendimento na Visão Geral e abaixo do nome na barra lateral.
+- Minhas Demandas mostra tipo, produto e todos os campos escolhidos.
+
+### Validação
+Testing agent (iteration_37): fluxos aprovados em desktop e mobile — 8 formulários distintos, envio e persistência dos `custom_fields`, ficha com 6 seções salvando e % subindo, ativar/inativar, pasta do Drive abrindo, PDF do relatório válido, bloco do ClickUp e menu sem Sustentação. Os apontamentos (limpar campo, valor legado, status padrão, pílula flutuante, detalhes na demanda, hint das frentes) foram corrigidos e reconferidos.
+
+### Pendente para ligar o ClickUp de verdade
+Token da conta ClickUp da Places + `clickup_list_id` por produto. Enquanto não vier, tudo roda em demonstração marcada.

@@ -47,7 +47,7 @@ export default function Demandar() {
   const upd = useCallback((k, v) => setForm((s) => ({ ...s, [k]: v })), []);
 
   const submit = async () => {
-    const missing = (type?.fields || []).filter((f) => f.required && !form[f.key]);
+    const missing = (type?.fields || []).filter((f) => { const v = form[f.key]; return f.required && (Array.isArray(v) ? !v.length : !v); });
     if (missing.length) return toast.error(`Falta preencher: ${missing.map((m) => m.label).join(", ")}`);
     setBusy(true);
     try {
@@ -87,7 +87,8 @@ export default function Demandar() {
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
         className="border border-emerald-400/40 bg-emerald-400/[0.07] rounded-2xl p-10 text-center" data-testid="demandar-sucesso">
         <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
-        <h2 className="font-display text-2xl text-white">{type.label} registrada</h2>
+        <h2 className="font-display text-2xl text-white">Pedido registrado</h2>
+        <div className="text-xs uppercase tracking-widest text-emerald-400 mt-1">{type.label}</div>
         <p className="text-sm text-neutral-300 mt-2 max-w-md mx-auto">
           O pedido entrou na fila da Places e já aparece em Minhas Demandas, onde você acompanha o status.
         </p>

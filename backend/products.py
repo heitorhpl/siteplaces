@@ -33,14 +33,20 @@ ALLOWED_FIELDS = ("name", "developer", "type", "city", "typologies", "sizes", "v
                   "construction_pct", "delivery_period", "builder", "drive_folder_url", "clickup_list_id")
 
 
-def _clean(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _clean(payload: Dict[str, Any]) -> tuple[Dict[str, Any], List[str]]:
+    """Separa o que preencher do que limpar: campo enviado vazio significa que o
+    cliente apagou a informação, e precisa sair da ficha de verdade."""
     out: Dict[str, Any] = {}
+    unset: List[str] = []
     for k in ALLOWED_FIELDS:
+        if k not in payload:
+            continue
         v = payload.get(k)
-        if v in (None, ""):
+        if v in (None, "") or (isinstance(v, list) and not v):
+            unset.append(k)
             continue
         out[k] = v if not isinstance(v, list) else [str(x) for x in v if str(x).strip()]
-    return out
+    return out, unset
 
 
 async def ensure_default_product(db: AsyncIOMotorDatabase, client_id: str) -> Optional[str]:
@@ -110,7 +116,7 @@ def register_product_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_
 
     @router.post("/intel/products")
     async def products_create(payload: Dict, user: Dict = Depends(client_dep)):
-        data = _clean(payload)
+        data, _unset = _clean(payload)
         if not data.get("name"):
             raise HTTPException(400, "Dê um nome ao produto (ex: Residencial Jardim Europa).")
         doc = {
@@ -132,12 +138,15 @@ def register_product_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_
         prod = await db.cms_client_products.find_one({"id": product_id, "client_id": _cid(user)}, {"_id": 0})
         if not prod:
             raise HTTPException(404, "Produto não encontrado")
-        data = _clean(payload)
-        await db.cms_client_products.update_one({"id": product_id}, {"$set": {
+        data, unset = _clean(payload)
+        update: Dict[str, Any] = {"$set": {
             **data, "updated_by": user.get("email") or "cliente",
             "updated_at": datetime.now(timezone.utc).isoformat(),
-        }})
-        return {**prod, **data}
+        }}
+        if unset:
+            update["$unset"] = {k: "" for k in unset}
+        await db.cms_client_products.update_one({"id": product_id}, update)
+        return {**{k: v for k, v in prod.items() if k not in unset}, **data}
 
     @router.delete("/intel/products/{product_id}")
     async def products_delete(product_id: str, user: Dict = Depends(client_dep)):

@@ -11,11 +11,14 @@ export default function Field({ field, value, onChange, testid }) {
   const id = testid || `field-${field.key}`;
 
   if (field.type === "select") {
+    // Valor que veio de um cadastro antigo e não está na lista continua visível
+    // em vez de sumir da ficha.
+    const options = field.options.includes(value) || !value ? field.options : [value, ...field.options];
     return (
       <Wrap field={field}>
         <select value={value || ""} onChange={(e) => onChange(e.target.value)} data-testid={id} className={BASE}>
           <option value="">— selecione —</option>
-          {field.options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       </Wrap>
     );
@@ -34,9 +37,10 @@ export default function Field({ field, value, onChange, testid }) {
   }
 
   if (field.type === "multiselect") {
+    const extra = (Array.isArray(value) ? value : []).filter((v) => !field.options.includes(v));
     return (
       <Wrap field={field}>
-        <MultiSelect options={field.options} value={value} onChange={onChange} testid={id} />
+        <MultiSelect options={[...extra, ...field.options]} value={value} onChange={onChange} testid={id} />
       </Wrap>
     );
   }
@@ -95,7 +99,7 @@ export function MultiSelect({ options, value, onChange, testid }) {
       )}
       {open && (
         <>
-          <div className="fixed inset-0 z-[60]" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-[60]" onClick={(e) => { e.preventDefault(); setOpen(false); }} />
           <div className="absolute z-[61] mt-1 w-full max-h-60 overflow-auto bg-[#1a1a1a] border border-white/15 rounded-lg shadow-2xl">
             {options.map((o) => {
               const on = selected.includes(o);
