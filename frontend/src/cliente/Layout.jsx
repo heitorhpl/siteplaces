@@ -40,16 +40,6 @@ const NAV_GROUPS = [
     ],
   },
   {
-    group: "Estratégia",
-    items: [
-      { to: "/cliente/fechamentos", label: "Fechamento Mensal", icon: FileBarChart, testid: "cliente-nav-fechamentos" },
-      { to: "/cliente/movimentos", label: "Próximos Movimentos", icon: Lightbulb, testid: "cliente-nav-movimentos" },
-      { to: "/cliente/radar", label: "Radar de Mercado", icon: Radar, testid: "cliente-nav-radar" },
-      { to: "/cliente/analista", label: "Perguntar aos Dados", icon: BrainCircuit, testid: "cliente-nav-analista" },
-      { to: "/cliente/alertas", label: "Central de Alertas", icon: Bell, badge: "alerts", testid: "cliente-nav-alertas" },
-    ],
-  },
-  {
     group: "Conta",
     items: [
       { to: "/cliente", end: true, label: "Visão Geral", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
@@ -109,7 +99,6 @@ export default function ClientLayout() {
   const [npsOpen, setNpsOpen] = useState(false);
   const [unreadPubs, setUnreadPubs] = useState(0);
   const [pendingApprovals, setPendingApprovals] = useState(0);
-  const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [account, setAccount] = useState(null);
   const [collapsed, setCollapsed] = useState(() => {
     try { return JSON.parse(localStorage.getItem("places_nav_collapsed") || "{}"); } catch { return {}; }
@@ -127,15 +116,12 @@ export default function ClientLayout() {
   const loadApprovals = () => clientApi.get("/approvals", { params: { status: "pendente" } })
     .then(({ data }) => setPendingApprovals((data?.items || []).length)).catch(() => {});
   const loadPubs = () => clientApi.get("/publications/unread").then(({ data }) => { setUnreadPubs(data?.unread || 0); return data; }).catch(() => null);
-  const loadAlerts = () => clientApi.get("/notifications", { params: { unread_only: true } })
-    .then(({ data }) => setUnreadAlerts((data?.items || []).length)).catch(() => {});
 
   useEffect(() => {
     if (user) {
       clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
       loadNps();
       loadApprovals();
-      loadAlerts();
       clientApi.get("/account").then(({ data }) => setAccount(data)).catch(() => {});
       // Aviso de publicação nova no login — uma vez por sessão.
       loadPubs().then((data) => {
@@ -155,14 +141,11 @@ export default function ClientLayout() {
   useEffect(() => {
     const onRead = () => loadPubs();
     const onApproved = () => loadApprovals();
-    const onAlerts = () => loadAlerts();
     window.addEventListener("places:publications-read", onRead);
     window.addEventListener("places:approvals-changed", onApproved);
-    window.addEventListener("places:notifications-changed", onAlerts);
     return () => {
       window.removeEventListener("places:publications-read", onRead);
       window.removeEventListener("places:approvals-changed", onApproved);
-      window.removeEventListener("places:notifications-changed", onAlerts);
     };
   }, []);
 
@@ -198,7 +181,7 @@ export default function ClientLayout() {
         <nav className="flex-1 overflow-y-auto py-4 px-3 no-scrollbar space-y-0.5">
           {GROUPS.map((g) => {
             const isOpen = !collapsed[g.group];
-            const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : it.badge === "alerts" ? unreadAlerts : 0), 0);
+            const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : 0), 0);
             return (
               <div key={g.group} className="mb-3">
                 <button onClick={() => toggleGroup(g.group)} data-testid={`nav-group-${g.group.toLowerCase()}`}
@@ -233,12 +216,6 @@ export default function ClientLayout() {
                               {pendingApprovals}
                             </span>
                           )}
-                          {n.badge === "alerts" && unreadAlerts > 0 && (
-                            <span data-testid="nav-badge-alertas"
-                              className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-orange text-black text-[10px] font-bold grid place-items-center">
-                              {unreadAlerts}
-                            </span>
-                          )}
                         </NavLink>
                       ))}
                     </motion.div>
@@ -247,10 +224,13 @@ export default function ClientLayout() {
               </div>
             );
           })}
+          <div className="pt-10 pb-4">
+            <div className="mx-3 h-px bg-white/10" aria-hidden="true" />
+          </div>
           <Link
             to="/cliente/demandar/peca"
             data-testid="cliente-nav-demandar"
-            className="mt-4 w-full flex items-center justify-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-3 py-3.5 rounded-full text-sm transition-all shadow-2xl shadow-accent-orange/40 hover:scale-[1.02]"
+            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-accent-orange to-accent-yellow hover:from-accent-yellow hover:to-accent-orange text-black font-bold px-3 py-3.5 rounded-full text-sm transition-all shadow-2xl shadow-accent-orange/40 hover:scale-[1.02]"
           >
             <Send className="w-4 h-4" /> DEMANDAR
           </Link>

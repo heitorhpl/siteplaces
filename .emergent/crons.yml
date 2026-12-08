@@ -5,11 +5,13 @@ crons:
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     endpoint: "{{BASE_URL}}/api/cron/monthly-close"
     method: POST
-    enabled: true
+    # Desligado a pedido do usuário: as páginas de estratégia saíram do portal,
+    # então não faz sentido avisar o cliente sobre um relatório sem destino.
+    enabled: false
   - name: sinais-semanais
     description: "Varredura semanal de alertas e recomendações estratégicas por cliente, toda segunda-feira"
     cron: "0 12 * * 1"
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     endpoint: "{{BASE_URL}}/api/cron/weekly-signals"
     method: POST
-    enabled: true
+    enabled: false
