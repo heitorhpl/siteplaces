@@ -22,7 +22,6 @@ import NPSModal from "./components/NPSModal";
 const NAV_GROUPS = [
   {
     group: "Demandar",
-    compact: true,
     items: [
       { to: "/cliente/demandar/peca", label: "Demandar Peça/Material", icon: Image, testid: "cliente-nav-demandar-peca" },
       { to: "/cliente/demandar/reuniao", label: "Demandar Reunião", icon: CalendarDays, testid: "cliente-nav-demandar-reuniao" },
@@ -80,7 +79,6 @@ const NAV_GROUPS = [
   },
   {
     group: "Governança",
-    compact: true,
     items: [
       { to: "/cliente/governanca/apresentacoes", label: "Apresentações da Empresa", icon: Presentation, testid: "cliente-nav-gov-apresentacoes" },
       { to: "/cliente/governanca/sla", label: "Service Level Agreement", icon: Handshake, testid: "cliente-nav-gov-sla" },
@@ -200,9 +198,9 @@ export default function ClientLayout() {
                         <NavLink
                           key={n.to} to={n.to} end={n.end}
                           data-testid={n.testid}
-                          className={({ isActive }) => `flex items-center gap-2 rounded-lg transition ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2.5 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
+                          className={({ isActive }) => `flex items-center gap-2 rounded-lg transition px-2.5 py-1.5 text-[11px] ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300 hover:bg-white/5"}`}
                         >
-                          <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
+                          <n.icon className="w-3.5 h-3.5 shrink-0" />
                           <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
                           {n.badge === "publications" && unreadPubs > 0 && (
                             <span data-testid="nav-badge-publicacoes"
@@ -316,8 +314,8 @@ export default function ClientLayout() {
                   </button>
                   {!collapsed[g.group] && g.items.map((n) => (
                     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileOpen(false)} data-testid={`mobile-${n.testid}`}
-                      className={({ isActive }) => `flex items-center gap-2 rounded-lg ${g.compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-3 text-sm"} ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
-                      <n.icon className={`${g.compact ? "w-3.5 h-3.5" : "w-4 h-4"} shrink-0`} />
+                      className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ${isActive ? "bg-accent-orange text-black font-semibold" : "text-neutral-300"}`}>
+                      <n.icon className="w-3.5 h-3.5 shrink-0" />
                       <span className="flex-1 truncate whitespace-nowrap">{n.label}</span>
                       {n.badge === "publications" && unreadPubs > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">{unreadPubs}</span>
