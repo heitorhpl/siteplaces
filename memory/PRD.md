@@ -726,3 +726,45 @@ Token da conta ClickUp da Places + `clickup_list_id` por produto. Enquanto não 
 - Demanda cai no ClickUp automaticamente: o token vem de `CLICKUP_API_TOKEN` **ou** do CMS (Integrações Externas) e a lista vem do `clickup_list_id` do produto, com fallback para a lista padrão. A demanda guarda `clickup_status` (`criada`, `nao_configurado`, `erro_*`); a tela de sucesso mostra o link da tarefa ou avisa que o registro será manual, e o card em Minhas Demandas idem.
 - CMS › Integrações Externas ganhou **Testar conexão** (`POST /api/admin/clickup/test`), que valida token e lista e devolve o nome da lista encontrada antes de salvar.
 - O usuário pulou o cartão de chaves: a integração está pronta e pode ser ligada pelo próprio CMS.
+
+---
+
+## 08/12/2026 — Recorrência, fechamento mensal e motor de inteligência imobiliária
+
+### 1. Pacote de recorrência (valor contínuo na plataforma)
+Objetivo do usuário: dar motivo real para o cliente voltar à plataforma sem depender de demandar, baixar material ou ver boleto.
+
+- **Fechamento mensal inteligente** (`backend/monthly_close.py`): consolida mês a mês investimento, aquisição, funil, VGV, metas, performance contratual, entregas da Places e mercado; compara com o mês anterior; a leitura executiva é escrita por **Claude Sonnet 5.5** apenas sobre números existentes (sem dado → declara a lacuna). Publica automático (escolha do usuário), histórico permanente, **PDF via reportlab** (`GET /api/client/reports/{id}/pdf`) e aviso ao cliente. Admin pode regerar/editar narrativa (`POST /api/admin/reports/generate`, `PUT /api/admin/reports/{id}`).
+- **Central de alertas** (`backend/engagement.py`): alertas nascem de fato observado — aprovação parada >3 dias, boleto vencido, contrato a ≤75 dias do fim, CPL +25%, verba <60%, meta atrás da vigência, novas vendas. Idempotentes por `dedupe_key`, com deep link e preferências por categoria (plataforma e/ou e-mail).
+- **Próximos movimentos** (`backend/recommendations.py`): recomendação com o que foi identificado, evidências, oportunidade, ação, área responsável, prioridade e status; aprovada **vira demanda** (`POST /recommendations/{id}/to-demand`, validado: `dem_29d04819e066`).
+- **Radar de mercado** (`backend/market_radar.py`): consolida publicações, leituras de pesquisa, tendências WGSN, Talkie e insights no contexto dos produtos da conta (14 itens na base demo).
+- **Consulta inteligente** (`backend/ai_analyst.py`): o cliente pergunta sobre a própria operação; resposta cita fontes e avisa o que falta.
+- **Adoção** (`cms_activity`): registro de página por usuário; visível ao cliente (escolha do usuário) e no CMS por cliente (`/api/admin/adoption/overview`).
+- **E-mail transacional** (`backend/emailer.py`): Emergent Managed Resend, template fixo no servidor, guardrails de link/forms. ⚠️ No ambiente demo o envio é bloqueado pelo provedor porque `cliente.demo@places.com.br` não é entregável — com e-mail real funciona.
+- **Crons da plataforma** (`.emergent/crons.yml`): `fechamento-mensal` (dia 1, 11h UTC) e `sinais-semanais` (segunda, 12h UTC) → `POST /api/cron/monthly-close` e `/api/cron/weekly-signals`, autenticados por `WEBHOOK_CRON_SECRET`, respondendo 2xx na hora e processando em background.
+- **Visão Geral reorganizada**: `StrategyDeck` entra logo abaixo da faixa de resultado — fechamento, alertas, movimentos e radar primeiro; KPIs de serviço continuam, mas abaixo do resultado.
+- Menu ganhou a categoria **Estratégia** (Fechamento Mensal · Próximos Movimentos · Radar de Mercado · Perguntar aos Dados · Central de Alertas com badge).
+
+### 2. Motor de inteligência imobiliária (Funil & Dashboards)
+Arquitetura preservada (etapas, pools, dashboards); o que mudou é **quem interpreta**.
+
+- **Central de Inteligência do Produto** (`backend/product_knowledge.py` + CMS `ProductKnowledgeEditor.jsx` em `/admin/product-knowledge`): DNA estratégico (17 campos com taxonomias de classificação, padrão, vocação e diferenciais), **Visão Estratégica Places** (10 blocos + texto livre, visibilidade em 5 níveis e flag de uso pela IA), personas (planejada/pesquisa/observada), briefing por campanha e **inteligência global da Places**. Tudo versionado (`cms_knowledge_versions`) com autor e data.
+- **Extração assistida**: `POST /admin/knowledge/product/{id}/extract` lê book e PDFs já cadastrados e sugere campos do DNA com o trecho que embasa — sugestão marcada como `extraido`, revisável e validável.
+- **Recuperação contextual** (`backend/knowledge_retrieval.py`): documentos fatiados e indexados por produto (`cms_knowledge_chunks`), busca lexical ponderada por IDF, máximo 2 trechos por documento, sempre com rótulo de fonte. Determinístico, auditável e sem custo de embedding.
+- **Comitê multidisciplinar** (`backend/insight_engine.py`, `engine: panel-v2`, Claude Sonnet 5.5): o cálculo continua determinístico (dashboard); a IA interpreta à luz de DNA + diretriz + visão + personas + campanha + documentos + análise anterior. Cada insight declara evidência, contexto do empreendimento, hipóteses, implicações, riscos, **recomendações por área** (Marketing, Mídia, Criação, Comercial, Produto, Relacionamento, Diretoria), fontes, nível de sustentação e limitação. Insight sem evidência é descartado antes da tela.
+- **Pesquisa Talkie recomendada**: quando os dados não explicam, o motor propõe tema, público, modalidade e a decisão que a pesquisa destrava.
+- **Memória analítica**: `ci_insight_runs` + `GET /intel/{module}/insight-history` — cada rodada guarda headline, diagnóstico, títulos e hipóteses para medir o que mudou.
+- **Execução assíncrona**: a análise profunda leva ~2 min e estourava o limite de 60s do gateway. Agora o POST enfileira (`ci_insight_jobs`), o GET devolve `generating` e o front faz polling de 6s.
+- **Fechamento mensal integrado**: o relatório herda o conhecimento do produto e as leituras do comitê no funil, sem reescrever análise.
+
+### Validação desta rodada (dados reais da base demo)
+- Fechamento mensal: 3 relatórios gerados com IA, comparativo, entregas, contrato e PDF; portal renderizando detalhe e exportação.
+- Alertas: 4 gerados por regra (boleto vencido, aprovações paradas, meta × vigência), leitura e preferências gravando.
+- Movimentos: geração por regra + IA, mudança de status e conversão em demanda confirmadas.
+- Motor: mesmo conjunto de números em **vertical de alto padrão** × **loteamento econômico** produziu leituras estrategicamente diferentes; o motor apontou contradição de cadastro e mistura de produtos no pool (420 leads de 3 empreendimentos) em vez de validar KPI falso.
+- UI: `intel-diagnostico`, `intel-alinhamento`, `intel-pesquisas`, `intel-conhecimento-usado` e expansão de evidências renderizando.
+
+### Status honesto
+- **Funcional**: fechamento mensal, alertas, movimentos, radar, consulta inteligente, adoção, motor panel-v2, central de conhecimento no CMS, extração assistida, memória analítica, crons declarados.
+- **Depende de configuração externa**: e-mail real (destinatário entregável), ClickUp (token), Meta Ads / Google Ads / GA4 / CRM / ERP / Google Sheets (credenciais e autorização) — nada disso é afirmado como integrado.
+- **Backlog P1**: conectores de mídia e CRM; inteligência territorial/socioeconômica via IBGE-SIDRA com data de referência explícita; etapas extras do funil (leads qualificados, visitas realizadas, propostas, reservas, não compradores, distratos, pós-venda) configuráveis por cliente; revisão humana do insight antes da publicação; exibir DNA/personas liberados no portal do cliente; painel de adoção dedicado no CMS.

@@ -90,17 +90,19 @@ export default function ClientApprovalsEditor() {
           </select>
         </F>
         <F label="Produto (opcional)">
-          <select value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} data-testid="approval-product"
+          <select value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value, contract_id: "", campaign_id: "" })} data-testid="approval-product"
             className="w-full border border-black/15 px-3 py-2 rounded text-sm">
             <option value="">—</option>
             {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </F>
         <F label="Contrato / ciclo (opcional)">
-          <select value={form.contract_id} onChange={(e) => setForm({ ...form, contract_id: e.target.value })} data-testid="approval-contract"
+          <select value={form.contract_id} onChange={(e) => setForm({ ...form, contract_id: e.target.value, campaign_id: "" })} data-testid="approval-contract"
             className="w-full border border-black/15 px-3 py-2 rounded text-sm">
             <option value="">—</option>
-            {contracts.map((c) => <option key={c.id} value={c.id}>{c.cycle} · {c.product_name}</option>)}
+            {contracts
+              .filter((c) => !form.product_id || c.is_umbrella || c.is_institutional || (c.product_ids || []).includes(form.product_id))
+              .map((c) => <option key={c.id} value={c.id}>{c.cycle} · {c.product_name}</option>)}
           </select>
         </F>
         <F label="Campanha / projeto / ação">

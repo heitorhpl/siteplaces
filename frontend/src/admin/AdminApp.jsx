@@ -62,6 +62,7 @@ import ClientContractsEditor from "./pages/ClientContractsEditor";
 import ClientApprovalsEditor from "./pages/ClientApprovalsEditor";
 import ClientProductFilesEditor from "./pages/ClientProductFilesEditor";
 import ClientAreaHub from "./pages/ClientAreaHub";
+import ProductKnowledgeEditor from "./pages/ProductKnowledgeEditor";
 import { Toaster } from "sonner";
 
 export default function AdminApp() {
@@ -111,6 +112,7 @@ export default function AdminApp() {
           <Route path="intel-upload" element={<IntelUpload />} />
           <Route path="publications" element={<PublicationsEditor />} />
           <Route path="client-area" element={<ClientAreaHub />} />
+          <Route path="product-knowledge" element={<ProductKnowledgeEditor />} />
           <Route path="governance" element={<GovernanceEditor />} />
           <Route path="client-contracts" element={<ClientContractsEditor />} />
           <Route path="client-approvals" element={<ClientApprovalsEditor />} />

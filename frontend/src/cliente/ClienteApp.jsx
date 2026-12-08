@@ -26,6 +26,13 @@ import Talkie from "./pages/Talkie";
 import Governanca from "./pages/Governanca";
 import Aprovacoes from "./pages/Aprovacoes";
 import Estrutura from "./pages/Estrutura";
+import BI from "./pages/BI";
+import Dados from "./pages/Dados";
+import Fechamentos from "./pages/Fechamentos";
+import Movimentos from "./pages/Movimentos";
+import Radar from "./pages/Radar";
+import Alertas from "./pages/Alertas";
+import Analista from "./pages/Analista";
 
 export default function ClienteApp() {
   const location = useLocation();
@@ -41,6 +48,11 @@ export default function ClienteApp() {
         <Route path="callback" element={<ClientAuthCallback />} />
         <Route element={<ClientLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="fechamentos" element={<Fechamentos />} />
+          <Route path="movimentos" element={<Movimentos />} />
+          <Route path="radar" element={<Radar />} />
+          <Route path="alertas" element={<Alertas />} />
+          <Route path="analista" element={<Analista />} />
           <Route path="inteligencia" element={<Inteligencia />} />
           <Route path="leitura-pesquisa" element={<LeituraPesquisa />} />
           <Route path="tendencias" element={<Tendencias />} />
@@ -60,6 +72,8 @@ export default function ClienteApp() {
           <Route path="talkie" element={<Talkie />} />
           <Route path="aprovacoes" element={<Aprovacoes />} />
           <Route path="estrutura" element={<Estrutura />} />
+          <Route path="bi" element={<BI />} />
+          <Route path="dados" element={<Dados />} />
           <Route path="governanca/:section" element={<Governanca />} />
         </Route>
         <Route path="*" element={<Navigate to="/cliente" replace />} />

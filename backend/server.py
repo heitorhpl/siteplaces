@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Request, Response, Header, Cookie, Depends, Query
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Request, Response, Header, Cookie, Depends, Query, BackgroundTasks
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -1638,6 +1638,7 @@ from approvals import register_approval_routes, register_approval_admin_routes  
 from product_files import register_product_file_routes, register_product_file_admin_routes  # noqa
 from client_area_hub import register_client_hub_routes  # noqa
 from hierarchy import register_hierarchy_routes, register_hierarchy_admin_routes  # noqa
+from business_metrics import register_bi_routes, register_bi_admin_routes  # noqa
 register_product_routes(client_router, db, make_get_current_client(db))
 register_product_sheet_routes(client_router, make_get_current_client(db))
 register_demand_catalog_routes(client_router, make_get_current_client(db))
@@ -1661,6 +1662,67 @@ register_product_file_admin_routes(_client_admin_router, db, get_current_admin, 
 register_client_hub_routes(_client_admin_router, db, get_current_admin)
 register_hierarchy_routes(client_router, db, make_get_current_client(db))
 register_hierarchy_admin_routes(_client_admin_router, db, get_current_admin)
+register_bi_routes(client_router, db, make_get_current_client(db))
+register_bi_admin_routes(_client_admin_router, db, get_current_admin)
+
+# ============ RECORRÊNCIA: fechamento, movimentos, radar, alertas e análise ============
+from engagement import register_engagement_routes, register_engagement_admin_routes  # noqa
+from monthly_close import register_report_routes, register_report_admin_routes, run_monthly_close  # noqa
+from recommendations import (  # noqa
+    register_recommendation_routes, register_recommendation_admin_routes, run_weekly_recommendations,
+)
+from market_radar import register_radar_routes  # noqa
+from ai_analyst import register_analyst_routes  # noqa
+register_engagement_routes(client_router, db, make_get_current_client(db))
+register_engagement_admin_routes(_client_admin_router, db, get_current_admin)
+register_report_routes(client_router, db, make_get_current_client(db))
+register_report_admin_routes(_client_admin_router, db, get_current_admin)
+register_recommendation_routes(client_router, db, make_get_current_client(db))
+register_recommendation_admin_routes(_client_admin_router, db, get_current_admin)
+register_radar_routes(client_router, db, make_get_current_client(db))
+register_analyst_routes(client_router, db, make_get_current_client(db))
+
+# ============ CENTRAL DE CONHECIMENTO DO PRODUTO (DNA, visão estratégica, personas) ============
+from product_knowledge import register_knowledge_admin_routes, register_knowledge_client_routes  # noqa
+register_knowledge_admin_routes(_client_admin_router, db, get_current_admin, get_object)
+register_knowledge_client_routes(client_router, db, make_get_current_client(db))
+
+
+# ============ CRONS DA PLATAFORMA ============
+def _cron_authorized(authorization: Optional[str]) -> bool:
+    import hmac
+    secret = os.environ.get("WEBHOOK_CRON_SECRET") or ""
+    if not secret or not authorization or not authorization.startswith("Bearer "):
+        return False
+    return hmac.compare_digest(authorization.split(" ", 1)[1].strip(), secret)
+
+
+@api_router.post("/cron/monthly-close")
+async def cron_monthly_close(background: BackgroundTasks, request: Request):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    if not _cron_authorized(request.headers.get("authorization")):
+        raise HTTPException(401, "Não autorizado")
+    run_id = request.headers.get("X-Webhook-Id") or ""
+    if run_id and await db.cms_cron_runs.find_one({"run_id": run_id}):
+        return {"status": "duplicado"}
+    await db.cms_cron_runs.insert_one({"run_id": run_id or str(uuid.uuid4()), "job": "monthly-close",
+                                       "at": datetime.now(timezone.utc).isoformat()})
+    background.add_task(run_monthly_close, db, None)
+    return {"status": "aceito"}
+
+
+@api_router.post("/cron/weekly-signals")
+async def cron_weekly_signals(background: BackgroundTasks, request: Request):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    if not _cron_authorized(request.headers.get("authorization")):
+        raise HTTPException(401, "Não autorizado")
+    run_id = request.headers.get("X-Webhook-Id") or ""
+    if run_id and await db.cms_cron_runs.find_one({"run_id": run_id}):
+        return {"status": "duplicado"}
+    await db.cms_cron_runs.insert_one({"run_id": run_id or str(uuid.uuid4()), "job": "weekly-signals",
+                                       "at": datetime.now(timezone.utc).isoformat()})
+    background.add_task(run_weekly_recommendations, db)
+    return {"status": "aceito"}
 
 
 # Extend KV_KEYS whitelist with client-area keys

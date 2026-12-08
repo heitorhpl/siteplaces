@@ -332,8 +332,22 @@ def register_admin_client_routes(admin_router: APIRouter, db: AsyncIOMotorDataba
         if product_id: q["product_id"] = product_id
         return await db.cms_client_campaigns.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
 
+    async def _validate_campaign_contract(payload: Dict[str, Any]):
+        """Campanha vive dentro de um contrato que cubra o produto dela."""
+        contract_id = payload.get("contract_id")
+        if not contract_id:
+            return
+        from contracts import contract_covers
+        contract = await db.cms_client_contracts.find_one({"id": contract_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+        if not contract:
+            raise HTTPException(400, "Contrato não encontrado")
+        product_id = payload.get("product_id")
+        if product_id and not contract_covers(contract, product_id):
+            raise HTTPException(400, "Este contrato não cobre o produto escolhido. Escolha o contrato do produto ou deixe a campanha sem contrato.")
+
     @admin_router.post("/client-campaigns")
     async def create_campaign(payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        await _validate_campaign_contract(payload)
         payload["id"] = payload.get("id") or f"camp_{uuid.uuid4().hex[:12]}"
         payload["created_at"] = _now_iso()
         payload["is_deleted"] = False
@@ -343,6 +357,7 @@ def register_admin_client_routes(admin_router: APIRouter, db: AsyncIOMotorDataba
 
     @admin_router.put("/client-campaigns/{cid}")
     async def update_campaign(cid: str, payload: Dict[str, Any], user: Dict = Depends(get_current_admin)):
+        await _validate_campaign_contract(payload)
         payload.pop("_id", None)
         payload["updated_at"] = _now_iso()
         r = await db.cms_client_campaigns.update_one({"id": cid}, {"$set": payload})

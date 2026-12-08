@@ -13,7 +13,7 @@ const STATUS_META = {
 const KIND_LABEL = {
   peca: "Peça", reuniao: "Reunião", estrategia: "Estratégia", midia: "Mídia",
   branding: "Branding/Conceito", cotacao: "Cotação (Produção)", feedback: "Feedback", reclamacao: "Reclamação",
-  acao: "Ação", campanha: "Campanha",
+  acao: "Ação", campanha: "Campanha", consultoria: "Consultoria",
 };
 
 export default function Demandas() {

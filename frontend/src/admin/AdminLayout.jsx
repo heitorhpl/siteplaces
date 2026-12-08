@@ -49,6 +49,7 @@ const NAV_ITEMS = [
   { to: "/admin/chatbot-leads", label: "Leads do Chatbot", icon: BellRing },
   { to: "/admin/leads", label: "Repositório de Leads", icon: Inbox },
   { to: "/admin/client-area", label: "Atualizar Área do Cliente", icon: ShieldCheck, group: "Área do Cliente" },
+  { to: "/admin/product-knowledge", label: "Inteligência do Produto", icon: ShieldCheck, group: "Área do Cliente" },
   { to: "/admin/clients-auth", label: "Contas e Usuários", icon: ShieldCheck },
   { to: "/admin/intel-upload", label: "Inteligência (planilhas)", icon: BrainCircuit, group: "Área do Cliente" },
   { to: "/admin/publications", label: "Publicações Exclusivas", icon: BrainCircuit, group: "Área do Cliente" },

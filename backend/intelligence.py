@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from http_files import content_disposition
@@ -1337,9 +1337,31 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         dash.pop("profiles", None)
         return dash
 
+    async def _run_insight_job(key: str, **kwargs):
+        from insight_engine import generate_deep_insights
+        try:
+            out = await generate_deep_insights(db, **kwargs)
+            await db.ci_insight_jobs.update_one(
+                {"key": key}, {"$set": {"status": "error" if out.get("error") else "done",
+                                        "error": out.get("error", ""),
+                                        "finished_at": datetime.now(timezone.utc).isoformat()}})
+        except Exception as exc:
+            logger.exception("Falha na análise profunda")
+            await db.ci_insight_jobs.update_one(
+                {"key": key}, {"$set": {"status": "error", "error": str(exc)[:300],
+                                        "finished_at": datetime.now(timezone.utc).isoformat()}})
+
+    async def _job_state(client_id: str, module: str, product_id: Optional[str]) -> Dict[str, Any]:
+        job = await db.ci_insight_jobs.find_one(
+            {"client_id": client_id, "module": module, "product_id": product_id or ""}, {"_id": 0}
+        )
+        if not job:
+            return {"generating": False, "job_error": ""}
+        return {"generating": job.get("status") == "running", "job_error": job.get("error", "")}
+
     @router.post("/intel/{module}/insights")
-    async def intel_insights(module: str, payload: Optional[Dict] = None, product_id: Optional[str] = Query(None),
-                             user: Dict = Depends(client_dep)):
+    async def intel_insights(module: str, background: BackgroundTasks, payload: Optional[Dict] = None,
+                             product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
         if module not in MODULES:
             raise HTTPException(404, "Módulo inválido")
         client_id = _cid(user)
@@ -1351,8 +1373,26 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         dash = build_dashboard(df, cols, module) if not df.empty else {"rows": 0, "kpis": [], "charts": []}
         fp = _fingerprint(sources + docs, dash.get("rows", 0))
         summary = _summary_for_ai(dash, sources, module, await _docs_for_ai(db, docs), product)
-        return await generate_insights(db, client_id, module, summary, fp,
-                                       force=bool((payload or {}).get("force")), product_id=product_id)
+        pid = (product_id or "") if product_id != "all" else ""
+        key = f"{client_id}:{module}:{pid}:{fp}"
+        await db.ci_insight_jobs.update_one({"key": key}, {"$set": {
+            "key": key, "client_id": client_id, "module": module, "product_id": pid, "fingerprint": fp,
+            "status": "running", "error": "", "started_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        background.add_task(
+            _run_insight_job, key, client_id=client_id, module=module,
+            module_label=MODULES.get(module, module), summary=summary, fingerprint=fp, product_id=pid,
+            campaign_id=str((payload or {}).get("campaign_id") or ""),
+            force=bool((payload or {}).get("force")), get_object=get_object,
+        )
+        return {"status": "processing", "fingerprint": fp, "insights": []}
+
+    @router.get("/intel/{module}/insight-history")
+    async def intel_insight_history(module: str, product_id: Optional[str] = Query(None),
+                                    user: Dict = Depends(client_dep)):
+        """Memória analítica: o que foi lido antes, para medir o que mudou."""
+        from insight_engine import insight_history
+        return {"runs": await insight_history(db, _cid(user), module,
+                                              (product_id or "") if product_id != "all" else "")}
 
     @router.get("/intel/{module}/insights")
     async def intel_insights_cached(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
@@ -1365,11 +1405,12 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         fp = _fingerprint(sources + docs, dash.get("rows", 0))
         scope = _scope(client_id, module, product_id)
         scope.pop("is_deleted", None)
+        state = await _job_state(client_id, module, (product_id or "") if product_id != "all" else "")
         doc = await db.ci_insights.find_one({**scope, "fingerprint": fp}, {"_id": 0})
         if doc:
-            return {**doc, "stale": False}
+            return {**doc, "stale": False, **state}
         last = await db.ci_insights.find_one(scope, {"_id": 0}, sort=[("created_at", -1)])
-        return {**(last or {"insights": []}), "stale": bool(last)}
+        return {**(last or {"insights": []}), "stale": bool(last), **state}
 
     @router.get("/intel/overview")
     async def intel_overview(product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
@@ -1492,7 +1533,8 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         return out
 
     @router.post("/intel/cross-insights")
-    async def intel_overview_insights(payload: Optional[Dict] = None, product_id: Optional[str] = Query(None),
+    async def intel_overview_insights(background: BackgroundTasks, payload: Optional[Dict] = None,
+                                      product_id: Optional[str] = Query(None),
                                       user: Dict = Depends(client_dep)):
         """Insights de CRUZAMENTO: a IA lê todas as etapas juntas e procura
         padrões que nenhum módulo isolado revela."""
@@ -1521,19 +1563,30 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         summary["taxas"] = ov["cross"]
         summary["kpis_gerais"] = ov["kpis"]
         fp = ov["fingerprint"]
-        return await generate_insights(db, client_id, "geral", summary, fp,
-                                       force=bool((payload or {}).get("force")), cross=True, product_id=product_id)
+        pid = (product_id or "") if product_id != "all" else ""
+        key = f"{client_id}:geral:{pid}:{fp}"
+        await db.ci_insight_jobs.update_one({"key": key}, {"$set": {
+            "key": key, "client_id": client_id, "module": "geral", "product_id": pid, "fingerprint": fp,
+            "status": "running", "error": "", "started_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        background.add_task(
+            _run_insight_job, key, client_id=client_id, module="geral",
+            module_label="FUNIL COMPLETO (cruzamento de todas as etapas)", summary=summary, fingerprint=fp,
+            product_id=pid, campaign_id=str((payload or {}).get("campaign_id") or ""),
+            force=bool((payload or {}).get("force")), cross=True, get_object=get_object,
+        )
+        return {"status": "processing", "fingerprint": fp, "insights": []}
 
     @router.get("/intel/cross-insights")
     async def intel_overview_insights_cached(product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):
         client_id = _cid(user)
         ov = await intel_overview(product_id, user)
         scope = _scope(client_id, "geral", product_id)
+        state = await _job_state(client_id, "geral", (product_id or "") if product_id != "all" else "")
         doc = await db.ci_insights.find_one({**scope, "fingerprint": ov["fingerprint"]}, {"_id": 0})
         if doc:
-            return {**doc, "stale": False}
+            return {**doc, "stale": False, **state}
         last = await db.ci_insights.find_one(scope, {"_id": 0}, sort=[("created_at", -1)])
-        return {**(last or {"insights": []}), "stale": bool(last)}
+        return {**(last or {"insights": []}), "stale": bool(last), **state}
 
     @router.get("/intel/purpose")
     async def intel_purpose(user: Dict = Depends(client_dep)):

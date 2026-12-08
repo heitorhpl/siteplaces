@@ -35,7 +35,7 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
   };
 
   useEffect(() => {
-    api.get("/admin/clients-auth").then(({ data }) => setClients(data));
+    api.get("/admin/clients-auth").then(({ data }) => setClients((data || []).filter((c) => !c.parent_client_id)));
     api.get("/admin/client-products").then(({ data }) => setProducts(data));
     api.get("/admin/client-campaigns").then(({ data }) => setCampaigns(data));
   }, []);
@@ -96,13 +96,16 @@ export default function GenericAdminCRUD({ title, subtitle, path, fields, column
               </select>
             );
             else if (f.type === "clientSelect") inp = (
-              <select value={form[f.key] || ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+              <select value={form[f.key] || ""} data-testid={`crud-${f.key}`}
+                onChange={(e) => setForm({ ...form, [f.key]: e.target.value, product_id: "", contract_id: "", campaign_id: "" })}
+                className="w-full border border-black/15 px-3 py-2 rounded text-sm">
                 <option value="">Selecione…</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.company || c.email}</option>)}
               </select>
             );
             else if (f.type === "productSelect") inp = (
-              <select value={form[f.key] || ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} className="w-full border border-black/15 px-3 py-2 rounded text-sm">
+              <select value={form[f.key] || ""} data-testid={`crud-${f.key}`}
+                onChange={(e) => setForm({ ...form, [f.key]: e.target.value, contract_id: "", campaign_id: "" })} className="w-full border border-black/15 px-3 py-2 rounded text-sm">
                 <option value="">—</option>
                 {products.filter((p) => !form.client_id || p.client_id === form.client_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>

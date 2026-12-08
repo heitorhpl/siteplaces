@@ -8,7 +8,8 @@ import {
   Radar, LineChart, MapPin, MessageCircle, FolderArchive, BrainCircuit, ScanSearch,
   Compass, BookOpen, ListChecks, Image, CalendarDays, Megaphone, Sparkles,
   Calculator, AlertTriangle, Zap, Rocket, GraduationCap, Stamp, ChevronDown,
-  Presentation, Handshake, Route, Sprout, Users, Network,
+  Presentation, Handshake, Route, Sprout, Users, Network, Gauge, Database,
+  FileBarChart, Lightbulb,
 } from "lucide-react";
 import { useClientAuth } from "./lib/auth";
 import { clientApi } from "./lib/api";
@@ -39,11 +40,22 @@ const NAV_GROUPS = [
     ],
   },
   {
+    group: "Estratégia",
+    items: [
+      { to: "/cliente/fechamentos", label: "Fechamento Mensal", icon: FileBarChart, testid: "cliente-nav-fechamentos" },
+      { to: "/cliente/movimentos", label: "Próximos Movimentos", icon: Lightbulb, testid: "cliente-nav-movimentos" },
+      { to: "/cliente/radar", label: "Radar de Mercado", icon: Radar, testid: "cliente-nav-radar" },
+      { to: "/cliente/analista", label: "Perguntar aos Dados", icon: BrainCircuit, testid: "cliente-nav-analista" },
+      { to: "/cliente/alertas", label: "Central de Alertas", icon: Bell, badge: "alerts", testid: "cliente-nav-alertas" },
+    ],
+  },
+  {
     group: "Conta",
     items: [
       { to: "/cliente", end: true, label: "Visão Geral", icon: LayoutDashboard, testid: "cliente-nav-dashboard" },
       { to: "/cliente/produtos", label: "Produtos", icon: Building2, testid: "cliente-nav-produtos" },
       { to: "/cliente/estrutura", label: "Estrutura da Conta", icon: Network, testid: "cliente-nav-estrutura" },
+      { to: "/cliente/dados", label: "Dados & Integrações", icon: Database, testid: "cliente-nav-dados" },
       { to: "/cliente/documentos", label: "Documentos & Contrato", icon: FileText, testid: "cliente-nav-documentos" },
       { to: "/cliente/financeiro", label: "Financeiro", icon: TrendingUp, testid: "cliente-nav-financeiro" },
       { key: "archive", to: "/cliente/arquivo", label: "Arquivo de Entregas", icon: FolderArchive, testid: "cliente-nav-arquivo" },
@@ -53,6 +65,7 @@ const NAV_GROUPS = [
   {
     group: "Inteligência",
     items: [
+      { to: "/cliente/bi", label: "Resultados & Retorno", icon: Gauge, testid: "cliente-nav-bi" },
       { to: "/cliente/inteligencia", label: "Funil & Dashboards", icon: BrainCircuit, testid: "cliente-nav-inteligencia" },
       { to: "/cliente/leitura-pesquisa", label: "Leitura de Pesquisa", icon: ScanSearch, testid: "cliente-nav-leitura-pesquisa" },
       { to: "/cliente/tendencias", label: "Tendências WGSN", icon: Compass, testid: "cliente-nav-tendencias" },
@@ -96,6 +109,7 @@ export default function ClientLayout() {
   const [npsOpen, setNpsOpen] = useState(false);
   const [unreadPubs, setUnreadPubs] = useState(0);
   const [pendingApprovals, setPendingApprovals] = useState(0);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [account, setAccount] = useState(null);
   const [collapsed, setCollapsed] = useState(() => {
     try { return JSON.parse(localStorage.getItem("places_nav_collapsed") || "{}"); } catch { return {}; }
@@ -113,12 +127,15 @@ export default function ClientLayout() {
   const loadApprovals = () => clientApi.get("/approvals", { params: { status: "pendente" } })
     .then(({ data }) => setPendingApprovals((data?.items || []).length)).catch(() => {});
   const loadPubs = () => clientApi.get("/publications/unread").then(({ data }) => { setUnreadPubs(data?.unread || 0); return data; }).catch(() => null);
+  const loadAlerts = () => clientApi.get("/notifications", { params: { unread_only: true } })
+    .then(({ data }) => setUnreadAlerts((data?.items || []).length)).catch(() => {});
 
   useEffect(() => {
     if (user) {
       clientApi.get("/features").then(({ data }) => setFeatures(data)).catch(() => {});
       loadNps();
       loadApprovals();
+      loadAlerts();
       clientApi.get("/account").then(({ data }) => setAccount(data)).catch(() => {});
       // Aviso de publicação nova no login — uma vez por sessão.
       loadPubs().then((data) => {
@@ -138,13 +155,23 @@ export default function ClientLayout() {
   useEffect(() => {
     const onRead = () => loadPubs();
     const onApproved = () => loadApprovals();
+    const onAlerts = () => loadAlerts();
     window.addEventListener("places:publications-read", onRead);
     window.addEventListener("places:approvals-changed", onApproved);
+    window.addEventListener("places:notifications-changed", onAlerts);
     return () => {
       window.removeEventListener("places:publications-read", onRead);
       window.removeEventListener("places:approvals-changed", onApproved);
+      window.removeEventListener("places:notifications-changed", onAlerts);
     };
   }, []);
+
+  // Leitura de adoção: registra a página visitada para a Places entender uso real.
+  useEffect(() => {
+    if (!user) return;
+    clientApi.post("/activity", { page: pathname, action: "view" }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, user]);
 
   useEffect(() => {
     if (pathname.endsWith("/publicacoes")) loadPubs();
@@ -171,7 +198,7 @@ export default function ClientLayout() {
         <nav className="flex-1 overflow-y-auto py-4 px-3 no-scrollbar space-y-0.5">
           {GROUPS.map((g) => {
             const isOpen = !collapsed[g.group];
-            const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : 0), 0);
+            const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : it.badge === "alerts" ? unreadAlerts : 0), 0);
             return (
               <div key={g.group} className="mb-3">
                 <button onClick={() => toggleGroup(g.group)} data-testid={`nav-group-${g.group.toLowerCase()}`}
@@ -204,6 +231,12 @@ export default function ClientLayout() {
                             <span data-testid="nav-badge-aprovacoes"
                               className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-yellow text-black text-[10px] font-bold grid place-items-center">
                               {pendingApprovals}
+                            </span>
+                          )}
+                          {n.badge === "alerts" && unreadAlerts > 0 && (
+                            <span data-testid="nav-badge-alertas"
+                              className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-orange text-black text-[10px] font-bold grid place-items-center">
+                              {unreadAlerts}
                             </span>
                           )}
                         </NavLink>

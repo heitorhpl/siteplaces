@@ -10,6 +10,8 @@ import { useClientAuth } from "../lib/auth";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import ActiveProductsStrip from "../components/ActiveProductsStrip";
+import ExecutiveBand from "../components/ExecutiveBand";
+import StrategyDeck from "../components/StrategyDeck";
 
 const fmtBRL = (n) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(n || 0);
 const fmtInt = (n) => new Intl.NumberFormat("pt-BR").format(n || 0);
@@ -121,6 +123,10 @@ export default function ClientDashboard() {
           </div>
         </div>
       </div>
+
+      <ExecutiveBand />
+
+      <StrategyDeck />
 
       <ActiveProductsStrip />
 

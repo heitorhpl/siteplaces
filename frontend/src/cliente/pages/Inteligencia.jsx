@@ -62,20 +62,38 @@ export default function Inteligencia() {
   const [refreshing, setRefreshing] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Gera (ou regenera) os insights do módulo. `auto` = disparado pela mudança
-  // do pool de arquivos, sem clique do usuário.
-  const runInsights = useCallback(async (module, force = false, auto = false) => {
-    setAiLoading(true);
-    try {
-      const { data } = await clientApi.post(`/intel/${module}/insights`, { force });
-      setInsightsDoc(data);
-      setStale(false);
-      if (!auto) toast.success(`${(data.insights || []).length} insights gerados.`);
-    } catch (e) {
-      if (!auto) toast.error(e?.response?.data?.detail || "Não consegui gerar os insights agora.");
+  /** A análise profunda roda em segundo plano (o comitê consulta DNA, visão,
+   *  documentos e histórico): o POST só enfileira, o GET acompanha. */
+  const poll = useCallback(async (url, auto) => {
+    for (let i = 0; i < 40; i += 1) {
+      await new Promise((r) => setTimeout(r, 6000));
+      const data = await clientApi.get(url).then((r) => r.data).catch(() => null);
+      if (data?.insights?.length && !data.generating) {
+        setInsightsDoc(data);
+        setStale(false);
+        setAiLoading(false);
+        if (!auto) toast.success(`${data.insights.length} insights gerados pelo comitê de inteligência.`);
+        return;
+      }
+      if (data && !data.generating && data.job_error) {
+        setAiLoading(false);
+        if (!auto) toast.error(data.job_error);
+        return;
+      }
     }
     setAiLoading(false);
   }, []);
+
+  const runInsights = useCallback(async (module, force = false, auto = false) => {
+    setAiLoading(true);
+    try {
+      await clientApi.post(`/intel/${module}/insights`, { force });
+      await poll(`/intel/${module}/insights`, auto);
+    } catch (e) {
+      setAiLoading(false);
+      if (!auto) toast.error(e?.response?.data?.detail || "Não consegui gerar os insights agora.");
+    }
+  }, [poll]);
 
   /** `soft` mantém o painel atual na tela enquanto recalcula — nada de piscar
    *  esqueleto a cada arquivo que entra ou sai do pool. */
@@ -118,16 +136,15 @@ export default function Inteligencia() {
       if (data?.total_rows && !fresh) {
         setAiLoading(true);
         clientApi.post("/intel/cross-insights", {})
-          .then(({ data: d }) => { setInsightsDoc(d); setStale(false); })
-          .catch(() => {})
-          .finally(() => setAiLoading(false));
+          .then(() => poll("/intel/cross-insights", true))
+          .catch(() => setAiLoading(false));
       }
     } catch {
       setOverview(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [poll]);
 
   useEffect(() => {
     clientApi.get("/intel/purpose").then(({ data }) => setPurpose(data.purpose || {})).catch(() => {});
@@ -143,14 +160,12 @@ export default function Inteligencia() {
     if (tab !== "geral") return runInsights(tab, force, false);
     setAiLoading(true);
     try {
-      const { data } = await clientApi.post("/intel/cross-insights", { force });
-      setInsightsDoc(data);
-      setStale(false);
-      toast.success(`${(data.insights || []).length} insights de cruzamento gerados.`);
+      await clientApi.post("/intel/cross-insights", { force });
+      await poll("/intel/cross-insights", false);
     } catch (e) {
+      setAiLoading(false);
       toast.error(e?.response?.data?.detail || "Não consegui cruzar as etapas agora.");
     }
-    setAiLoading(false);
   };
 
   const activeSources = useMemo(() => sources.filter((s) => s.active), [sources]);
