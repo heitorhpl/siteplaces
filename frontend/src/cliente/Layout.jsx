@@ -178,7 +178,7 @@ export default function ClientLayout() {
           <div className="font-display text-2xl tracking-tighter">places<span className="text-accent-orange">.</span></div>
           <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-1">Área do Cliente</div>
         </Link>
-        <nav className="flex-1 overflow-y-auto py-4 px-3 no-scrollbar space-y-0.5">
+        <nav className="flex-1 overflow-y-auto pt-4 pb-12 px-3 no-scrollbar space-y-0.5">
           {GROUPS.map((g) => {
             const isOpen = !collapsed[g.group];
             const groupBadge = g.items.reduce((n, it) => n + (it.badge === "publications" ? unreadPubs : it.badge === "approvals" ? pendingApprovals : 0), 0);
