@@ -4,6 +4,9 @@
   "installCommand": "cd frontend && node scripts/strip-emergent-deps.mjs && yarn install --network-timeout 600000",
   "buildCommand": "cd frontend && REACT_APP_BACKEND_URL= CI=false yarn build && node scripts/prerender.mjs",
   "outputDirectory": "frontend/build",
+  "regions": [
+    "gru1"
+  ],
   "functions": {
     "api/index.py": {
       "maxDuration": 300,
