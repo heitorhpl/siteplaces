@@ -53,6 +53,7 @@ import CareersConfigEditor from "./pages/CareersConfigEditor";
 import InsightsConfigEditor from "./pages/InsightsConfigEditor";
 import { LandingPagesList, LandingPageEditor } from "./pages/LandingPages";
 import TranslateAll from "./pages/TranslateAll";
+import Migration from "./pages/Migration";
 import GeoAnalytics from "./pages/GeoAnalytics";
 import LeadsRepository from "./pages/LeadsRepository";
 import IntelUpload from "./pages/IntelUpload";
@@ -136,6 +137,7 @@ export default function AdminApp() {
           <Route path="landing-pages" element={<LandingPagesList />} />
           <Route path="landing-pages/:id" element={<LandingPageEditor />} />
           <Route path="translate-all" element={<TranslateAll />} />
+          <Route path="migracao" element={<Migration />} />
           <Route path="geo-analytics" element={<GeoAnalytics />} />
           <Route path="leads" element={<LeadsRepository />} />
           <Route path=":coll" element={<CollectionAdmin />} />

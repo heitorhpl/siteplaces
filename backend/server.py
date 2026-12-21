@@ -1912,7 +1912,10 @@ register_email_code_routes(api_router, db, ADMIN_EMAILS, grant_admin_session, _s
                            _email_provider, _google_login_available)
 
 from migration import register_migration_routes  # noqa: E402
-register_migration_routes(api_router, db, get_current_admin, get_object, sorted(COLLECTIONS))
+register_migration_routes(api_router, db, get_current_user, get_current_admin, get_object, sorted(COLLECTIONS))
+
+from migration_pull import register_migration_pull_routes  # noqa: E402
+register_migration_pull_routes(api_router, db, get_current_admin, put_object, sorted(COLLECTIONS))
 
 app.include_router(_client_admin_router)
 app.include_router(api_router)

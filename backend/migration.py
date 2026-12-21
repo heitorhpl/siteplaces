@@ -1,6 +1,6 @@
 """Export em lote para migração (Emergent → Vercel) e índices do banco.
 
-Rotas (somente admin do painel, autenticado pelo cookie de sessão):
+Rotas (admin do painel pelo cookie de sessão, ou X-Migration-Token):
 
   GET  /api/admin/migration/manifest
        Coleções do banco com contagem, total de arquivos referenciados e
@@ -16,26 +16,62 @@ Rotas (somente admin do painel, autenticado pelo cookie de sessão):
        Lista completa dos caminhos de arquivo (para conferência).
   POST /api/admin/migration/ensure-indexes
        Cria os índices (idempotente).
+  GET  /api/admin/migration/handoff?return_to=<url>
+       Só com o cookie de admin. Cria um token de migração (6 h) e volta para
+       return_to com "#migration_token=...". O site novo usa esse token para
+       puxar o export de servidor para servidor (ver migration_pull.py), sem
+       que nenhuma chave passe por e-mail ou chat. O banco guarda só o hash.
 
 O script scripts/migration_import.py lê esses ZIPs e grava no destino.
+
+Este arquivo funciona sozinho no servidor do Emergent: basta registrá-lo em
+server.py antes de app.include_router(api_router):
+
+    from migration import register_migration_routes
+    register_migration_routes(api_router, db, get_current_user, get_current_admin,
+                              get_object, sorted(COLLECTIONS))
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
+import os
+import secrets
 import tempfile
 import zipfile
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Tuple
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse, StreamingResponse
 
 logger = logging.getLogger(__name__)
 
 # Coleções só de passagem: não faz sentido levar.
-TRANSIENT = {"cms_auth_states", "cms_auth_handoffs", "cms_auth_codes", "cms_pending_uploads", "cms_bi_import_previews"}
+TRANSIENT = {"cms_auth_states", "cms_auth_handoffs", "cms_auth_codes", "cms_pending_uploads", "cms_bi_import_previews",
+             "cms_migration_tokens", "cms_migration_jobs"}
+
+TOKEN_TTL = timedelta(hours=6)
+DEFAULT_TARGETS = {"places-site.vercel.app", "agenciaplaces.com.br", "www.agenciaplaces.com.br", "localhost", "127.0.0.1"}
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _allowed_target(url: str) -> bool:
+    try:
+        p = urlparse(url)
+    except ValueError:
+        return False
+    host = (p.hostname or "").lower()
+    extra = {h.strip().lower() for h in os.environ.get("MIGRATION_ALLOWED_TARGETS", "").split(",") if h.strip()}
+    if host not in DEFAULT_TARGETS | extra:
+        return False
+    return p.scheme == "https" or host in ("localhost", "127.0.0.1")
 
 # (coleção, chaves, opções). Nenhum índice único em coleção antiga: dado
 # duplicado em produção faria a criação falhar. Únicos só nas coleções novas.
@@ -109,6 +145,9 @@ INDEXES: List[Tuple[str, List[Tuple[str, int]], Dict[str, Any]]] = [
     ("cms_pending_uploads", [("id", 1)], {"unique": True}),
     ("cms_pending_uploads", [("created_at", 1)], {"expireAfterSeconds": 86400}),
     ("cms_auth_codes", [("email", 1), ("used", 1), ("created_at", -1)], {}),
+    ("cms_migration_tokens", [("hash", 1)], {"unique": True}),
+    ("cms_migration_tokens", [("expires_at", 1)], {"expireAfterSeconds": 0}),
+    ("cms_migration_jobs", [("created_at", 1)], {"expireAfterSeconds": 86400}),
     ("cms_auth_codes", [("expires_at", 1)], {"expireAfterSeconds": 86400}),
     ("cms_bi_import_previews", [("token", 1)], {"unique": True}),
     ("cms_bi_import_previews", [("created_at", 1)], {"expireAfterSeconds": 3600}),
@@ -167,10 +206,47 @@ def _stream_tempfile(tmp, filename: str, extra_headers: Dict[str, str]) -> Strea
     return StreamingResponse(it(), media_type="application/zip", headers=headers)
 
 
-def register_migration_routes(api_router: APIRouter, db, admin_dep, get_object, content_collections: List[str]):
+def register_migration_routes(api_router: APIRouter, db, current_user_fn, current_admin_fn, get_object,
+                              content_collections: List[str] = ()):
+
+    async def _admin_from_cookie(request: Request, authorization: Optional[str], session_token: Optional[str]) -> Dict:
+        user = await current_user_fn(request, authorization, session_token)
+        return await current_admin_fn(user)
+
+    async def admin_dep(request: Request, authorization: Optional[str] = Header(None),
+                        session_token: Optional[str] = Cookie(None),
+                        x_migration_token: Optional[str] = Header(None)) -> Dict:
+        if x_migration_token:
+            doc = await db.cms_migration_tokens.find_one({"hash": _token_hash(x_migration_token)})
+            exp = doc and doc.get("expires_at")
+            if exp and exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if not doc or exp < datetime.now(timezone.utc):
+                raise HTTPException(401, "Token de migração inválido ou expirado")
+            return {"email": doc.get("email"), "role": "admin", "via": "migration_token"}
+        return await _admin_from_cookie(request, authorization, session_token)
+
+    @api_router.get("/admin/migration/handoff")
+    async def migration_handoff(request: Request, return_to: str = Query(...),
+                                authorization: Optional[str] = Header(None),
+                                session_token: Optional[str] = Cookie(None)):
+        user = await _admin_from_cookie(request, authorization, session_token)
+        if not _allowed_target(return_to):
+            raise HTTPException(400, "Destino não permitido para a migração")
+        token = secrets.token_urlsafe(32)
+        now = datetime.now(timezone.utc)
+        await db.cms_migration_tokens.insert_one({
+            "hash": _token_hash(token), "email": user.get("email"), "return_to": return_to,
+            "created_at": now, "expires_at": now + TOKEN_TTL})
+        return RedirectResponse(f"{return_to.split('#')[0]}#migration_token={token}", status_code=302)
+
     @api_router.get("/admin/migration/manifest")
     async def migration_manifest(user: Dict = Depends(admin_dep)):
-        from storage import backend_name
+        try:
+            from storage import backend_name
+        except ImportError:  # servidor do Emergent: armazenamento da Emergent
+            def backend_name():
+                return "emergent"
         colls = []
         for name in sorted(await db.list_collection_names()):
             if name.startswith("system."):
@@ -178,8 +254,14 @@ def register_migration_routes(api_router: APIRouter, db, admin_dep, get_object, 
             colls.append({"name": name, "count": await db[name].count_documents({}),
                           "exported": name not in TRANSIENT})
         paths = await storage_paths(db)
+        stats = {}
+        try:
+            st = await db.command("dbStats")
+            stats = {"data_mb": round(st.get("dataSize", 0) / 1e6, 1), "storage_mb": round(st.get("storageSize", 0) / 1e6, 1)}
+        except Exception:  # noqa: BLE001
+            pass
         return {"generated_at": datetime.now(timezone.utc).isoformat(), "storage_backend": backend_name(),
-                "collections": colls, "files": len(paths)}
+                "collections": colls, "files": len(paths), "db": stats}
 
     @api_router.get("/admin/migration/file-list")
     async def migration_file_list(user: Dict = Depends(admin_dep)):

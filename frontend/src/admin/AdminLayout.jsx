@@ -1,7 +1,7 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle, LayoutGrid, ShieldCheck, DollarSign, FolderKanban, Send, Zap, Plug, Flag, Map, Inbox, BrainCircuit } from "lucide-react";
+import { LogOut, Settings, FileText, Briefcase, Lightbulb, Users, Building2, History, Image, GitBranch, Globe, Home as HomeIcon, BarChart3, Layers, UserCog, Sparkles, Palette, LineChart, Phone, Anchor, Link2, BookOpen, MessageSquare, Film, MapPin, GalleryHorizontal, PenSquare, CalendarRange, Award, Search, BellRing, HelpCircle, LayoutGrid, ShieldCheck, DollarSign, FolderKanban, Send, Zap, Plug, Flag, Map, Inbox, BrainCircuit, DatabaseBackup } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/admin", end: true, label: "Dashboard", icon: HomeIcon },
@@ -71,6 +71,7 @@ const NAV_ITEMS = [
   { to: "/admin/media", label: "Mídia", icon: Image, group: "Sistema" },
   { to: "/admin/versions", label: "Versões", icon: GitBranch },
   { to: "/admin/users", label: "Usuários", icon: UserCog },
+  { to: "/admin/migracao", label: "Migração / Backup", icon: DatabaseBackup },
 ];
 
 export default function AdminLayout() {
