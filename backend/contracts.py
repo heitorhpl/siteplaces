@@ -168,9 +168,9 @@ def register_contract_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
             await db.cms_client_billing.find_one({"id": doc_id, "client_id": client_id}, {"_id": 0})
         if not rec or not rec.get("storage_path"):
             raise HTTPException(404, "Arquivo não encontrado")
-        data, ctype = get_object(rec["storage_path"])
-        return Response(content=data, media_type=ctype or "application/pdf",
-                        headers={"Content-Disposition": content_disposition(rec.get("filename") or "documento.pdf")})
+        from storage import file_response
+        return file_response(rec["storage_path"], filename=rec.get("filename") or "documento.pdf",
+                             content_type="application/pdf")
 
 
 def register_contract_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):

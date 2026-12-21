@@ -89,9 +89,9 @@ def register_approval_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         rec = await db.cms_client_approvals.find_one({"id": item_id, "client_id": _cid(user)}, {"_id": 0})
         if not rec or not rec.get("storage_path"):
             raise HTTPException(404, "Arquivo não encontrado")
-        data, ctype = get_object(rec["storage_path"])
-        return Response(content=data, media_type=rec.get("mime") or ctype,
-                        headers={"Content-Disposition": content_disposition(rec.get("filename") or "arquivo")})
+        from storage import file_response
+        return file_response(rec["storage_path"], filename=rec.get("filename") or "arquivo",
+                             content_type=rec.get("mime"))
 
     @router.post("/approvals/{item_id}/decide")
     async def approval_decide(item_id: str, payload: Dict[str, Any], user: Dict = Depends(client_dep)):

@@ -35,6 +35,8 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from http_files import content_disposition
 
+from llm import llm_key
+
 logger = logging.getLogger(__name__)
 
 # Etapas do funil, da base para o topo da conversão. A ordem aqui é a ordem
@@ -1051,11 +1053,11 @@ async def generate_insights(db: AsyncIOMotorDatabase, client_id: str, module: st
     if cached and not force:
         return cached
 
-    key = os.environ.get("EMERGENT_LLM_KEY")
+    key = llm_key()
     if not key:
         raise HTTPException(503, "Motor de IA indisponível (chave não configurada).")
 
-    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    from llm import LlmChat, UserMessage
 
     chat = LlmChat(
         api_key=key,
@@ -1315,9 +1317,9 @@ def register_intel_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         src = await db.ci_sources.find_one({"id": source_id, "client_id": _cid(user)}, {"_id": 0})
         if not src:
             raise HTTPException(404, "Fonte não encontrada")
-        data, ctype = get_object(src["storage_path"])
-        return Response(content=data, media_type=src.get("content_type") or ctype,
-                        headers={"Content-Disposition": content_disposition(src["filename"], inline=False)})
+        from storage import file_response
+        return file_response(src["storage_path"], filename=src["filename"], inline=False,
+                             content_type=src.get("content_type"))
 
     @router.get("/intel/{module}/dashboard")
     async def intel_dashboard(module: str, product_id: Optional[str] = Query(None), user: Dict = Depends(client_dep)):

@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { api } from "../lib/api";
+import { uploadMedia } from "../lib/upload";
 import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,11 +15,8 @@ export default function DropZone({ onUploaded, multiple = true, accept = { "imag
     const out = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const fd = new FormData();
-      fd.append("file", file);
       try {
-        const { data } = await api.post("/admin/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-        out.push(data);
+        out.push(await uploadMedia(file));
       } catch (e) {
         toast.error(`Erro ao enviar ${file.name}`);
       }

@@ -14,7 +14,10 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
-EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')  # usado só pela integração Emergent
+from llm import llm_key, media_key
+from auth_google import fetch_session_data, register_google_auth_routes
+from bg import spawn, AwaitBackgroundTasksMiddleware
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'pedrohenrique@agenciaplaces.com.br').lower()
 # Multi-admin whitelist. Bootstrap admins are auto-granted "admin" role on first login.
 # Additional admins/editors can be granted later via /admin/users. Extra emails from env are
@@ -29,8 +32,6 @@ ADMIN_EMAILS = {
     *_extra_admins,
 }
 APP_NAME = "places-cms"
-STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
-EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
 app = FastAPI(title="Places Agency API + CMS")
 api_router = APIRouter(prefix="/api")
@@ -38,37 +39,14 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 # ============ STORAGE ============
-_storage_key: Optional[str] = None
-def init_storage() -> Optional[str]:
-    global _storage_key
-    if _storage_key:
-        return _storage_key
-    if not EMERGENT_LLM_KEY:
-        return None
-    try:
-        r = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_LLM_KEY}, timeout=30)
-        r.raise_for_status()
-        _storage_key = r.json()["storage_key"]
-        return _storage_key
-    except Exception as e:
-        logger.error(f"Storage init failed: {e}")
-        return None
+# Backend escolhido por STORAGE_BACKEND (emergent | s3). Ver storage.py.
+from storage import put_object, get_object, delete_object, presigned_put, head_object, public_media_response, backend_name as storage_backend
 
-def put_object(path: str, data: bytes, content_type: str) -> Dict:
-    key = init_storage()
-    if not key:
-        raise HTTPException(503, "Storage unavailable")
-    r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": content_type}, data=data, timeout=120)
-    r.raise_for_status()
-    return r.json()
 
-def get_object(path: str):
-    key = init_storage()
-    if not key:
-        raise HTTPException(503, "Storage unavailable")
-    r = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
-    r.raise_for_status()
-    return r.content, r.headers.get("Content-Type", "application/octet-stream")
+def init_storage():
+    """Compatibilidade: código antigo testava init_storage() antes de apagar."""
+    return storage_backend() != "none" or None
+
 
 # ============ AUTH ============
 async def get_current_user(request: Request, authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Dict:
@@ -290,10 +268,9 @@ async def auth_session(request: Request, response: Response):
     session_id = body.get("session_id")
     if not session_id:
         raise HTTPException(400, "session_id required")
-    r = requests.get(EMERGENT_AUTH_URL, headers={"X-Session-ID": session_id}, timeout=15)
-    if r.status_code != 200:
+    data = await fetch_session_data(db, session_id)
+    if not data:
         raise HTTPException(401, "Invalid session_id")
-    data = r.json()
     email = (data.get("email") or "").lower()
     if email not in ADMIN_EMAILS:
         # Non-whitelist: must exist as user with a role granted by an admin
@@ -602,6 +579,56 @@ async def upload_file(file: UploadFile = File(...), user: Dict = Depends(get_cur
         "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.cms_media.insert_one(rec)
+    rec.pop("_id", None)
+    rec["url"] = f"/api/media/{file_id}"
+    return rec
+
+
+class UploadUrlIn(BaseModel):
+    filename: str
+    content_type: Optional[str] = None
+    size: int = 0
+
+
+@api_router.post("/admin/upload-url")
+async def upload_url(payload: UploadUrlIn, user: Dict = Depends(get_current_user)):
+    """Envio direto do navegador ao bucket (backend s3). Sem isso, arquivo acima
+    de 4,5 MB não passa pela função da Vercel. Devolve {direct: false} quando o
+    backend não permite; aí o painel usa o /admin/upload de sempre."""
+    fname = payload.filename or "arquivo"
+    ext = (fname.rsplit(".", 1)[-1] if "." in fname else "bin").lower()
+    ct = payload.content_type or "application/octet-stream"
+    is_video = ct.startswith("video/") or ext in {"mp4", "mov", "webm", "m4v", "avi", "mkv"}
+    max_bytes = 100 * 1024 * 1024 if is_video else 25 * 1024 * 1024
+    if payload.size > max_bytes:
+        raise HTTPException(413, f"Max {max_bytes // (1024*1024)}MB per file (this is {'video' if is_video else 'image/doc'})")
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/media/{file_id}.{ext}"
+    signed = presigned_put(path, ct)
+    if not signed:
+        return {"direct": False}
+    await db.cms_pending_uploads.insert_one({
+        "id": file_id, "storage_path": path, "filename": fname, "content_type": ct,
+        "uploader": user.get("email"), "created_at": datetime.now(timezone.utc),
+    })
+    return {"direct": True, "id": file_id, "upload": signed}
+
+
+@api_router.post("/admin/upload-complete/{file_id}")
+async def upload_complete(file_id: str, user: Dict = Depends(get_current_user)):
+    pending = await db.cms_pending_uploads.find_one({"id": file_id}, {"_id": 0})
+    if not pending:
+        raise HTTPException(404, "Envio não encontrado ou expirado")
+    head = head_object(pending["storage_path"])
+    if not head:
+        raise HTTPException(400, "O arquivo não chegou ao armazenamento")
+    rec = {
+        "id": file_id, "storage_path": pending["storage_path"], "filename": pending["filename"],
+        "content_type": pending["content_type"], "size": head["size"], "is_deleted": False,
+        "uploader": user.get("email"), "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.cms_media.insert_one(rec)
+    await db.cms_pending_uploads.delete_one({"id": file_id})
     rec.pop("_id", None)
     rec["url"] = f"/api/media/{file_id}"
     return rec
@@ -967,6 +994,18 @@ async def admin_translate_all(payload: TranslateAllIn, user: Dict = Depends(get_
     Client polls GET /admin/translate-all/status to see progress + finish."""
     active = await db.cms_translate_jobs.find_one({"status": "running"}, {"_id": 0})
     if active:
+        # Num ambiente serverless a função pode ter sido encerrada no meio do
+        # trabalho; um job "rodando" há mais de 20 min é tratado como interrompido.
+        try:
+            started = datetime.fromisoformat(active.get("started_at", ""))
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) - started > timedelta(minutes=20):
+                await db.cms_translate_jobs.update_one({"id": active["id"]}, {"$set": {"status": "interrupted"}})
+                active = None
+        except (ValueError, TypeError):
+            pass
+    if active:
         return {"ok": False, "detail": "Já existe uma tradução em andamento.", "job": active}
     colls = [c for c in (payload.collections or list(TRANSLATABLE_FIELDS_BE.keys())) if c in TRANSLATABLE_FIELDS_BE]
     langs = [l for l in (payload.target_langs or ["en", "es"]) if l in ("en", "es")]
@@ -979,8 +1018,7 @@ async def admin_translate_all(payload: TranslateAllIn, user: Dict = Depends(get_
         "started_at": datetime.now(timezone.utc).isoformat(),
         "editor": user.get("email"),
     })
-    import asyncio
-    asyncio.create_task(_run_translate_all(job_id, colls, langs, payload.only_missing, payload.preserve_html))
+    spawn(_run_translate_all(job_id, colls, langs, payload.only_missing, payload.preserve_html))
     return {"ok": True, "job_id": job_id}
 
 
@@ -1044,7 +1082,7 @@ def _maybe_auto_translate(coll: str, doc: Dict[str, Any]):
     if not item_id:
         return
     import asyncio
-    asyncio.create_task(_auto_translate_doc(coll, item_id))
+    spawn(_auto_translate_doc(coll, item_id))
 
 
 # ============ GEO-SEO ANALYTICS ============
@@ -1289,7 +1327,7 @@ async def update_item(coll: str, item_id: str, payload: Dict[str, Any], user: Di
                     for lang in ("pt", "en", "es"):
                         path = f"{APP_NAME}/audio/case-{slug}-{lang}.mp3"
                         try:
-                            requests.delete(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=10)
+                            delete_object(path)
                         except Exception:
                             pass
             except Exception as e:
@@ -1327,8 +1365,7 @@ async def serve_media(file_id: str):
     rec = await db.cms_media.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
     if not rec:
         raise HTTPException(404, "Not found")
-    data, ct = get_object(rec["storage_path"])
-    return Response(content=data, media_type=rec.get("content_type") or ct, headers={"Cache-Control": "public, max-age=86400"})
+    return public_media_response(rec["storage_path"], content_type=rec.get("content_type"))
 
 
 # ============ VERSIONS ============
@@ -1377,11 +1414,11 @@ class RecommendationRequest(BaseModel):
 
 
 async def _llm_call(system: str, user: str) -> str:
-    if not EMERGENT_LLM_KEY:
+    if not llm_key():
         return ""
     try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-        chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"places-{uuid.uuid4()}", system_message=system).with_model("anthropic", "claude-sonnet-4-6")
+        from llm import LlmChat, UserMessage
+        chat = LlmChat(api_key=llm_key(), session_id=f"places-{uuid.uuid4()}", system_message=system).with_model("anthropic", "claude-sonnet-4-6")
         result = await chat.send_message(UserMessage(text=user))
         return result if isinstance(result, str) else str(result)
     except Exception as e:
@@ -1484,14 +1521,14 @@ def _voice_for_lang(lang: str, requested: str) -> str:
 
 @api_router.post("/ai/tts")
 async def tts_generate(payload: TTSRequest):
-    if not EMERGENT_LLM_KEY:
+    if not media_key():
         raise HTTPException(503, "TTS not configured")
     text = (payload.text or "").strip()[:4000]
     if not text:
         raise HTTPException(400, "Empty text")
     try:
-        from emergentintegrations.llm.openai import OpenAITextToSpeech
-        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+        from llm import OpenAITextToSpeech
+        tts = OpenAITextToSpeech(api_key=media_key())
         audio_bytes = await tts.generate_speech(
             text=text,
             model="tts-1",
@@ -1553,8 +1590,8 @@ async def tts_case(slug: str, lang: str = "pt"):
 
     audio_bytes: bytes = b""
     try:
-        from emergentintegrations.llm.openai import OpenAITextToSpeech
-        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+        from llm import OpenAITextToSpeech
+        tts = OpenAITextToSpeech(api_key=media_key())
         audio_bytes = await tts.generate_speech(text=full_text, model="tts-1", voice="nova", response_format="mp3")
     except Exception as e:
         logger.error(f"Case TTS failed for {slug}/{lang}: {e}")
@@ -1579,8 +1616,7 @@ async def invalidate_case_audio(slug: str, user: Dict = Depends(get_current_user
             key = init_storage()
             if not key:
                 continue
-            r = requests.delete(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=30)
-            if r.ok:
+            if delete_object(path):
                 deleted.append(lang)
         except Exception:
             pass
@@ -1783,7 +1819,7 @@ async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_adm
     if not prompt:
         raise HTTPException(400, "prompt required")
     try:
-        from emergentintegrations.llm.openai.image_generation import OpenAIImageGeneration
+        from llm import OpenAIImageGeneration
         full_prompt = (
             "Minimalist single-color pictogram icon, flat design, thin bold lines, "
             "solid orange color (#FF5E00) on pure transparent background, "
@@ -1791,9 +1827,9 @@ async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_adm
             "Editorial, geometric, professional. No text, no letters, no words. "
             "Centered composition, square, high contrast, elegant, iconographic."
         )
-        api_key = os.environ.get("EMERGENT_LLM_KEY")
+        api_key = media_key()
         if not api_key:
-            raise HTTPException(500, "EMERGENT_LLM_KEY not configured")
+            raise HTTPException(500, "Geração de imagem não configurada (OPENAI_API_KEY)")
         gen = OpenAIImageGeneration(api_key=api_key)
         images = await gen.generate_images(prompt=full_prompt, model="gpt-image-1", number_of_images=1, quality="low")
         if not images:
@@ -1815,6 +1851,11 @@ async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_adm
         logger.error(f"Icon gen failed: {e}")
         raise HTTPException(500, f"Icon generation failed: {str(e)[:200]}")
 
+
+register_google_auth_routes(api_router, db)
+
+from migration import register_migration_routes  # noqa: E402
+register_migration_routes(api_router, db, get_current_admin, get_object, sorted(COLLECTIONS))
 
 app.include_router(_client_admin_router)
 app.include_router(api_router)
@@ -2049,6 +2090,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AwaitBackgroundTasksMiddleware)
 
 @app.on_event("startup")
 async def startup_event():

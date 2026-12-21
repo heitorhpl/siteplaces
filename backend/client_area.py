@@ -27,13 +27,14 @@ from datetime import datetime, timezone, timedelta
 from motor.motor_asyncio import AsyncIOMotorDatabase
 import os, uuid, bcrypt, jwt, re, requests, logging
 
+from llm import llm_key
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/client")
 
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_TTL_MIN = 60 * 24 * 7  # 7 days
-EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
 
 def _secret() -> str:
@@ -623,10 +624,10 @@ def register_client_routes(db: AsyncIOMotorDatabase):
 
     @router.post("/auth/google")
     async def client_google(payload: GoogleSessionRequest, request: Request, response: Response):
-        r = requests.get(EMERGENT_AUTH_URL, headers={"X-Session-ID": payload.session_id}, timeout=15)
-        if r.status_code != 200:
+        from auth_google import fetch_session_data
+        data = await fetch_session_data(db, payload.session_id)
+        if not data:
             raise HTTPException(401, "session_id inválido")
-        data = r.json()
         email = (data.get("email") or "").lower()
         if not email:
             raise HTTPException(400, "Sem e-mail no perfil Google")
@@ -1109,8 +1110,8 @@ def register_client_routes(db: AsyncIOMotorDatabase):
         user_msg = f"{ctx}\n\nPergunta: {payload.message}"
 
         try:
-            from emergentintegrations.llm.chat import LlmChat, UserMessage
-            emergent_key = os.environ.get("EMERGENT_LLM_KEY", "")
+            from llm import LlmChat, UserMessage
+            emergent_key = llm_key()
             if not emergent_key:
                 return {"reply": "Hector está temporariamente indisponível. Tente novamente em instantes.", "session_id": session_id}
             chat = LlmChat(api_key=emergent_key, session_id=session_id, system_message=system).with_model("anthropic", "claude-sonnet-4-6")

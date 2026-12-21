@@ -12,14 +12,11 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from reportlab.pdfgen import canvas
 from PIL import Image, ImageDraw
 
-STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
-KEY = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ["EMERGENT_LLM_KEY"]}, timeout=30).json()["storage_key"]
+from storage import put_object
 
 
 def put(path, data, ctype):
-    r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": KEY, "Content-Type": ctype}, data=data, timeout=120)
-    r.raise_for_status()
-    return r.json()["path"]
+    return put_object(path, data, ctype)["path"]
 
 
 def pdf_bytes(title, lines):

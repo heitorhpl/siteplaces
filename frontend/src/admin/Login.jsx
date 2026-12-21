@@ -1,11 +1,11 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 
-// REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 export default function Login() {
   const handleLogin = () => {
     const redirectUrl = window.location.origin + "/admin/callback";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    // O servidor decide o provedor (Emergent ou Google OAuth próprio) — ver backend/auth_google.py
+    window.location.href = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/start?redirect=${encodeURIComponent(redirectUrl)}`;
   };
 
   return (

@@ -26,6 +26,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from llm import llm_key
+
 logger = logging.getLogger(__name__)
 
 TREND_YEARS: List[Dict[str, Any]] = [
@@ -257,10 +259,10 @@ def register_trend_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_de
         if cached and not payload.get("force"):
             return cached
 
-        key = os.environ.get("EMERGENT_LLM_KEY")
+        key = llm_key()
         if not key:
             raise HTTPException(503, "Motor de IA indisponível (chave não configurada).")
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        from llm import LlmChat, UserMessage
 
         chat = LlmChat(
             api_key=key,

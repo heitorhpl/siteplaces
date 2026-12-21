@@ -1,4 +1,10 @@
-"""Envio de e-mail transacional pela integração gerenciada da Emergent.
+"""Envio de e-mail transacional.
+
+EMAIL_PROVIDER
+  emergent  integração gerenciada da Emergent (comportamento original; padrão
+            quando EMERGENT_EMAIL_KEY existe e EMAIL_PROVIDER não foi definido).
+  resend    API do Resend: RESEND_API_KEY e EMAIL_FROM_ADDRESS (endereço de um
+            domínio verificado no Resend, ex. nao-responda@agenciaplaces.com.br).
 
 Só sai e-mail de evento da própria conta: fechamento publicado, alerta crítico,
 aprovação pendente. Destinatário sempre vem do banco; corpo sempre de template
@@ -26,6 +32,40 @@ EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY", "")
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Places")
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 APP_URL = os.environ.get("PUBLIC_SITE_URL", "https://agenciaplaces.com.br").rstrip("/")
+RESEND_URL = "https://api.resend.com/emails"
+
+
+def email_provider() -> str:
+    explicit = (os.environ.get("EMAIL_PROVIDER") or "").strip().lower()
+    if explicit:
+        return explicit
+    if EMAIL_KEY:
+        return "emergent"
+    if os.environ.get("RESEND_API_KEY"):
+        return "resend"
+    return "none"
+
+
+async def _send_resend(to: str, subject: str, html: str, reply_to: Optional[str]) -> Optional[str]:
+    key = os.environ.get("RESEND_API_KEY", "")
+    sender = os.environ.get("EMAIL_FROM_ADDRESS", "")
+    if not key or not sender:
+        logger.warning("RESEND_API_KEY/EMAIL_FROM_ADDRESS ausente: e-mail não enviado para %s", to)
+        return None
+    payload = {"from": f"{EMAIL_FROM_NAME} <{sender}>", "to": [to], "subject": subject, "html": html}
+    if reply_to or EMAIL_REPLY_TO:
+        payload["reply_to"] = reply_to or EMAIL_REPLY_TO
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(RESEND_URL, headers={"Authorization": f"Bearer {key}"}, json=payload)
+        resp.raise_for_status()
+        return resp.json().get("id")
+    except httpx.HTTPStatusError as e:
+        logger.error("Falha no envio (Resend): %s %s", e.response.status_code, e.response.text[:300])
+        return None
+    except Exception as e:  # noqa: BLE001
+        logger.error("Erro no envio (Resend): %s", e)
+        return None
 
 _SHORTENERS = ("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "goo.gl", "rebrand.ly")
 _CRED_ASK = ("reply with your password", "reply with the code", "send your password", "cvv",
@@ -100,6 +140,9 @@ def _assert_safe_email(subject: str, html: str) -> None:
 
 
 async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None) -> Optional[str]:
+    if email_provider() == "resend":
+        _assert_safe_email(subject, html)
+        return await _send_resend(to, subject, html, reply_to)
     if not EMAIL_KEY:
         logger.warning("EMERGENT_EMAIL_KEY ausente: e-mail não enviado para %s", to)
         return None

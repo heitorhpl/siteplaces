@@ -1,0 +1,11 @@
+.emergent
+.screenshots
+memory
+test_reports
+tests
+backend/tests
+backend/.env
+frontend/.env
+frontend/node_modules
+*.md
+!README.md

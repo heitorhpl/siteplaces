@@ -26,7 +26,8 @@ export default function ClientLogin() {
 
   const googleLogin = () => {
     const redirect = `${window.location.origin}/cliente/callback`;
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirect)}`;
+    // O servidor decide o provedor (Emergent ou Google OAuth próprio) — ver backend/auth_google.py
+    window.location.href = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/start?redirect=${encodeURIComponent(redirect)}`;
   };
 
   const L = t?.clientArea?.login || {};

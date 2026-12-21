@@ -76,9 +76,9 @@ def register_publication_routes(router: APIRouter, db: AsyncIOMotorDatabase, cli
             {"client_id": client_id, "publication_id": pub_id},
             {"$set": {"read_at": datetime.now(timezone.utc).isoformat()}}, upsert=True,
         )
-        data, ctype = get_object(pub["storage_path"])
-        return Response(content=data, media_type="application/pdf",
-                        headers={"Content-Disposition": content_disposition(pub["filename"], inline=False)})
+        from storage import file_response
+        return file_response(pub["storage_path"], filename=pub["filename"], inline=False,
+                             content_type="application/pdf")
 
 
 def register_publication_admin_routes(admin_router: APIRouter, db: AsyncIOMotorDatabase, admin_dep, put_object):

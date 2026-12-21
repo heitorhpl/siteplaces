@@ -13,17 +13,19 @@ from typing import Any, Dict, List, Optional
 from dotenv import load_dotenv
 
 load_dotenv()
+from llm import llm_key
+
 logger = logging.getLogger(__name__)
 
 MODEL = ("anthropic", "claude-sonnet-5-5")
 
 
 async def ask_claude(system: str, prompt: str, session_id: str, max_tokens: int = 2200) -> str:
-    key = os.environ.get("EMERGENT_LLM_KEY")
+    key = llm_key()
     if not key:
         return ""
     try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        from llm import LlmChat, UserMessage
         chat = LlmChat(api_key=key, session_id=session_id, system_message=system).with_model(*MODEL)
         resp = await chat.send_message(UserMessage(text=prompt))
         return (resp or "").strip()

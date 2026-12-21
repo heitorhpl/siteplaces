@@ -24,6 +24,8 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from http_files import content_disposition
 
+from llm import llm_key
+
 logger = logging.getLogger(__name__)
 
 MAX_PDF_BYTES = 40 * 1024 * 1024
@@ -95,10 +97,10 @@ def extract_pdf_text(raw: bytes) -> str:
 
 
 async def read_research(text: str, filename: str, source: str, product: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    key = os.environ.get("EMERGENT_LLM_KEY")
+    key = llm_key()
     if not key:
         raise HTTPException(503, "Motor de IA indisponível.")
-    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    from llm import LlmChat, UserMessage
 
     chat = LlmChat(
         api_key=key,
@@ -205,9 +207,9 @@ def register_research_routes(router: APIRouter, db: AsyncIOMotorDatabase, client
         doc = await db.ci_research.find_one({"id": doc_id, "client_id": _cid(user)}, {"_id": 0})
         if not doc:
             raise HTTPException(404, "Pesquisa não encontrada")
-        data, ctype = get_object(doc["storage_path"])
-        return Response(content=data, media_type="application/pdf",
-                        headers={"Content-Disposition": content_disposition(doc["filename"], inline=False)})
+        from storage import file_response
+        return file_response(doc["storage_path"], filename=doc["filename"], inline=False,
+                             content_type="application/pdf")
 
     @router.delete("/research/{doc_id}")
     async def research_delete(doc_id: str, user: Dict = Depends(client_dep)):

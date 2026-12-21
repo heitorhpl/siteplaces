@@ -17,6 +17,7 @@ que falta, e o ROI só aparece como ROI quando há receita real; senão vira
 from __future__ import annotations
 
 import io
+import json
 import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -381,7 +382,9 @@ async def build_overview(db: AsyncIOMotorDatabase, client_id: str, product_id: s
 
 
 # ============ importação de planilha ============
-_IMPORTS: Dict[str, Dict[str, Any]] = {}
+# Prévia de importação fica no banco (cms_bi_import_previews, expira em 1 h):
+# entre a prévia e a confirmação a requisição pode cair em outra instância.
+IMPORT_TTL_SECONDS = 3600
 
 
 def _norm(s: str) -> str:
@@ -513,10 +516,10 @@ def register_bi_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_dep):
         if df.empty:
             raise HTTPException(400, "A planilha está vazia.")
         token = uuid.uuid4().hex[:16]
-        _IMPORTS[token] = {"client_id": cid_of(user), "records": df.astype(object).where(pd.notna(df), None).to_dict("records"),
-                           "filename": file.filename, "at": datetime.now(timezone.utc)}
-        for old in [t for t, v in _IMPORTS.items() if (datetime.now(timezone.utc) - v["at"]).seconds > 3600]:
-            _IMPORTS.pop(old, None)
+        records = json.loads(df.astype(object).where(pd.notna(df), None).to_json(orient="records", date_format="iso"))
+        await db.cms_bi_import_previews.insert_one({
+            "token": token, "client_id": cid_of(user), "records": records,
+            "filename": file.filename, "created_at": datetime.now(timezone.utc)})
         columns = []
         for col in df.columns:
             sample = [str(v) for v in df[col].dropna().head(3).tolist()]
@@ -527,7 +530,13 @@ def register_bi_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_dep):
     @router.post("/bi/import/commit")
     async def bi_import_commit(payload: Dict[str, Any], user: Dict = Depends(client_dep)):
         cid = cid_of(user)
-        cached = _IMPORTS.get(payload.get("token") or "")
+        cached = await db.cms_bi_import_previews.find_one({"token": payload.get("token") or ""}, {"_id": 0})
+        if cached:
+            at = cached["created_at"]
+            if at.tzinfo is None:
+                at = at.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - at).total_seconds() > IMPORT_TTL_SECONDS:
+                cached = None
         if not cached or cached["client_id"] != cid:
             raise HTTPException(400, "Importação expirada. Envie a planilha novamente.")
         mapping = {k: v for k, v in (payload.get("mapping") or {}).items() if v in INPUT_KEYS}
@@ -559,7 +568,7 @@ def register_bi_routes(router: APIRouter, db: AsyncIOMotorDatabase, client_dep):
                           "is_deleted": False}},
                 upsert=True,
             )
-        _IMPORTS.pop(payload["token"], None)
+        await db.cms_bi_import_previews.delete_one({"token": payload["token"]})
         return {"facts": len(agg)}
 
 
