@@ -243,3 +243,22 @@ def public_media_response(path: str, content_type: Optional[str] = None):
         url = presigned_get(path, content_type=content_type, expires=7 * 24 * 3600)
         return RedirectResponse(url, status_code=302, headers={"Cache-Control": "public, max-age=86400"})
     return file_response(path, content_type=content_type, cache_control="public, max-age=86400")
+
+
+def health() -> dict:
+    """Confere o armazenamento de ponta a ponta (grava, lê e apaga um arquivo
+    de 2 bytes). Não devolve nenhuma credencial."""
+    b = backend_name()
+    out = {"backend": b, "ok": False}
+    if b == "none":
+        out["error"] = "não configurado"
+        return out
+    path = "places-cms/_health/ping.txt"
+    try:
+        put_object(path, b"ok", "text/plain")
+        data, _ = get_object(path)
+        out["ok"] = data == b"ok"
+        delete_object(path)
+    except Exception as e:  # noqa: BLE001
+        out["error"] = type(e).__name__
+    return out

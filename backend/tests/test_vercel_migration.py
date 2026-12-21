@@ -420,3 +420,14 @@ def test_emergent_login_start(monkeypatch):
                               follow_redirects=False)
     assert res.status_code == 302
     assert res.headers["location"].startswith("https://auth.emergentagent.com/?redirect=https%3A%2F%2Fagenciaplaces")
+
+
+def test_health_reports_without_secrets():
+    r = requests.get(f"{BASE_URL}/api/health")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["database"]["ok"] is True and j["storage"] == {"backend": "s3", "ok": True}
+    body = r.text.lower()
+    for secret in (os.environ.get("S3_SECRET_ACCESS_KEY", "zzz-none"), "mongodb://", "secret"):
+        if secret and secret != "x":
+            assert secret.lower() not in body

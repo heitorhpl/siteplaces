@@ -2,7 +2,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Request
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-import os, logging, uuid, json, re, requests
+import os, logging, uuid, json, re, requests, asyncio
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
@@ -1435,6 +1435,38 @@ def _extract_json(text: str):
 @api_router.get("/")
 async def root():
     return {"message": "Places Agency API + CMS", "status": "ok"}
+
+
+_health_cache: Dict[str, Any] = {}
+
+
+@api_router.get("/health")
+async def health():
+    """Diagnóstico da migração: banco, armazenamento e provedores em uso.
+    Sem dados nem credenciais. O teste do armazenamento fica em cache por 5 min."""
+    import time
+    from llm import provider as ai_provider
+    from emailer import email_provider
+    from auth_google import auth_provider
+    from storage import health as storage_health
+    db_status = {"ok": False}
+    try:
+        await db.command("ping")
+        db_status = {"ok": True, "name": os.environ.get("DB_NAME")}
+    except Exception as e:  # noqa: BLE001
+        db_status["error"] = type(e).__name__
+    cached = _health_cache.get("storage")
+    if not cached or time.time() - cached[0] > 300:
+        cached = (time.time(), await asyncio.to_thread(storage_health))
+        _health_cache["storage"] = cached
+    return {
+        "database": db_status,
+        "storage": cached[1],
+        "ai": ai_provider(),
+        "email": email_provider(),
+        "auth": auth_provider(),
+        "region": os.environ.get("VERCEL_REGION"),
+    }
 
 async def _log_concierge(data: ConciergeAnswer, result: Dict, request: Request, source: str):
     """Persist every concierge interaction for the CMS lead inbox."""
