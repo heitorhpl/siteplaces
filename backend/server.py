@@ -271,7 +271,15 @@ async def auth_session(request: Request, response: Response):
     data = await fetch_session_data(db, session_id)
     if not data:
         raise HTTPException(401, "Invalid session_id")
-    email = (data.get("email") or "").lower()
+    return await grant_admin_session(response, email=(data.get("email") or "").lower(), name=data.get("name"),
+                                     picture=data.get("picture"), user_id=data.get("id"),
+                                     session_token=data["session_token"])
+
+
+async def grant_admin_session(response: Response, *, email: str, name: Optional[str], picture: Optional[str],
+                              user_id: Optional[str], session_token: str) -> Dict:
+    """Confere se o e-mail pode entrar no painel e abre a sessão (cookie de 7 dias).
+    Usado pelo login Google (/auth/session) e pelo login por código (/auth/email/verify)."""
     if email not in ADMIN_EMAILS:
         # Non-whitelist: must exist as user with a role granted by an admin
         existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
@@ -281,9 +289,11 @@ async def auth_session(request: Request, response: Response):
     role = "admin" if email in ADMIN_EMAILS else None
     existing = await db.cms_users.find_one({"email": email}, {"_id": 0})
     user_doc = {
-        "user_id": data.get("id"), "email": email, "name": data.get("name"),
-        "picture": data.get("picture"), "updated_at": datetime.now(timezone.utc).isoformat(),
+        "user_id": user_id, "email": email, "name": name,
+        "picture": picture, "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    # Login por código não traz nome/foto: não apaga o que já existe.
+    user_doc = {k: v for k, v in user_doc.items() if v is not None}
     if existing:
         # Keep existing role; only update profile fields
         await db.cms_users.update_one({"email": email}, {"$set": user_doc})
@@ -303,14 +313,14 @@ async def auth_session(request: Request, response: Response):
     # Create session
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
     await db.cms_sessions.insert_one({
-        "session_token": data["session_token"], "email": email,
+        "session_token": session_token, "email": email,
         "expires_at": expires_at.isoformat(), "created_at": datetime.now(timezone.utc).isoformat(),
     })
     response.set_cookie(
-        key="session_token", value=data["session_token"], httponly=True, secure=True,
+        key="session_token", value=session_token, httponly=True, secure=True,
         samesite="none", max_age=7*24*3600, path="/",
     )
-    return {"email": email, "name": data.get("name"), "picture": data.get("picture"), "is_admin": True}
+    return {"email": email, "name": name, "picture": picture, "is_admin": True}
 
 
 @api_router.get("/auth/me")
@@ -1885,6 +1895,21 @@ async def generate_pictogram(payload: Dict, user: Dict = Depends(get_current_adm
 
 
 register_google_auth_routes(api_router, db)
+
+from auth_email import register_email_code_routes  # noqa: E402
+from emailer import send_email as _send_email, email_provider as _email_provider  # noqa: E402
+from auth_google import auth_provider as _auth_provider  # noqa: E402
+
+
+def _google_login_available() -> bool:
+    p = _auth_provider()
+    if p == "google":
+        return bool(os.environ.get("GOOGLE_CLIENT_ID"))
+    return p == "emergent"
+
+
+register_email_code_routes(api_router, db, ADMIN_EMAILS, grant_admin_session, _send_email,
+                           _email_provider, _google_login_available)
 
 from migration import register_migration_routes  # noqa: E402
 register_migration_routes(api_router, db, get_current_admin, get_object, sorted(COLLECTIONS))

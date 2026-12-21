@@ -4,6 +4,7 @@ AUTH_PROVIDER
   emergent  login gerenciado da Emergent (comportamento original; padrão quando
             GOOGLE_CLIENT_ID não existe e AUTH_PROVIDER não foi definido).
   google    OAuth próprio no Google Cloud: GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET.
+  none      sem login Google (o painel usa o código por e-mail, ver auth_email.py).
             URI de redirecionamento autorizado no Google Cloud:
             https://<domínio>/api/auth/google/callback
 
@@ -83,6 +84,8 @@ def register_google_auth_routes(api_router: APIRouter, db) -> None:
     async def google_start(request: Request, redirect: str = Query(...)):
         if not _allowed_redirect(redirect, request):
             raise HTTPException(400, "Endereço de retorno não permitido")
+        if auth_provider() == "none":
+            raise HTTPException(404, "Login Google desativado")
         if auth_provider() == "emergent":
             return RedirectResponse(f"{EMERGENT_LOGIN_URL}?{urlencode({'redirect': redirect})}", status_code=302)
         client_id = os.environ.get("GOOGLE_CLIENT_ID")
@@ -152,6 +155,8 @@ async def fetch_session_data(db, session_id: str) -> Optional[Dict]:
     """Troca o session_id do retorno do login pelos dados do usuário:
     {id, email, name, picture, session_token}. None se inválido."""
     if not session_id:
+        return None
+    if auth_provider() == "none":
         return None
     if auth_provider() == "emergent":
         r = requests.get(EMERGENT_AUTH_URL, headers={"X-Session-ID": session_id}, timeout=15)

@@ -32,7 +32,7 @@ EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY", "")
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Places")
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 APP_URL = os.environ.get("PUBLIC_SITE_URL", "https://agenciaplaces.com.br").rstrip("/")
-RESEND_URL = "https://api.resend.com/emails"
+RESEND_URL = os.environ.get("RESEND_API_URL", "https://api.resend.com/emails")
 
 
 def email_provider() -> str:

@@ -35,7 +35,7 @@ from fastapi.responses import StreamingResponse
 logger = logging.getLogger(__name__)
 
 # Coleções só de passagem: não faz sentido levar.
-TRANSIENT = {"cms_auth_states", "cms_auth_handoffs", "cms_pending_uploads", "cms_bi_import_previews"}
+TRANSIENT = {"cms_auth_states", "cms_auth_handoffs", "cms_auth_codes", "cms_pending_uploads", "cms_bi_import_previews"}
 
 # (coleção, chaves, opções). Nenhum índice único em coleção antiga: dado
 # duplicado em produção faria a criação falhar. Únicos só nas coleções novas.
@@ -108,6 +108,8 @@ INDEXES: List[Tuple[str, List[Tuple[str, int]], Dict[str, Any]]] = [
     ("cms_auth_handoffs", [("created_at", 1)], {"expireAfterSeconds": 900}),
     ("cms_pending_uploads", [("id", 1)], {"unique": True}),
     ("cms_pending_uploads", [("created_at", 1)], {"expireAfterSeconds": 86400}),
+    ("cms_auth_codes", [("email", 1), ("used", 1), ("created_at", -1)], {}),
+    ("cms_auth_codes", [("expires_at", 1)], {"expireAfterSeconds": 86400}),
     ("cms_bi_import_previews", [("token", 1)], {"unique": True}),
     ("cms_bi_import_previews", [("created_at", 1)], {"expireAfterSeconds": 3600}),
 ]

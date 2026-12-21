@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import axios from "axios";
 import { useNavigate, Navigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { LogIn, KeyRound, AtSign, ShieldCheck } from "lucide-react";
@@ -13,6 +14,14 @@ export default function ClientLogin() {
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // Botão Google só quando o servidor tem login Google configurado (GET /api/auth/methods).
+  // Servidor antigo sem a rota: mantém o botão, como antes.
+  const [googleOn, setGoogleOn] = useState(true);
+  useEffect(() => {
+    axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/auth/methods`)
+      .then(({ data }) => setGoogleOn(Boolean(data?.google)))
+      .catch(() => setGoogleOn(true));
+  }, []);
 
   if (!loading && user) return <Navigate to="/cliente" replace />;
 
@@ -90,6 +99,7 @@ export default function ClientLogin() {
           </button>
         </form>
 
+        {googleOn && (<>
         <div className="flex items-center gap-3 my-6">
           <div className="flex-1 h-px bg-white/10" />
           <span className="text-xs text-neutral-500">ou</span>
@@ -103,6 +113,7 @@ export default function ClientLogin() {
         >
           <ShieldCheck className="w-4 h-4" /> Entrar com Google
         </button>
+        </>)}
 
         <div className="mt-6 text-[11px] text-neutral-500 text-center leading-relaxed">
           Cadastro criado pelo seu atendimento. Se você não tem acesso, fale com{" "}

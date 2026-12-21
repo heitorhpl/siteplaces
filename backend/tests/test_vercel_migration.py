@@ -431,3 +431,117 @@ def test_health_reports_without_secrets():
     for secret in (os.environ.get("S3_SECRET_ACCESS_KEY", "zzz-none"), "mongodb://", "secret"):
         if secret and secret != "x":
             assert secret.lower() not in body
+
+
+# ---------------------------------------------------------------- login por código no e-mail
+SENT = "/tmp/fakeresend/sent.jsonl"
+email_code = pytest.mark.skipif(not os.environ.get("RESEND_API_URL"), reason="precisa do Resend falso (RESEND_API_URL)")
+
+
+def _last_code(to):
+    import re as _re
+    with open(SENT) as f:
+        msgs = [json.loads(line) for line in f if line.strip()]
+    mine = [m for m in msgs if m["to"] == [to]]
+    assert mine, "nenhum e-mail enviado"
+    return _re.search(r"(\d{6})", mine[-1]["subject"]).group(1), len(mine)
+
+
+@email_code
+def test_auth_methods():
+    j = requests.get(f"{BASE_URL}/api/auth/methods").json()
+    assert j == {"email_code": True, "google": True}
+
+
+@email_code
+def test_email_code_login_flow(mongo_db):
+    email = "heitor@agenciaplaces.com.br"
+    mongo_db.cms_auth_codes.delete_many({"email": email})
+    r = requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    assert r.status_code == 200 and r.json()["ok"]
+    code, _ = _last_code(email)
+    doc = mongo_db.cms_auth_codes.find_one({"email": email, "used": False})
+    assert code not in json.dumps(doc, default=str)  # só o HMAC fica no banco
+    wrong = "000000" if code != "000000" else "111111"
+    assert requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": wrong}).status_code == 401
+    s = requests.Session()
+    ok = s.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": code})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["email"] == email
+    token = ok.cookies.get("session_token")
+    me = requests.get(f"{BASE_URL}/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200 and me.json()["email"] == email
+    again = requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": code})
+    assert again.status_code == 401
+
+
+@email_code
+def test_email_code_unknown_email_gets_same_answer_and_no_mail(mongo_db):
+    email = f"estranho_{uuid.uuid4().hex[:6]}@gmail.com"
+    r = requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    assert r.status_code == 200 and r.json()["ok"]
+    assert not mongo_db.cms_auth_codes.find_one({"email": email})
+    with open(SENT) as f:
+        assert email not in f.read()
+
+
+@email_code
+def test_email_code_attempt_limit(mongo_db):
+    email = "renzo@agenciaplaces.com.br"
+    mongo_db.cms_auth_codes.delete_many({"email": email})
+    requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    code, _ = _last_code(email)
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(5):
+        requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": wrong})
+    r = requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": code})
+    assert r.status_code == 401
+
+
+@email_code
+def test_email_code_expired(mongo_db):
+    email = "enivan@agenciaplaces.com.br"
+    mongo_db.cms_auth_codes.delete_many({"email": email})
+    requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    code, _ = _last_code(email)
+    mongo_db.cms_auth_codes.update_many({"email": email}, {"$set": {
+        "expires_at": datetime.now(timezone.utc) - timedelta(minutes=1)}})
+    r = requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": code})
+    assert r.status_code == 401
+
+
+@email_code
+def test_email_code_rate_limit(mongo_db):
+    email = "pedrohenrique@agenciaplaces.com.br"
+    mongo_db.cms_auth_codes.delete_many({"email": email})
+    for _ in range(7):
+        assert requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email}).status_code == 200
+    assert mongo_db.cms_auth_codes.count_documents({"email": email}) == 5
+
+
+@email_code
+def test_new_code_invalidates_previous(mongo_db):
+    email = "heitor@agenciaplaces.com.br"
+    mongo_db.cms_auth_codes.delete_many({"email": email})
+    requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    first, _ = _last_code(email)
+    requests.post(f"{BASE_URL}/api/auth/email/start", json={"email": email})
+    second, _ = _last_code(email)
+    if first != second:
+        assert requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": first}).status_code == 401
+    assert requests.post(f"{BASE_URL}/api/auth/email/verify", json={"email": email, "code": second}).status_code == 200
+
+
+def test_google_disabled_when_auth_provider_none(monkeypatch):
+    from fastapi import APIRouter, FastAPI
+    from fastapi.testclient import TestClient
+    import auth_google
+    monkeypatch.setenv("AUTH_PROVIDER", "none")
+    app = FastAPI()
+    r = APIRouter(prefix="/api")
+    auth_google.register_google_auth_routes(r, db=None)
+    app.include_router(r)
+    res = TestClient(app).get("/api/auth/google/start", params={"redirect": "https://agenciaplaces.com.br/admin/callback"},
+                              follow_redirects=False)
+    assert res.status_code == 404
+    assert asyncio.run(auth_google.fetch_session_data(None, "qualquer")) is None
