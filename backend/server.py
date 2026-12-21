@@ -1917,6 +1917,9 @@ register_migration_routes(api_router, db, get_current_user, get_current_admin, g
 from migration_pull import register_migration_pull_routes  # noqa: E402
 register_migration_pull_routes(api_router, db, get_current_admin, put_object, sorted(COLLECTIONS))
 
+from backup import register_backup_routes  # noqa: E402
+register_backup_routes(api_router, db, get_current_user, get_current_admin)
+
 app.include_router(_client_admin_router)
 app.include_router(api_router)
 app.include_router(client_router)
